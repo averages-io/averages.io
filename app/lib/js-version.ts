@@ -2,7 +2,7 @@
 // Our /js scripts' addresses with a version, so browsers can keep them (see public/_headers).
 export const JS = {
   "averages-ai-worker.js": "/js/averages-ai-worker.js?v=bfc535054f",
-  "averages-ai.js": "/js/averages-ai.js?v=dad3bde4b2",
+  "averages-ai.js": "/js/averages-ai.js?v=f963cfc0be",
   "averages-avatar.js": "/js/averages-avatar.js?v=81275e4423",
   "averages-bell.js": "/js/averages-bell.js?v=e5d816fe5e",
   "averages-cloud.js": "/js/averages-cloud.js?v=062a08b274",

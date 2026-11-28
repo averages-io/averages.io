@@ -200,6 +200,7 @@
     // a shared worker that never answers (it couldn't start in this browser): after 8 s, this page uses its own
     if (w.shared && !w.alive) setTimeout(function () { if (W === w && !w.alive) Object.keys(waits).forEach(function (k) { var x = waits[k]; delete waits[k]; x.no(new Error('shared_silent')); }); }, 8000);
     ready = call({ t: 'load', model: V.model, dtype: V.dtype, files: V.files, total: V.bytes, device: DEV_WASM ? 'wasm' : 'webgpu', schema: V.schema || 16 }, function (p) {
+      if (shown && !shown.show && !shown.done) shown.show = setTimeout(function () { initCard(shown); }, 1500);
       if (!DL) return;
       if (p.phase) { DL.phase = p.phase; progressed(DL.total, true); changed(); return; }   // downloaded: getting it ready
       progressed(p.loaded || 0);
@@ -244,7 +245,9 @@
   // that one was instead of starting over at 0, and shows right away
   function initStart(v, since) {
     var o = { v: v, t0: Date.now() - (since || 0), est: initGuess(v), el: null, tick: 0, carried: !!since };
-    o.show = setTimeout(function () { initCard(o); }, since ? 0 : 1500);
+    // a new start shows its card only once the model thread says it's really starting (its first progress), and then
+    // only if that takes over 1.5 s: a model that was already running never shows one
+    o.show = since ? setTimeout(function () { initCard(o); }, 0) : 0;
     return o;
   }
   function initCard(o) {
