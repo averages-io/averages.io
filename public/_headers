@@ -39,6 +39,13 @@
 /js/*
   Cache-Control: public, max-age=31536000, immutable
 
+# A.I. search's model thread. Transformers.js reads ONNX Runtime's loader (/vendor/transformers-*/ort-*.mjs), patches
+# it and imports it from a blob: address, so this one script (and only it) may run blob: scripts. Without it every start
+# failed with "no available backend found ... error loading dynamically imported module: blob:".
+/js/averages-ai-worker.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://challenges.cloudflare.com https://static.cloudflareinsights.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://accounts.google.com; font-src 'self' data: https://use.typekit.net; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://api.averages.io https://*.sharepoint.com https://*.1drv.com https://*.livefilestore.com https://*.microsoftpersonalcontent.com https://*.storage.live.com https://api.onedrive.com https://www.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://cloudflareinsights.com https://challenges.cloudflare.com https://accounts.google.com; frame-src 'self' blob: https://challenges.cloudflare.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests; report-uri https://api.averages.io/csp-report
+
 # JSZip and pdf.js, pdf-lib and fontkit: the version is in the folder name, so these never change in place.
 /vendor/*
   Cache-Control: public, max-age=31536000, immutable

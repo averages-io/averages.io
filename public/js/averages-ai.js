@@ -95,21 +95,25 @@
   // ---------- can this browser really run it? ----------
   // averages_ai_check = { ua, v, ok }: one test search after each download, and again whenever the browser updates
   // (its user agent changes), so a browser that couldn't starts working once it can.
-  var CHECK = 'averages_ai_check', UA = String(navigator.userAgent || '').slice(0, 300);
+  // CHECK_R: results from before r2 are tested again (the model thread's own security rules blocked ONNX Runtime's loader
+  // for a while, and that wrongly counted as "this browser can't run it")
+  var CHECK = 'averages_ai_check', CHECK_R = 2, UA = String(navigator.userAgent || '').slice(0, 300);
   // ...and per model: a new model is tested again (Firefox couldn't run Round 6; the Round 10 / 70/30 files can)
-  function check() { try { var c = JSON.parse(LS.getItem(CHECK) || 'null'); return c && c.ua === UA && VARIANTS[c.v] && c.m === VARIANTS[c.v].model ? c : null; } catch (e) { return null; } }
+  function check() { try { var c = JSON.parse(LS.getItem(CHECK) || 'null'); return c && c.ua === UA && c.r === CHECK_R && VARIANTS[c.v] && c.m === VARIANTS[c.v].model ? c : null; } catch (e) { return null; } }
   // A browser only counts as can't-run-it after failing twice in a row: one failure is often the graphics having a
   // moment (after sleep, or another app using the GPU). The self test tries twice itself; a failed search counts once,
   // so the next page tests again by itself. (A record without `fails` is from before this: it gets tested again too.)
   function setCheck(v, ok, twice) {
     var c = check(), fails = ok ? 0 : twice ? 2 : (c && !c.ok && c.v === v ? (c.fails || 1) : 0) + 1;
-    try { LS.setItem(CHECK, JSON.stringify({ ua: UA, v: v, m: VARIANTS[v] && VARIANTS[v].model, ok: !!ok, fails: fails, at: Date.now() })); } catch (e) { /* full or off */ }
+    try { LS.setItem(CHECK, JSON.stringify({ ua: UA, r: CHECK_R, v: v, m: VARIANTS[v] && VARIANTS[v].model, ok: !!ok, fails: fails, at: Date.now() })); } catch (e) { /* full or off */ }
   }
   var GPU_ERR = /webgpu|shader|ortrun|compute pipeline|f16|device (was )?lost/i;
   // the graphics going away for a moment (after sleep, a driver update): never remembered against this browser,
   // the model just starts again next time
   var PASSING = /device (was )?lost|context lost/i;
-  function gpuFail(e) { return !!e && GPU_ERR.test(e.message || '') && !PASSING.test(e.message || ''); }
+  // the runtime's own files not loading (blocked, offline) isn't the graphics: never remembered against this browser
+  var LOAD_ERR = /dynamically imported module|failed to fetch|networkerror|importscripts|content security/i;
+  function gpuFail(e) { return !!e && GPU_ERR.test(e.message || '') && !PASSING.test(e.message || '') && !LOAD_ERR.test(e.message || ''); }
   var testing = null, TEST_MS = 90000;
   function selfTest(v) {
     if (testing) return testing;
