@@ -345,6 +345,8 @@ function build() {
     "html:not(.asg-new) #pipAssign{display:none}",
     // Assignments' number is a to-do count, not news: plain, with no bubble
     "#side .nav #cntAssign{background:transparent!important;color:var(--muted)!important;box-shadow:none!important}",
+    // while a page is first drawn nothing animates, the sidebar included (its own width transition above is !important too)
+    "html.fs-boot #side,html.fs-boot #side *{transition:none!important}",
     "body.potato-mode #side,body.potato-mode #side *{transition:none!important}@media (prefers-reduced-motion:reduce){#side,#side *{transition:none!important}}",
   ].join("");
   // hold: the sidebar stays open on the new page until the pointer really leaves it. A pointermove with no movement is
@@ -356,7 +358,7 @@ var c=d.getElementById('sideClasses');if(c&&!c.children.length&&j.cls){c.innerHT
 if(j.av)[].forEach.call(d.querySelectorAll('.top [data-av]'),function(v){v.className=j.av.c;if(j.av.s)v.setAttribute('style',j.av.s);v.textContent=j.av.t;v.setAttribute('data-avk','')});
 for(var k in j.ct){var e=d.getElementById(k);if(e){e.textContent=j.ct[k].n;e.hidden=j.ct[k].h}}
 if(j.nv)[].forEach.call(s.querySelectorAll('.nav a'),function(l){var lb=l.querySelector('span.fade'),v=lb&&j.nv[lb.textContent.trim()];if(!v)return;var em=l.querySelector('em.count'),p=l.querySelector('i.pip');if(!em&&!v.h){em=d.createElement('em');em.className='count fade';l.appendChild(em)}if(em){em.textContent=v.n;em.hidden=v.h}if(!p&&!v.p){p=d.createElement('i');p.className='pip';l.appendChild(p)}if(p)p.hidden=v.p});
-if(j.st>0){var st=j.st,sc=d.getElementById('sideScroll')||s;sc.scrollTop=st;requestAnimationFrame(function(){sc.scrollTop=st})}if(j.hold&&!pin){s.classList.add('hold');var drop=function(ev){if(!ev.movementX&&!ev.movementY)return;var q=s.getBoundingClientRect();if(ev.clientX>q.right||ev.clientX<q.left||ev.clientY<q.top||ev.clientY>q.bottom){s.classList.remove('hold');d.removeEventListener('pointermove',drop)}};d.addEventListener('pointermove',drop)}}}catch(e){}
+if(j.hold&&!pin){s.classList.add('hold');var drop=function(ev){if(!ev.movementX&&!ev.movementY)return;var q=s.getBoundingClientRect();if(ev.clientX>q.right||ev.clientX<q.left||ev.clientY<q.top||ev.clientY>q.bottom){s.classList.remove('hold');d.removeEventListener('pointermove',drop)}};d.addEventListener('pointermove',drop)}if(j.st>0){var st=j.st,sc=d.getElementById('sideScroll')||s;sc.scrollTop=st;requestAnimationFrame(function(){sc.scrollTop=st})}}}catch(e){}
 requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.remove('fs-boot')})})})();`;
   for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith(".html")).sort()) {
     if (file === "signin.html") { buildSignin(); continue; }
