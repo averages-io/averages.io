@@ -113,6 +113,8 @@ export function searchTools(classes, teachers, schema = 16) {
 }
 
 let tok = null, model = null, safety = null, loading = null, device = '', schema = 16, firstAsk = true, loaded = '';
+// what's starting right now and since when, so a page that opens meanwhile can show how far along it is
+let loadingModel = '', loadingSince = 0;
 // One copy of the model for every page of the site: the app starts this as a SharedWorker when it can,
 // so going to another page in the same tab keeps the model ready instead of starting it again (Firefox and Safari
 // keep a shared worker across same-site page changes; Chrome does with extendedLifetime, about 30 s). Each page talks
@@ -128,6 +130,7 @@ async function load(m) {
   if (SHARED && m.device !== 'wasm' && !(self.navigator && self.navigator.gpu)) throw new Error('shared_no_gpu');
   // another page switched versions (Standard / Higher quality): the old model goes first
   if (model) { try { await model.dispose(); } catch { /* gone anyway */ } model = null; tok = null; loaded = ''; }
+  loadingModel = m.model; loadingSince = Date.now();
   loading = (async () => {
     // one progress bar for every file: the sizes come from the app (it knows them), the bytes from each file
     const got = {};
@@ -175,7 +178,7 @@ async function load(m) {
     device = want; loaded = m.model; fresh = true;
     return device;
   })();
-  try { return await loading; } finally { loading = null; }
+  try { return await loading; } finally { loading = null; loadingModel = ''; loadingSince = 0; }
 }
 
 // 1 to 4 plain words with no question in them: the student is looking for words (results.md suggestion 2)
@@ -252,11 +255,12 @@ function parseCall(json, tools) {
 
 let queue = Promise.resolve(), fresh = false;
 function handle(m, from) {
+  // answered at once, not behind a start that's still going: the next page asks this first
+  if (m.t === 'state') { (from || self).postMessage({ t: 'state', id: m.id, loaded: model ? loaded : '', loading: loading ? loadingModel : '', since: loadingSince ? Date.now() - loadingSince : 0 }); return; }
   queue = queue.then(async () => {
     port = from;
     try {
       if (m.t === 'quit') { self.close(); return; }
-      if (m.t === 'state') { post({ t: 'state', id: m.id, loaded: model ? loaded : '' }); return; }
       // fresh: this page's load really started the model (not one another page had started already)
       if (m.t === 'load') { fresh = false; const d = await load(m); post({ t: 'ready', id: m.id, device: d, fresh }); }
       else if (m.t === 'ask') { if (!model) throw new Error('not_loaded'); post({ t: 'answer', id: m.id, ...(await ask(m)) }); }

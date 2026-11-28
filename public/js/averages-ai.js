@@ -186,7 +186,7 @@
     return new Promise(function (yes, no) { var id = ++seq; waits[id] = { yes: yes, no: no, progress: progress }; msg.id = id; worker().post(msg); });
   }
   var lastFail = 0;
-  function load(v, card, retry, quiet) {
+  function load(v, card, retry, quiet, since) {
     if (ready && readyV === v) return ready;
     // the other version: a page's own worker starts over; the shared one swaps models itself (other pages use it too)
     if (W && readyV && readyV !== v) { if (W.shared) { ready = null; readyV = ''; } else stop(); }
@@ -194,7 +194,7 @@
     // one status card per start: a retry in a worker of this page's own keeps the same card (it used to vanish and
     // come back). A download has its own bar in Settings.
     // quiet: it's already running in the shared worker (from the last page), so no card: it would only pop in and out
-    var shown = card || (DL || quiet ? null : initStart(v)), w = worker(), t0 = Date.now();
+    var shown = card || (DL || quiet ? null : initStart(v, since)), w = worker(), t0 = Date.now();
     starting(true);
     if (window.console) console.info('[ai] starting ' + V.model + (w.shared ? ' (shared by every page)' : ' (this page only)'));
     // a shared worker that never answers (it couldn't start in this browser): after 8 s, this page uses its own
@@ -240,9 +240,11 @@
     try { var r = JSON.parse(LS.getItem(INIT) || 'null'); if (r && r.ua === UA && r.m === VARIANTS[v].model && r.ms > 0) return r.ms; } catch (e) { /* none */ }
     return /firefox/i.test(UA) ? 32000 : 8000;
   }
-  function initStart(v) {
-    var o = { v: v, t0: Date.now(), est: initGuess(v), el: null, tick: 0 };
-    o.show = setTimeout(function () { initCard(o); }, 1500);
+  // since: how long the shared worker has already been starting it (from the last page), so the card picks up where
+  // that one was instead of starting over at 0, and shows right away
+  function initStart(v, since) {
+    var o = { v: v, t0: Date.now() - (since || 0), est: initGuess(v), el: null, tick: 0, carried: !!since };
+    o.show = setTimeout(function () { initCard(o); }, since ? 0 : 1500);
     return o;
   }
   function initCard(o) {
@@ -262,7 +264,7 @@
   function initDone(o, ok, fresh) {
     o.done = true; clearTimeout(o.show); clearInterval(o.tick);
     // only a real start counts for next time's estimate (not finding it already running from the last page)
-    if (ok && fresh !== false) try { LS.setItem(INIT, JSON.stringify({ ua: UA, m: VARIANTS[o.v].model, ms: Date.now() - o.t0 })); } catch (e) { /* full */ }
+    if (ok && fresh !== false && !o.carried) try { LS.setItem(INIT, JSON.stringify({ ua: UA, m: VARIANTS[o.v].model, ms: Date.now() - o.t0 })); } catch (e) { /* full */ }
     var el = o.el; if (!el) return;
     if (ok) { el.classList.add('ok'); el.querySelector('b').textContent = t('Almost Intelligent search is ready'); el.querySelector('small').textContent = t('Ask it anything about your classes in search.'); el.querySelector('.bar > i').style.width = '100%'; }
     setTimeout(function () {
@@ -288,6 +290,8 @@
     asked.then(function (st) {
       if (ready || DL) return;
       if (st && st.loaded === VARIANTS[v].model) { load(v, null, false, true).catch(function () {}); return; }
+      // still starting from the last page: carry on with it now (no wait), the card where that page's was
+      if (st && st.loading === VARIANTS[v].model) { load(v, null, false, false, Math.max(0, +st.since || 0)).catch(function () {}); return; }
       setTimeout(function () { (window.requestIdleCallback || setTimeout)(function () { if (!ready && !DL) load(v).catch(function () {}); else if (!ready) starting(false); }, { timeout: 3000 }); }, 1200);
     });
   }
