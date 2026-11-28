@@ -230,11 +230,11 @@
   .chip.chip-c:hover, .chip.chip-c:focus-visible { background: color-mix(in srgb, var(--c) 30%, var(--sheet)); }
   .chip.chip-c .emo { width: 24px; height: 24px; display: grid; place-items: center; flex: none; }
   .chip.chip-c .emo svg { width: 22px; height: 22px; }
-  .chip.chip-c .lab { display: block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; margin-left: 0;
-    transition: max-width .36s cubic-bezier(.22, .61, .36, 1), margin-left .36s cubic-bezier(.22, .61, .36, 1), opacity .2s ease .06s; text-overflow: ellipsis; }
-  .chip.chip-c:hover .lab, .chip.chip-c:focus-visible .lab { max-width: var(--lw, 200px); opacity: 1; margin-left: 8px; }
+  .chip.chip-c .lab { display: block; flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 8px;
+    opacity: 0; transition: opacity .12s ease; }
+  .chip.chip-c:hover .lab, .chip.chip-c:focus-visible .lab { opacity: 1; transition: opacity .2s ease .08s; }
   /* potato mode: no reveal animation, so class shortcuts always show their name */
-  .potato-mode .chip.chip-c .lab { transition: none; max-width: 200px; opacity: 1; margin-left: 8px; }
+  .potato-mode .chip.chip-c .lab { transition: none; opacity: 1; }
   .chip svg.i { color: var(--accent); }
   .chip .caret { width: 14px; height: 14px; color: var(--muted); margin-left: -4px; }
 
@@ -1875,6 +1875,8 @@
 .avh-st-ctl { position: absolute; right: 16px; bottom: 16px; z-index: 6; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.92); color: var(--ink-2); box-shadow: 0 1px 3px rgba(20,21,31,.16); }
 .avh-st-ctl:hover { background: #ffffff; color: var(--ink); }
 .avh-st-ctl svg.avh-i { width: 16px; height: 16px; }
+html[data-theme="dark"] .avh-st-ctl { background: rgba(48, 50, 63, .94); color: var(--ink-2); box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--ink); }
 
 /* phones: the how-to on top, the steps under it */
 @media (max-width: 760px) {
@@ -1898,18 +1900,23 @@
   .avh-tab .avh-mk.avh-av, .avh-menu .avh-mk.avh-av { background-size: 66%; background-position: 50% 50%; }
   .avh-hp-st kbd.avh-dots3 { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 18px; padding: 0; vertical-align: -3px; }
   .avh-hp-st kbd.avh-dots3 svg { width: 12px; height: 12px; display: block; }
-  .chip-cw { position: relative; flex: none; width: 44px; height: 44px; }
-  .chip-cw > .chip.chip-c { position: absolute; top: 0; left: 0; height: 100%; min-width: 100%; box-sizing: border-box; padding: 0 10px; justify-content: flex-start; z-index: 1; }
-  /* stays on top while its name folds away, so it doesn't drop behind its neighbours halfway */
-  .chip-cw > .chip.chip-c { transition: background .2s ease, z-index 0s linear .36s; }
-  .chip-cw > .chip.chip-c:hover, .chip-cw > .chip.chip-c:focus-visible { z-index: 3; transition: background .2s ease, z-index 0s; }
-  .chip-row.dense .chip.chip-c { gap: 0; }
-  .chip-cw.to-left > .chip.chip-c { left: auto; right: 0; flex-direction: row-reverse; }
-  .chip-cw.to-left > .chip.chip-c:hover .lab, .chip-cw.to-left > .chip.chip-c:focus-visible .lab { margin-left: 0; margin-right: 8px; }
-  .chip-row.dense .chip-cw { width: 36px; height: 36px; }
-  .chip-row.dense .chip-cw > .chip.chip-c { height: 100%; padding: 0 6px; }
+  /* A class shortcut is its emoji; pointing at it opens its pill to the full name, over its neighbours. Only the
+     emoji's own square is the link (the open pill lets the pointer through), so moving along the row opens each one
+     in turn instead of the open one covering the next. The pill grows to the name's measured width (--lw). */
+  .chip-cw { --cw: 44px; position: relative; z-index: 1; flex: none; width: var(--cw); height: var(--cw); }
+  .chip-row.dense .chip-cw { --cw: 36px; }
+  .chip-cw:has(> .chip-c:is(:hover, :focus-visible)) { z-index: 3; }
+  .chip-cw > .chip.chip-c { position: absolute; inset: 0; display: block; width: auto; height: auto; padding: 0; background: none; }
+  .chip-c .cpill { position: absolute; top: 0; left: 0; height: 100%; width: var(--cw); box-sizing: border-box; padding: 0 10px;
+    display: flex; align-items: center; border-radius: inherit; overflow: hidden; pointer-events: none;
+    background: color-mix(in srgb, var(--c) 20%, var(--sheet)); transition: width .32s cubic-bezier(.2, .8, .2, 1), background .2s ease; }
+  .chip-row.dense .chip-c .cpill { padding: 0 6px; }
+  .chip-c:is(:hover, :focus-visible) .cpill { width: calc(var(--cw) + 8px + var(--lw, 120px)); background: color-mix(in srgb, var(--c) 30%, var(--sheet)); }
+  .chip-cw.to-left .cpill { left: auto; right: 0; flex-direction: row-reverse; }
+  .chip-cw.to-left .chip-c .lab { margin-left: 0; margin-right: 8px; }
   .potato-mode .chip-cw { width: auto; }
-  .potato-mode .chip-cw > .chip.chip-c { position: static; }
+  .potato-mode .chip-cw > .chip.chip-c { position: static; display: inline-flex; height: var(--cw); }
+  .potato-mode .chip-c .cpill { position: static; width: auto; }
 </style>
 </head>
 <body>
@@ -2683,7 +2690,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ["afternoon", "Afternoon, {x}!"],
     ["evening", "Good evening, {x}!"],
     ["evening", "Evening, {x}!"],
-    ["night", "Moonlit work, {x}."],
     ["night", "Night owl, {x}?"],
     ["night", "Late night, {x}?"],
     ["night late", "Burning the midnight oil, {x}?"],
@@ -3032,7 +3038,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const lead = s.cls ? badge(s.cls) : ico(s.icon);
       if (s.kind === 'pop') return `<button class="chip${s.look ? ' ' + s.look : ''}" data-pop="${s.pop}" data-sc="${s.id}" aria-haspopup="dialog" aria-expanded="false"${s.look ? ` aria-label="${esc(s.label)}" title="${esc(s.label)}"` : ''}>${lead}${esc(s.short || s.label)}${s.caret ? ico('down', 'i caret') : ''}</button>`;
       if (s.kind === 'details') return `<button class="chip" data-details="${s.d}" aria-haspopup="dialog">${lead}${esc(s.label)}</button>`;
-      if (s.kind === 'class') return `<span class="chip-cw"><a class="chip chip-c" href="#" data-open="class:${s.cls.id}" style="--c:${s.cls.color}" aria-label="${esc(s.label)}" title="${esc(s.label)}"><span class="emo" aria-hidden="true">${EMOJI_SVG[s.cls.emoji] || EMOJI_SVG['📚']}</span><span class="lab">${esc(s.label)}</span></a></span>`;
+      if (s.kind === 'class') return `<span class="chip-cw"><a class="chip chip-c" href="#" data-open="class:${s.cls.id}" style="--c:${s.cls.color}" aria-label="${esc(s.label)}" title="${esc(s.label)}"><span class="cpill"><span class="emo" aria-hidden="true">${EMOJI_SVG[s.cls.emoji] || EMOJI_SVG['📚']}</span><span class="lab">${esc(s.label)}</span></span></a></span>`;
       if (s.kind === 'run') return `<button class="chip" data-run="${s.id}">${lead}${esc(s.label)}</button>`;
       return `<a class="chip" href="#" data-open="sc:${s.id}">${lead}${esc(s.label)}</a>`;
     };
@@ -3044,8 +3050,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // the editor stays attached to the new Edit chip after the row redraws
     if (cur && cur.key === 'shortcuts' && !cur.anchor.isConnected) { const e = document.querySelector('#chips [data-sc="edit"]'); if (e) { cur.anchor = e; e.setAttribute('aria-expanded', 'true'); } }
   }
-  // a class shortcut near the right end of its row opens its name to the left
-  document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (!w) return; const box = (w.closest('#chips') || w.parentElement).getBoundingClientRect(), r = w.getBoundingClientRect(), lab = w.querySelector('.lab'); if (lab) lab.style.setProperty('--lw', Math.min(200, lab.scrollWidth) + 'px'); w.classList.toggle('to-left', r.left + 60 + (lab ? Math.min(200, lab.scrollWidth) : 160) > box.right); });
+  // a class shortcut's name width (--lw, for its pill to open to), and near the right end of its row it opens to the left
+  const chipFit = w => { const box = (w.closest('#chips') || w.parentElement).getBoundingClientRect(), r = w.getBoundingClientRect(), lab = w.querySelector('.lab'), c = w.firstElementChild; if (!lab || !c) return; const lw = Math.ceil(lab.getBoundingClientRect().width) || 120; c.style.setProperty('--lw', lw + 'px'); w.classList.toggle('to-left', r.left + r.width + 8 + lw > box.right); };
+  document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
+  document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   function saveShortcuts() { store.set('fsmock_shortcuts2', state.scRows); renderChips(); }
   // Drag and drop for the shortcut list. Mouse drags from anywhere on a row; touch drags from the grip so the list can still scroll.
   // The other rows slide out of the way (FLIP), and the arrow keys on the grip move a row for keyboard users.

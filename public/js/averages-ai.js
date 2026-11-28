@@ -86,7 +86,7 @@
           var c = check();
           // works: tested fine in this browser; blocked: tested and this browser can't run it (yet)
           return { on: !!o.on, v: v, saved: saved, any: ks.length > 0, bytes: saved ? Math.max(measured, V.bytes) : measured, busy: !!DL || !!testing, phase: DL ? DL.phase || '' : '', testing: !!testing, loaded: DL ? DL.loaded : 0, total: DL ? DL.total : 0, error: LAST_ERR,
-            works: !!(c && c.ok && c.v === v), blocked: !!(c && !c.ok) };
+            works: !!(c && c.ok && c.v === v), blocked: !!(c && !c.ok && (c.fails || 1) >= 2) };
         });
     });
   }
@@ -98,18 +98,34 @@
   var CHECK = 'averages_ai_check', UA = String(navigator.userAgent || '').slice(0, 300);
   // ...and per model: a new model is tested again (Firefox couldn't run Round 6; the Round 10 / 70/30 files can)
   function check() { try { var c = JSON.parse(LS.getItem(CHECK) || 'null'); return c && c.ua === UA && VARIANTS[c.v] && c.m === VARIANTS[c.v].model ? c : null; } catch (e) { return null; } }
-  function setCheck(v, ok) { try { LS.setItem(CHECK, JSON.stringify({ ua: UA, v: v, m: VARIANTS[v] && VARIANTS[v].model, ok: !!ok, at: Date.now() })); } catch (e) { /* full or off */ } }
+  // A browser only counts as can't-run-it after failing twice in a row: one failure is often the graphics having a
+  // moment (after sleep, or another app using the GPU). The self test tries twice itself; a failed search counts once,
+  // so the next page tests again by itself. (A record without `fails` is from before this: it gets tested again too.)
+  function setCheck(v, ok, twice) {
+    var c = check(), fails = ok ? 0 : twice ? 2 : (c && !c.ok && c.v === v ? (c.fails || 1) : 0) + 1;
+    try { LS.setItem(CHECK, JSON.stringify({ ua: UA, v: v, m: VARIANTS[v] && VARIANTS[v].model, ok: !!ok, fails: fails, at: Date.now() })); } catch (e) { /* full or off */ }
+  }
   var GPU_ERR = /webgpu|shader|ortrun|compute pipeline|f16|device (was )?lost/i;
+  // the graphics going away for a moment (after sleep, a driver update): never remembered against this browser,
+  // the model just starts again next time
+  var PASSING = /device (was )?lost|context lost/i;
+  function gpuFail(e) { return !!e && GPU_ERR.test(e.message || '') && !PASSING.test(e.message || ''); }
   var testing = null, TEST_MS = 90000;
   function selfTest(v) {
     if (testing) return testing;
     var my, timer = 0;
+    var once = function () { return load(v).then(function () { return call({ t: 'ask', text: 'my grades', classes: ['Biology'], teachers: ['Ms. Lee'], lang: 'en' }); }); };
     // a browser whose graphics never answer (Firefox can hang instead of failing) counts as can't
     var timeout = new Promise(function (_, no) { timer = setTimeout(function () { no(new Error('webgpu_test_timeout')); }, TEST_MS); });
-    my = testing = Promise.race([load(v).then(function () { return call({ t: 'ask', text: 'my grades', classes: ['Biology'], teachers: ['Ms. Lee'], lang: 'en' }); }), timeout])
+    my = testing = Promise.race([once().catch(function (e) {
+      // the graphics failing once: the model starts fresh and tries one more time before it counts against this browser
+      if (e && e.message !== 'stopped' && GPU_ERR.test(e.message || '')) { restart(); return new Promise(function (r) { setTimeout(r, 500); }).then(once); }
+      throw e;
+    }), timeout])
       .then(function () { setCheck(v, true); return true; }, function (e) {
         if (e && e.message === 'stopped') throw e;   // turned off meanwhile
-        if (e && GPU_ERR.test(e.message || '')) { setCheck(v, false); stop(); return false; }
+        if (e && PASSING.test(e.message || '')) { stop(); throw e; }
+        if (gpuFail(e)) { setCheck(v, false, true); stop(); return false; }
         throw e;   // something else (a network hiccup): not this browser's fault, so nothing is remembered
       }).then(function (ok) { clearTimeout(timer); if (testing === my) testing = null; changed(); return ok; },
         function (e) { clearTimeout(timer); if (testing === my) testing = null; if (e && e.message !== 'stopped') LAST_ERR = e.message || 'failed'; changed(); throw e; });
@@ -117,6 +133,8 @@
     changed();   // Settings shows "Checking…" right away, every time (it used to wait for some other change)
     return testing;
   }
+  /** A fresh model thread, without calling off what's waiting (the self test's second try). */
+  function restart() { if (W) { W.end(); W = null; } ready = null; readyV = ''; }
   /** Stops the model's thread: anything waiting on it gives up ("stopped"), and the next use starts it again. */
   function stop() {
     if (W) { W.end(); W = null; }
@@ -310,7 +328,8 @@
       // the graphics can't even start it (some browsers fail here, not on the first search): same as a failed test
       if (e && e.message === 'stopped') { DL = null; changed(); throw e; }   // turned off while it downloaded or checked
       if (e && e.message === 'download_failed') { var o3 = opts(); delete o3.pending; saveOpts(o3); }
-      if (e && GPU_ERR.test(e.message || '')) { setCheck(v, false); o.on = true; o.v = v; saveOpts(o); e = new Error('browser_cant'); }
+      // the graphics couldn't start it: saved anyway, and the self test (with its second try) decides
+      if (e && GPU_ERR.test(e.message || '')) { o.on = true; o.v = v; delete o.pending; saveOpts(o); DL = null; changed(); return selfTest(v).then(function (ok) { if (!ok) { LAST_ERR = 'browser_cant'; changed(); throw new Error('browser_cant'); } return true; }); }
       DL = null; LAST_ERR = e && e.message || 'failed'; changed(); throw e;
     });
     changed();
@@ -719,7 +738,11 @@
         STATE.saved = s.on && s.saved && !s.blocked;
         // turned on and saved, but not tested in this browser yet (it updated, or the test never ran): test it now
         // (once per page, so a check that fails for another reason doesn't keep starting over)
-        if (s.on && s.saved && !s.works && !s.blocked && !s.busy && !autoTried) { autoTried = true; selfTest(s.v).catch(function () {}); }
+        if (s.on && s.saved && !s.works && !s.blocked && !s.busy && !autoTried) {
+          // only while the page is showing: in a background tab the test runs slowly and could run out of time
+          var go = function () { if (autoTried) return; autoTried = true; selfTest(s.v).catch(function () {}); };
+          if (!document.hidden) go(); else document.addEventListener('visibilitychange', function vis() { if (!document.hidden) { document.removeEventListener('visibilitychange', vis); go(); } });
+        }
         else if (s.on && s.saved && s.works && !s.busy) warmSoon(s.v);
       });
     }).catch(function () { STATE.ok = false; });
@@ -911,8 +934,9 @@
         });
     }).catch(function (e) {
       if (!still()) return;
-      var gpu = e && GPU_ERR.test(e.message || '');
-      if (gpu) { setCheck(variantOf(), false); stop(); changed(); }
+      var gpu = false;
+      if (gpuFail(e)) { setCheck(variantOf(), false); var c = check(); gpu = !!(c && (c.fails || 1) >= 2); }
+      if (e && GPU_ERR.test(e.message || '')) { stop(); changed(); }   // the next search starts the model again
       var m = e && e.message === 'not_saved' ? 'A.I. search needs its download again. Turn it on in Settings.'
         : gpu ? "This browser can't run A.I. search yet. Try Chrome or Edge. It tries again when this browser updates." : "A.I. search didn't work just now. Try again, or search for the words.";
       open(b, '<div class="av-ai-say">' + AI_SVG + '<span>' + esc(t(m)) + '</span></div><button class="mi s-cmd av-ai-words" data-avai="words"><svg class="i"><use href="#i-search"/></svg><span class="tx"><b>' + esc(t('Search for the words instead')) + '</b></span></button>');
