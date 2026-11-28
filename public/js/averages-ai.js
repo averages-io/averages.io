@@ -184,14 +184,15 @@
     return new Promise(function (yes, no) { var id = ++seq; waits[id] = { yes: yes, no: no, progress: progress }; msg.id = id; worker().post(msg); });
   }
   var lastFail = 0;
-  function load(v, card, retry) {
+  function load(v, card, retry, quiet) {
     if (ready && readyV === v) return ready;
     // the other version: a page's own worker starts over; the shared one swaps models itself (other pages use it too)
     if (W && readyV && readyV !== v) { if (W.shared) { ready = null; readyV = ''; } else stop(); }
     var V = VARIANTS[v]; readyV = v;
     // one status card per start: a retry in a worker of this page's own keeps the same card (it used to vanish and
     // come back). A download has its own bar in Settings.
-    var shown = card || (DL ? null : initStart(v)), w = worker(), t0 = Date.now();
+    // quiet: it's already running in the shared worker (from the last page), so no card: it would only pop in and out
+    var shown = card || (DL || quiet ? null : initStart(v)), w = worker(), t0 = Date.now();
     starting(true);
     if (window.console) console.info('[ai] starting ' + V.model + (w.shared ? ' (shared by every page)' : ' (this page only)'));
     // a shared worker that never answers (it couldn't start in this browser): after 8 s, this page uses its own
@@ -277,8 +278,14 @@
     if (autoWarm || ready || DL || potato()) return; autoWarm = true;
     starting(true);   // from now: no "Ask A.I." until it's ready
     // already running from the last page (the shared worker): ready right away, no card
-    call({ t: 'state' }).then(function (st) { if (st && st.loaded === VARIANTS[v].model && !ready && !DL) load(v).catch(function () {}); }).catch(function () {});
-    setTimeout(function () { (window.requestIdleCallback || setTimeout)(function () { if (!ready && !DL) load(v).catch(function () {}); else if (!ready) starting(false); }, { timeout: 3000 }); }, 1200);
+    // ask first, then decide: running already means a quiet start; otherwise a real start (with its card) once the page
+    // is idle. (Both used to go at once, so a slow answer showed the card for a model that was already running.)
+    var asked = new Promise(function (yes) { call({ t: 'state' }).then(yes, function () { yes(null); }); setTimeout(function () { yes(null); }, 4000); });
+    asked.then(function (st) {
+      if (ready || DL) return;
+      if (st && st.loaded === VARIANTS[v].model) { load(v, null, false, true).catch(function () {}); return; }
+      setTimeout(function () { (window.requestIdleCallback || setTimeout)(function () { if (!ready && !DL) load(v).catch(function () {}); else if (!ready) starting(false); }, { timeout: 3000 }); }, 1200);
+    });
   }
 
   // the bar: a light event while bytes arrive (avai:progress, ~10 a second); avai:state only when something changes
