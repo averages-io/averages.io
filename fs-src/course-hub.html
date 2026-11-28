@@ -1640,8 +1640,10 @@
   .ti-alt button { color: var(--accent); font-weight: 900; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; border-radius: 4px; }
   .ti-alt button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .ti-main > * { flex-shrink: 0; }
-  .ti-rte { border-radius: 14px; background: var(--panel); overflow: hidden; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .15s ease; animation: tiIn2 .3s cubic-bezier(.2, .8, .2, 1) backwards; }
-  .ti-rte:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ti-rte { position: relative; border-radius: 14px; background: var(--panel); overflow: hidden; animation: tiIn2 .3s cubic-bezier(.2, .8, .2, 1) backwards; }
+  /* the focus ring is drawn over everything inside, so the toolbar's divider never cuts through it */
+  .ti-rte::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .15s ease; }
+  .ti-rte:focus-within::after { box-shadow: inset 0 0 0 2px var(--accent); }
   .ti-tb { display: flex; align-items: center; gap: 2px; padding: 8px; border-bottom: 2px solid var(--field); }
   .ti-tb button { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; color: var(--ink-2); }
   .ti-tb button:hover { background: var(--inner); color: var(--ink); }
@@ -3797,24 +3799,28 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const GB = ((FSD.gradebook[ME.id] || {}).categories || []);
   const ASG = FSD.ASG.filter(a => a.c === ME.id), WORK = FSD.WORK.filter(x => x.c === ME.id);
   const catOf = id => { const k = GB.find(g => (g.assignments || []).some(a => String(a.id) === String(id))); return k ? k.name : ''; };
-  const asgMat = (id, title, unit) => {
+  const DISC_IDS = new Set((Array.isArray(RAWF.items) ? RAWF.items : []).map(it => String(it && it.key || '')).filter(k => k.startsWith('discussion:')).map(k => k.slice(11)));
+  // discHint: the class's materials list it as a discussion. Graded or not, a discussion's page on Schoology is
+  // /course/{c}/materials/discussion/view/{id}, never /assignment/{id}/info.
+  const asgMat = (id, title, unit, discHint) => {
     const a = ASG.find(x => x.id === String(id)), g = GB.flatMap(k => k.assignments || []).find(x => String(x.id) === String(id)) || {}, wk = WORK.find(x => String(x.id) === String(id));
+    const disc = !!(discHint || (a && a.disc) || g.type === 'discussion' || DISC_IDS.has(String(id)));
     const dueAt = a ? a.dueAt : g.due || null, graded = g.graded && typeof g.score === 'number';
     const handouts = filesOf('assignment', String(id));
-    const kind = a ? (a.kind === 'test' ? 'test' : 'assignment') : /quiz|test|exam/i.test(title || g.title || '') ? 'test' : 'assignment';
-    return { id: String(id), c: ME.id, kind, disc: !!(a && a.disc), outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
+    const kind = a ? (a.kind === 'test' ? 'test' : 'assignment') : g.type === 'assessment' || /quiz|test|exam/i.test(title || g.title || '') ? 'test' : 'assignment';
+    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
       turned: a && a.turned ? a.turned : undefined, sent: a && a.sent ? a.sent : undefined, missing: !!(g.missing || (a && a.st === 'missing')),
       files: handouts.length ? handouts.map(f => ({ name: withExt(f.name, f.ext), size: sizeOf(f.size), f })) : undefined,
       when: '', at: g.gradedAt || 0, ago: dueAt ? Math.abs(NOW - dueAt) / 6e4 : g.gradedAt ? (NOW - g.gradedAt) / 6e4 : 1e9,
-      sgy: SGY(kind === 'test' ? `/course/${ME.id}/assessments/${id}` : a && a.disc ? `/course/${ME.id}/materials/discussion/view/${id}` : `/assignment/${id}/info`) };
+      sgy: SGY(kind === 'test' ? `/course/${ME.id}/assessments/${id}` : disc ? `/course/${ME.id}/materials/discussion/view/${id}` : `/assignment/${id}/info`) };
   };
   const done = new Set();
   (Array.isArray(RAWF.items) ? RAWF.items : []).forEach(it => {
     const [kind, id] = String(it.key || '').split(':'); if (!id || done.has(it.key)) return; done.add(it.key);
     const unit = it.folder && UNIT[it.folder] ? UNIT[it.folder] : 0;
-    if (kind === 'assignment' || (kind === 'discussion' && ASG.some(a => a.id === id))) { MATERIALS.push(asgMat(id, it.title, unit)); return; }
+    if (kind === 'assignment' || (kind === 'discussion' && ASG.some(a => a.id === id))) { MATERIALS.push(asgMat(id, it.title, unit, kind === 'discussion')); return; }
     const fs = kind === 'document' ? filesOf('document', id) : [];
     if (fs.length) { fs.forEach(f => MATERIALS.push(fileMat(f, unit, fs.length > 1 || f.name !== it.title ? it.title : ''))); return; }
     const SGY_PATH = { page: `/page/${id}`, discussion: `/course/${ME.id}/materials/discussion/view/${id}`, document: `/course/${ME.id}/materials/link/view/${id}`, album: `/album/${id}`, 'media-album': `/album/${id}` };
