@@ -113,6 +113,8 @@
   var PASSING = /device (was )?lost|context lost/i;
   // the runtime's own files not loading (blocked, offline) isn't the graphics: never remembered against this browser
   var LOAD_ERR = /dynamically imported module|failed to fetch|networkerror|importscripts|content security/i;
+  /** A short key for Settings: the runtime not starting is 'start_failed', not a long error text. */
+  function errKey(e) { var m = (e && e.message) || 'failed'; return LOAD_ERR.test(m) || /no available backend/i.test(m) ? 'start_failed' : m; }
   function gpuFail(e) { return !!e && GPU_ERR.test(e.message || '') && !PASSING.test(e.message || '') && !LOAD_ERR.test(e.message || ''); }
   var testing = null, TEST_MS = 90000;
   function selfTest(v) {
@@ -132,7 +134,7 @@
         if (gpuFail(e)) { setCheck(v, false, true); stop(); return false; }
         throw e;   // something else (a network hiccup): not this browser's fault, so nothing is remembered
       }).then(function (ok) { clearTimeout(timer); if (testing === my) testing = null; changed(); return ok; },
-        function (e) { clearTimeout(timer); if (testing === my) testing = null; if (e && e.message !== 'stopped') LAST_ERR = e.message || 'failed'; changed(); throw e; });
+        function (e) { clearTimeout(timer); if (testing === my) testing = null; if (e && e.message !== 'stopped') LAST_ERR = errKey(e); changed(); throw e; });
     LAST_ERR = '';
     changed();   // Settings shows "Checking…" right away, every time (it used to wait for some other change)
     return testing;
@@ -205,7 +207,7 @@
       if (window.console) console.info('[ai] ready in ' + (Date.now() - t0) + ' ms' + (r && r.fresh === false ? ' (it was already running)' : ''));
       // only now is it known that sharing was the problem: the rest of this tab uses a worker of its own
       if (retry) try { sessionStorage.setItem('averages_ai_own2', '1'); } catch (x) { /* off */ }
-      if (shown) initDone(shown, true, r && r.fresh); starting(false); return r;
+      if (shown) initDone(shown, true, r && r.fresh); starting(false); if (LAST_ERR === 'start_failed') { LAST_ERR = ''; changed(); } return r;
     }, function (e) {
         ready = null; readyV = '';
         if (window.console) console.warn('[ai] start failed: ' + (e && e.message) + (W && W.shared ? ' (shared worker: trying a worker of its own)' : ''));
@@ -220,6 +222,8 @@
         }
         if (retry) { NO_SHARED = false; try { if (W) W.close(); } catch (x) { /* gone */ } W = null; }
         if (shown) initDone(shown, false); starting(false); lastFail = Date.now();
+        // Settings says so (it used to stay "On" as if it worked); the next start clears it
+        if (e && e.message !== 'stopped' && !DL) { LAST_ERR = errKey(e); changed(); }
         throw e;
       });
     return ready;
@@ -341,7 +345,7 @@
       if (e && e.message === 'download_failed') { var o3 = opts(); delete o3.pending; saveOpts(o3); }
       // the graphics couldn't start it: saved anyway, and the self test (with its second try) decides
       if (e && GPU_ERR.test(e.message || '')) { o.on = true; o.v = v; delete o.pending; saveOpts(o); DL = null; changed(); return selfTest(v).then(function (ok) { if (!ok) { LAST_ERR = 'browser_cant'; changed(); throw new Error('browser_cant'); } return true; }); }
-      DL = null; LAST_ERR = e && e.message || 'failed'; changed(); throw e;
+      DL = null; LAST_ERR = errKey(e); changed(); throw e;
     });
     changed();
     return DL.p;

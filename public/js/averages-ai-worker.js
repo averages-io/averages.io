@@ -1,5 +1,9 @@
 // A.I. search's model, in its own thread. Started by averages-ai.js as a module worker.
 //
+// This file is served with its own Content-Security-Policy (public/_headers): its script-src allows blob:, because
+// transformers.js imports ONNX Runtime's loader from a blob: address. Browsers keep /js/ files for a year, so a change to
+// those headers only reaches students when this file's content (and so its ?v= address) changes too.
+//
 // The model is Averages' fine-tune of IBM Granite 4.0 H 350M (Apache 2.0), run by transformers.js on the
 // student's own device. It never sees anything but what the student typed and the names of their own classes
 // and teachers; nothing leaves the device. Files: /vendor/transformers-4.3.2/ (the library), the model and the
