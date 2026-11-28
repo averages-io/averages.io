@@ -1645,7 +1645,7 @@
       var key = c + ':' + a.id; if (!C[c] || !a.id || seenW[key]) return; seenW[key] = true;
       var g = gbById[key] || {}, sub = subs[key], graded = g.graded && typeof g.score === 'number';
       if (g.excused && !graded && !sub) return;   // excused by the teacher (Schoology's exception 1): nothing to do
-      var type = base.type || 'assignment', outside = !!base.outside;
+      var type = base.type || g.type || 'assignment', outside = !!base.outside;   // the gradebook says when it's a graded discussion or a test
       // posted: a discussion the student has replied in (Schoology's discussion replies), done the way
       // Schoology's own To Do counts it. A teacher's "missing" in the gradebook still wins.
       var tin = turnins[key];

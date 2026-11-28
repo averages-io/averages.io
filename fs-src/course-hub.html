@@ -3485,6 +3485,8 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
     code: ['CODE', '#4B4FD1', 'Code'],
     zip: ['ZIP', '#7A6A58', 'Archive'],
     link: ['URL', '#0B7FB8', 'Link'],
+    page: ['PAGE', '#0B7FB8', 'Page'],
+    disc: ['DISC', '#6B5BD2', 'Discussion'],
     pages: ['PGS', '#E8781E', 'Pages'],
     key: ['KEY', '#1F7BEA', 'Keynote'],
     num: ['NUM', '#2A9D4B', 'Numbers'],
@@ -3533,6 +3535,8 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   add('font', 'ttf otf woff woff2');
   add('sb3', 'sb3 sb2');
   add('link', 'link url');
+  add('page', 'page');
+  add('disc', 'disc discussion');
   const MIME = {
     'application/vnd.google-apps.document': 'gdoc',
     'application/vnd.google-apps.spreadsheet': 'gsheet',
@@ -3596,6 +3600,9 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
     epub: `<path ${ST} stroke-width="2" d="M20 12v14M20 12c-3-2-8-2-11 0v14c3-2 8-2 11 0M20 12c3-2 8-2 11 0v14c-3-2-8-2-11 0"/>`,
     ics: `<g ${ST} stroke-width="2"><rect x="8.5" y="10" width="23" height="16" rx="3"/><path d="M8.5 15h23M14 8v4M26 8v4"/></g><rect x="13" y="18.5" width="4" height="4" rx="1" fill="#fff"/>`,
     font: '<text x="20" y="24" text-anchor="middle" font-family="Georgia,\'Times New Roman\',serif" font-size="15" font-weight="700" fill="#fff">Aa</text>',
+    // a page: a heading and its lines; a discussion: two speech bubbles
+    page: `<path ${ST} stroke-width="3" d="M8 10.5h14"/><path ${ST} stroke-width="2.2" d="M8 17h22M8 22.5h17"/>`,
+    disc: `<g ${ST} stroke-width="2"><path d="M8 9.5h14a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-8l-4.5 3.5v-3.5H8A2.5 2.5 0 0 1 5.5 18v-6A2.5 2.5 0 0 1 8 9.5z"/><path d="M27.5 14h2.5a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-1v3.5L24.5 25H20a2.5 2.5 0 0 1-2.5-2.5v-.5"/></g>`,
     link: `<g ${ST} stroke-width="2.4"><path d="M18.3 19.7a4.2 4.2 0 0 0 6 0l4-4a4.2 4.2 0 0 0-6-6l-1.6 1.6"/><path d="M21.7 15.3a4.2 4.2 0 0 0-6 0l-4 4a4.2 4.2 0 0 0 6 6l1.6-1.6"/></g>`,
   };
 
@@ -3811,7 +3818,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const fs = kind === 'document' ? filesOf('document', id) : [];
     if (fs.length) { fs.forEach(f => MATERIALS.push(fileMat(f, unit, fs.length > 1 || f.name !== it.title ? it.title : ''))); return; }
     const SGY_PATH = { page: `/page/${id}`, discussion: `/course/${ME.id}/materials/discussion/view/${id}`, document: `/course/${ME.id}/materials/link/view/${id}`, album: `/album/${id}`, 'media-album': `/album/${id}` };
-    MATERIALS.push({ id: 'k' + id, kind: 'link', page: kind === 'page', disc: kind === 'discussion', name: it.title || 'On Schoology', unit, desc: kind === 'discussion' ? 'Discussion' : kind === 'page' ? 'Page' : kind === 'album' || kind === 'media-album' ? 'Album' : '', host: 'Schoology', when: '', at: 0, ago: 1e9,
+    // a page, discussion or album lives on Schoology: its own icon and kind (linkIco, kindL), and no "Link" row in details
+    MATERIALS.push({ id: 'k' + id, kind: 'link', page: kind === 'page', disc: kind === 'discussion', album: kind === 'album' || kind === 'media-album', name: it.title || 'On Schoology', unit, desc: kind === 'discussion' ? 'Discussion' : kind === 'page' ? 'Page' : kind === 'album' || kind === 'media-album' ? 'Album' : '', host: 'Schoology', when: '', at: 0, ago: 1e9,
       sgy: SGY(SGY_PATH[kind] || `/course/${ME.id}/materials${it.folder ? '?f=' + it.folder : ''}`) });
   });
   // what the folders didn't list (no folders, or more than we read): documents' files, then every assignment we know of
@@ -3834,7 +3842,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const mateHue = s => [...s].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360; // the same person gets the same color everywhere
 
   const KIND = { folder: ['Folder', '📁'], file: ['File', null], link: ['On Schoology', null], assignment: ['Assignment', '📝'], test: ['Test', '📋'], quiz: ['Quiz', '📋'] };
-  const kindL = m => m.disc ? 'Discussion' : m.page ? 'Page' : KIND[m.kind][0];
+  const kindL = m => m.disc ? 'Discussion' : m.page ? 'Page' : m.album ? 'Album' : KIND[m.kind][0];
+  // the icon for something that opens on Schoology: a page, a discussion, an album, or a plain link
+  const linkIco = m => m.page ? 'page' : m.disc ? 'disc' : m.album ? 'img' : 'link';
   // folder colors you pick with right-click (saved on this device); blue is the default
   const FOLDER_COLORS = [['blue', 'Blue', '#226699', '#55ACEE'], ['red', 'Red', '#b8352f', '#ff6b5e'], ['orange', 'Orange', '#c2560c', '#ff9a3c'], ['yellow', 'Yellow', '#a87800', '#ffc933'],
     ['green', 'Green', '#1f7a4d', '#3fc380'], ['teal', 'Teal', '#0b737a', '#2fc4c9'], ['purple', 'Purple', '#5b3fb0', '#9b7bff'], ['pink', 'Pink', '#b0336f', '#ff7ab8'], ['gray', 'Gray', '#4a4d5e', '#9a9db0']];
@@ -3843,7 +3853,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const folderIcon = id => { const [, , back, front] = fcOf(id); return EMOJI_SVG['📁'].replace('fill="#269"', `fill="${back}"`).split('fill="#55ACEE"').join(`fill="${front}"`); };
   const tile = m => m.kind === 'folder' ? `<span class="ktile emo" style="--c:${fcOf(m.id)[3]}">${folderIcon(m.id)}</span>`
     : m.kind === 'file' ? (window.AveragesFileIcons ? AveragesFileIcons.html(m.name, { size: 34 }) : `<span class="ktile" style="--c:${ME.color}">${ico('doc')}</span>`)
-    : m.kind === 'link' ? (window.AveragesFileIcons ? AveragesFileIcons.html('link', { size: 34 }) : `<span class="ktile" style="--c:${ME.color}">${ico('up')}</span>`)
+    : m.kind === 'link' ? (window.AveragesFileIcons ? AveragesFileIcons.html(linkIco(m), { size: 34 }) : `<span class="ktile" style="--c:${ME.color}">${ico('up')}</span>`)
     : `<span class="ktile emo" style="--c:${ME.color}">${EMOJI_SVG[KIND[m.kind][1]]}</span>`;
   const status = m => m.got != null ? (m.pts ? `<span class="score ${gcls(m.got / m.pts * 100)}">${letter(m.got / m.pts * 100)}<small>${m.got} / ${m.pts}</small></span>` : `<span class="score">${m.got} points</span>`)
     : m.turned ? `<span class="due done">Turned in</span>`
@@ -3947,7 +3957,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   $('mFind').addEventListener('input', renderList);
   // Icons: folders and loose files at the top; a folder opens in place (the same as picking it under Folder)
   const bigIcon = (m, badgeAtt) => m.kind === 'folder' ? `<span class="ic-i folder">${folderIcon(m.id)}</span>`
-    : m.kind === 'file' || m.kind === 'link' ? `<span class="ic-i">${window.AveragesFileIcons ? AveragesFileIcons.html(m.kind === 'link' ? 'link' : m.name, { size: 56 }) : tile(m)}</span>`
+    : m.kind === 'file' || m.kind === 'link' ? `<span class="ic-i">${window.AveragesFileIcons ? AveragesFileIcons.html(m.kind === 'link' ? linkIco(m) : m.name, { size: 56 }) : tile(m)}</span>`
     : `<span class="ic-i">${EMOJI_SVG[KIND[m.kind][1]]}${badgeAtt && m.files ? `<span class="ic-att" aria-label="${m.files.length} ${m.files.length === 1 ? 'attachment' : 'attachments'}">${ico('clip')}${m.files.length}</span>` : ''}</span>`;
   const iconSub = m => {
     if (m.kind === 'folder') { const n = MATERIALS.filter(x => x.unit === m.fu && x.kind !== 'folder').length; return `<span class="ic-s">${n === 1 ? '1 item' : n + ' items'}</span>`; }
@@ -3997,13 +4007,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!m) { $('mDet').innerHTML = `<button class="mdet-x" data-detclose aria-label="Close details">${ico('x')}</button><div class="mdet-empty"><b>${COUNT[0] === COUNT[1] ? COUNT[1] + ' items' : COUNT[0] + ' of ' + COUNT[1] + ' items'}</b>${smallScreen() ? 'Tap a material to open it. Its details show here.' : 'Click a material to see its details here. Double-click to open it.'}</div>`; return; }
     const rows = [...(m.kind !== 'folder' && m.unit ? [['Folder', FOLDER[m.unit]]] : []), ...(m.when ? [['Posted', m.when]] : [])];
     if (m.kind === 'folder') rows.push(['Items', String(MATERIALS.filter(x => x.unit === unitOf(m) && x.kind !== 'folder').length)]);
-    if (m.size) rows.push(['Size', m.size]); if (m.host) rows.push(['Link', m.host]);
+    if (m.size) rows.push(['Size', m.size]); if (m.host && !(m.page || m.disc || m.album)) rows.push(['Link', m.host]);
     if (m.pts != null) rows.push(['Points', String(m.pts)]); if (m.dueTxt) rows.push(['Due', m.dueTxt[0].toUpperCase() + m.dueTxt.slice(1)]);
     if (m.got != null) rows.push(['Grade', m.pts ? `${letter(m.got / m.pts * 100)} · ${m.got} / ${m.pts}` : `${m.got} points`]);
     const turnIn = FSD.canTurnIn(m) && m.got == null && !m.turned, again = FSD.canTurnIn(m) && !turnIn;
     $('mDet').innerHTML = `<button class="mdet-x" data-detclose aria-label="Close details">${ico('x')}</button>${m.kind === 'file' ? pageFan(m) : bigIcon(m)}<h3>${esc(m.name)}</h3>
       <div class="tags"><span class="kind">${kindL(m)}</span>${m.isNew ? '<span class="newtag">New</span>' : ''}${status(m)}</div>
-      ${m.desc ? `<p>${esc(m.desc)}</p>` : ''}${m.files ? `<div class="att"><div class="att-h">${ico('clip')}Attachments<span>${m.files.length}</span></div>${m.files.map((f, i) => `<button class="att-f avfi-host" data-matgo="${m.id}a${i}"><span class="att-i">${window.AveragesFileIcons ? AveragesFileIcons.html(f.name, { size: 38 }) : ''}</span><span class="att-t"><b>${esc(f.name)}</b><small>${esc(f.size)}</small></span>${ico('up')}</button>`).join('')}</div>` : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      ${m.desc && m.desc !== kindL(m) ? `<p>${esc(m.desc)}</p>` : ''}${m.files ? `<div class="att"><div class="att-h">${ico('clip')}Attachments<span>${m.files.length}</span></div>${m.files.map((f, i) => `<button class="att-f avfi-host" data-matgo="${m.id}a${i}"><span class="att-i">${window.AveragesFileIcons ? AveragesFileIcons.html(f.name, { size: 38 }) : ''}</span><span class="att-t"><b>${esc(f.name)}</b><small>${esc(f.size)}</small></span>${ico('up')}</button>`).join('')}</div>` : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <div class="acts"><button class="btn ${turnIn ? '' : 'primary'}" data-open-mid="${m.id}">${m.kind === 'folder' ? 'Open folder' : m.kind === 'link' ? 'Open in Schoology' : 'Open'}</button>${turnIn ? `<button class="btn primary" data-turnin="${m.id}">Turn in</button>` : again ? `<button class="btn" data-turnin="${m.id}">${ico('upload')}Resubmit</button>` : ''}</div>
       <div class="hint">Tip: double-click an item to open it.</div>`;
     pfReal(m);
@@ -6138,7 +6148,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const mpDownload = list => list.filter(x => x.f).forEach((x, i) => setTimeout(() => { const a = document.createElement('a'); a.href = FSX.fileUrl(x.f); a.download = x.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400));
   // The viewer: a header with the item's icon, name and actions, then the item itself on a stage tinted with the class color
   function mpVHead(m, meta, extra) {
-    const lead = m.kind === 'file' ? fileIco(m.name, 48) : m.kind === 'link' ? fileIco('link', 48) : tile(m);
+    const lead = m.kind === 'file' ? fileIco(m.name, 48) : m.kind === 'link' ? fileIco(linkIco(m), 48) : tile(m);
     return `<div class="mp-vh"><span class="mp-vlead">${lead}</span><div class="mp-vt"><h3>${esc(m.name)}</h3><small>${meta}</small></div>${extra || ''}
       <div class="mp-vacts">${m.kind === 'file' ? `<button class="btn" data-mpact="dl1">${ico('dl')}<span class="lbl">Download</span></button>` : ''}<button class="ibtn" data-mpact="copy" aria-label="Copy link" data-tip="Copy link">${ico('copy')}</button><button class="ibtn" data-mpact="sgy" aria-label="Open in Schoology" data-tip="Open in Schoology">${ico('up')}</button></div></div>`;
   }
@@ -6152,7 +6162,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         : `<div class="mp-stage" id="mpStage">${mpReal(m)}</div>`;
       return mpVHead(m, meta, views) + `<div id="mpVBody">${body}</div>`;
     }
-    if (m.kind === 'link') return mpVHead(m, [m.desc || 'On Schoology', m.when ? 'Posted ' + esc(m.when) : ''].filter(Boolean).join(' · ')) + `<div class="mp-stage mp-lstage"><div class="mp-linkcard avfi-host">${fileIco('link', 56)}<div><b>${esc(m.name)}</b><p>This one opens on Schoology.</p></div><button class="btn primary" data-mpact="sgy">Open in Schoology</button></div></div>`;
+    if (m.kind === 'link') return mpVHead(m, [m.page || m.disc || m.album ? kindL(m) + ' on Schoology' : m.desc || 'On Schoology', m.when ? 'Posted ' + esc(m.when) : ''].filter(Boolean).join(' · ')) + `<div class="mp-stage mp-lstage"><div class="mp-linkcard avfi-host">${fileIco(linkIco(m), 56)}<div><b>${esc(m.name)}</b><p>This one opens on Schoology.</p></div><button class="btn primary" data-mpact="sgy">Open in Schoology</button></div></div>`;
     // An assignment's own page: what to do and what the teacher attached on one side, turning it in right on the page on the other
     const atts = (m.files || []).map((f, i) => mpGet(`${m.id}a${i}`)).filter(Boolean);
     const scored = m.got != null ? (m.pts ? `You got ${m.got} / ${m.pts}, ${letter(m.got / m.pts * 100)}.` : `You got ${m.got} points.`) : '';
@@ -6603,15 +6613,15 @@ window.AveragesHelp = {
     const isF = m.kind === 'folder', u = isF ? mpUnit(m) : null, f = !isF && m.unit ? mpFolder(m.unit) : null;
     const rows = [...(f ? [['Folder', f.name]] : []), ['Posted', m.when]];
     if (isF) rows.push(['Items', String(mpIn(u).length)]);
-    if (m.size) rows.push(['Size', m.size]); if (m.pages && m.kind === 'file') rows.push(['Pages', String(m.pages)]); if (m.host) rows.push(['Link', m.host]);
+    if (m.size) rows.push(['Size', m.size]); if (m.pages && m.kind === 'file') rows.push(['Pages', String(m.pages)]); if (m.host && !(m.page || m.disc || m.album)) rows.push(['Link', m.host]);
     if (m.att) rows.push(['From', mpGet(m.att).name]);
     if (m.pts != null) rows.push(['Points', String(m.pts)]); if (m.dueTxt) rows.push(['Due', m.dueTxt[0].toUpperCase() + m.dueTxt.slice(1)]);
     if (m.got != null) rows.push(['Grade', `${letter(m.got / m.pts * 100)} · ${m.got} / ${m.pts}`]);
     const turnIn = m.kind === 'assignment' && !m.turned;
     return `${x}${m.kind === 'file' ? pageFan(m) : bigIcon(m)}<h3>${esc(m.name)}</h3>
       <div class="tags"><span class="kind">${mpKind(m)}</span>${m.isNew ? '<span class="newtag">New</span>' : ''}${mpWork(m) ? status(m) : ''}</div>
-      ${m.desc ? `<p>${esc(m.desc)}</p>` : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      <div class="acts"><button class="btn ${turnIn ? '' : 'primary'}" data-mpdetopen="${isF ? 'u' + u : m.id}">${isF ? 'Open folder' : m.kind === 'link' ? 'Open link' : 'Open'}</button>${turnIn ? `<button class="btn primary" data-turnin="${m.id}">Turn in</button>` : ''}</div>`;
+      ${m.desc && m.desc !== kindL(m) ? `<p>${esc(m.desc)}</p>` : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <div class="acts"><button class="btn ${turnIn ? '' : 'primary'}" data-mpdetopen="${isF ? 'u' + u : m.id}">${isF ? 'Open folder' : m.kind === 'link' ? (m.page || m.disc || m.album ? 'Open in Schoology' : 'Open link') : 'Open'}</button>${turnIn ? `<button class="btn primary" data-turnin="${m.id}">Turn in</button>` : ''}</div>`;
   }
   function mpDetSync() {
     const on = mpDetOn();
@@ -7464,6 +7474,11 @@ window.AveragesHelp = {
     }
     if (qu && UPD.some(u => u.id === qu)) upGo(qu);
     if (FSX.q.get('turnin') === '1') tiOpen(qa && MATERIALS.some(m => m.id === qa) ? qa : ''); }
+  // those are one-time links (and ?canva= is the way back from Canva): once handled they leave the address, so
+  // switching tabs and reloading opens the tab you're on, not that assignment again
+  { const u = new URL(location.href); let ch = false;
+    ['a', 'update', 'turnin', 'canva'].forEach(k => { if (u.searchParams.has(k)) { u.searchParams.delete(k); ch = true; } });
+    if (ch) history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====
    The tilt, nudge and overlap come from the item's text, so a sticker lands the same way every time the list redraws.
    Each one lands differently: high or low on the end of the word before it, or somewhere along the top of the line under it, always covering 2 to 4px, or the top of the line under it, so the text stays readable. */
