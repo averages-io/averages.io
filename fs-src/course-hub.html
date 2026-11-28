@@ -3811,7 +3811,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
-      turned: a && a.turned ? a.turned : undefined, sent: a && a.sent ? a.sent : undefined, missing: !!(g.missing || (a && a.st === 'missing')),
+      turned: a && a.turned ? a.turned : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
+      // the teacher excused it (Schoology's exception 1): nothing to do, so never late or missing, and not on Home's lists
+      excused: !!g.excused && !graded && !(a && a.turned),
       files: handouts.length ? handouts.map(f => ({ name: withExt(f.name, f.ext), size: sizeOf(f.size), f })) : undefined,
       when: '', at: g.gradedAt || 0, ago: dueAt ? Math.abs(NOW - dueAt) / 6e4 : g.gradedAt ? (NOW - g.gradedAt) / 6e4 : 1e9,
       sgy: SGY(kind === 'test' ? `/course/${ME.id}/assessments/${id}` : disc ? `/course/${ME.id}/materials/discussion/view/${id}` : `/assignment/${id}/info`) };
@@ -3832,7 +3834,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   FILES.filter(f => f.kind === 'document' && !MATERIALS.some(m => m.f && m.f.id === f.id)).forEach(f => MATERIALS.push(fileMat(f, unitOfKey('document:' + f.parent), f.parentTitle !== f.name ? f.parentTitle : '')));
   [...new Set(ASG.map(a => a.id).concat(GB.flatMap(k => (k.assignments || []).map(a => String(a.id)))))].filter(id => !MATERIALS.some(m => m.id === id)).forEach(id => MATERIALS.push(asgMat(id, '', unitOfKey('assignment:' + id))));
   // Suggested: what's missing or due soonest, then the newest files
-  { const todo = MATERIALS.filter(m => m.kind !== 'file' && m.kind !== 'folder' && m.kind !== 'link' && m.got == null && !m.turned && m.due != null && m.due >= -14).sort((a, b) => a.due - b.due).slice(0, 2);
+  { const todo = MATERIALS.filter(m => m.kind !== 'file' && m.kind !== 'folder' && m.kind !== 'link' && m.got == null && !m.turned && !m.excused && m.due != null && m.due >= -14).sort((a, b) => a.due - b.due).slice(0, 2);
     const fresh = MATERIALS.filter(m => m.kind === 'file').sort((a, b) => b.at - a.at).slice(0, 4 - todo.length);
     todo.concat(fresh).forEach(m => { m.pin = true; }); }
   // the grading categories: [name, weight %, your % (null: nothing graded yet)]
@@ -3862,6 +3864,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     : m.kind === 'link' ? (window.AveragesFileIcons ? AveragesFileIcons.html(linkIco(m), { size: 34 }) : `<span class="ktile" style="--c:${ME.color}">${ico('up')}</span>`)
     : `<span class="ktile emo" style="--c:${ME.color}">${EMOJI_SVG[KIND[m.kind][1]]}</span>`;
   const status = m => m.got != null ? (m.pts ? `<span class="score ${gcls(m.got / m.pts * 100)}">${letter(m.got / m.pts * 100)}<small>${m.got} / ${m.pts}</small></span>` : `<span class="score">${m.got} points</span>`)
+    : m.excused ? `<span class="due done">Excused</span>`
     : m.turned ? `<span class="due done">Turned in</span>`
     : m.due != null && m.due < 0 ? `<span class="due late">Missing</span>`
     : m.due != null ? `<span class="due ${m.due === 0 ? 'today' : ''}">${m.due === 0 ? 'Due today' : m.due === 1 ? 'Tomorrow' : 'In ' + m.due + ' days'}</span>` : '';
@@ -3968,6 +3971,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const iconSub = m => {
     if (m.kind === 'folder') { const n = MATERIALS.filter(x => x.unit === m.fu && x.kind !== 'folder').length; return `<span class="ic-s">${n === 1 ? '1 item' : n + ' items'}</span>`; }
     if (m.got != null && m.pts) { const p = m.got / m.pts * 100; return `<span class="ic-s"><b class="${gcls(p)}">${letter(p)}</b> ${m.got} / ${m.pts}</span>`; }
+    if (m.excused) return `<span class="ic-s">Excused</span>`;
     if (m.due != null && m.due < 0 && !m.turned) return `<span class="ic-s late">Missing</span>`;
     if (m.due != null) return `<span class="ic-s ${m.due === 0 ? 'today' : ''}">${m.due === 0 ? 'Due today' : 'Due in ' + m.due + ' days'}</span>`;
     return `<span class="ic-s">${m.isNew ? '<span class="newtag">New</span>' : ''}${esc(m.size || m.host || kindL(m))}</span>`;
@@ -4259,7 +4263,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const renderGraded = () => { $('graded').innerHTML = GRADED.map(gradedRow).join('') || `<div class="list-empty">Nothing graded yet.</div>`; };
   function renderComing() {
-    const open = MATERIALS.filter(m => m.due != null && !m.turned && m.got == null && ['assignment', 'test', 'quiz'].includes(m.kind) && (m.due >= 0 || m.missing || FSD.canTurnIn(m))).sort((a, b) => a.due - b.due);
+    const open = MATERIALS.filter(m => m.due != null && !m.turned && !m.excused && m.got == null && ['assignment', 'test', 'quiz'].includes(m.kind) && (m.due >= 0 || m.missing || FSD.canTurnIn(m))).sort((a, b) => a.due - b.due);
     const late = open.filter(m => m.due < 0), next = open.filter(m => m.due >= 0);
     const daysLate = m => { const d = -m.due; return d === 1 ? '1 day late' : d + ' days late'; };
     const row = m => `<a class="arow${m.due < 0 ? ' late' : ''}" href="#" data-matgo="${m.id}">${tile(m)}<span class="tx"><b>${esc(m.name)}</b><small>${m.due < 0 ? `Was due ${esc(m.dueTxt.split(' · ')[0])} · ${daysLate(m)}` : [kindL(m), m.pts ? m.pts + ' points' : ''].filter(Boolean).join(' · ')}</small></span>${m.due < 0 && FSD.canTurnIn(m) ? `<button class="btn sm primary" data-turnin="${m.id}">Turn in</button>` : status(m)}</a>`;
@@ -4721,7 +4725,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     whatif: () => ({ attrs: `data-whatif="${ME.id}"`, lead: ico('calc'), t: 'What-if grades', sub: `Try a score in ${ME.name} before you get it back` }),
     proj:   () => ({ attrs: 'data-cmd="proj"', lead: ico('chart'), t: 'Show projected grade', sub: `${letter(PROJ.predictedPct)} · ${PROJ.predictedPct}%, based on recent grades` }),
     grades: () => ({ attrs: 'data-hubtab="grades"', lead: ico('chart'), t: 'Open grades', sub: `${ME.name} · ${letter(ME.pct)} · ${ME.pct.toFixed(1)}%` }),
-    coming: () => { const o = MATERIALS.filter(m => m.due != null && !m.turned && m.got == null && m.kind !== 'file' && m.kind !== 'link'), l = o.filter(m => m.due < 0).length; return { attrs: 'data-cmd="coming"', lead: ico('cal'), t: 'Assigned', sub: `${o.length} to do in ${ME.name}${l ? ` · ${l} missing` : ''}` }; },
+    coming: () => { const o = MATERIALS.filter(m => m.due != null && !m.turned && !m.excused && m.got == null && m.kind !== 'file' && m.kind !== 'link'), l = o.filter(m => m.due < 0).length; return { attrs: 'data-cmd="coming"', lead: ico('cal'), t: 'Assigned', sub: `${o.length} to do in ${ME.name}${l ? ` · ${l} missing` : ''}` }; },
   };
   function hubCommands(q) {
     const n = norm(q), acts = [];
@@ -5075,7 +5079,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fileIco = (n, size = 38) => window.AveragesFileIcons ? AveragesFileIcons.html(n, { size }) : ico('doc');
   const tiList = () => {
     const a = MATERIALS.filter(m => m.kind === 'assignment' && !m.disc && !m.outside && !m.noDrop); // discussions and outside-tool work aren't turned in here
-    return [a.filter(m => !m.turned).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // turned in and still waiting for a grade; graded work leaves the list
+    return [a.filter(m => !m.turned && !m.excused).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // turned in and still waiting for a grade; graded work leaves the list
   };
   function tiRow(m) {
     const sub = m.turned ? `Turned in ${esc(m.turned)}` : m.due < 0 ? `Missing · was due ${esc(m.dueTxt.split(' · ')[0])}` : m.dueTxt ? `Due ${esc(m.dueTxt.split(' · ')[0])}` : 'No due date';
@@ -6586,7 +6590,7 @@ window.AveragesHelp = {
   const awDescHTML = m => m.desc ? `<h4 class="aw-h">Instructions</h4><p class="aw-desc">${esc(m.desc)}</p>` : m._loaded === 'loading' ? `<p class="aw-desc">Loading the instructions…</p>` : '';
   // the key facts as a row of chips under the title
   function awFacts(m) {
-    const late = m.due != null && m.due < 0 && !m.turned && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
+    const late = m.due != null && m.due < 0 && !m.turned && !m.excused && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
     const chip = (k, v, cls = '') => `<span class="aw-fact${cls}"><small>${k}</small>${v}</span>`;
     return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip('Turned in', esc(m.turned), ' ok') : ''}</div>`;
   }
@@ -6828,7 +6832,7 @@ window.AveragesHelp = {
   const AG = { tab: 'overview', q: '' };
   const AG_TABS = [['overview', 'Overview'], ['todo', 'To do'], ['missing', 'Missing'], ['turned', 'Turned in'], ['graded', 'Graded'], ['all', 'All']];
   const agWork = () => MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind));
-  const agState = m => m.got != null ? 'graded' : m.turned ? 'turned' : m.missing || (m.due != null && m.due < 0 && FSD.canTurnIn(m)) ? 'missing' : 'todo';
+  const agState = m => m.got != null || m.excused ? 'graded' : m.turned ? 'turned' : m.missing || (m.due != null && m.due < 0 && FSD.canTurnIn(m)) ? 'missing' : 'todo';
   const byDue = (a, b) => (a.dueAt || 9e15) - (b.dueAt || 9e15), byNew = (a, b) => (b.gradedAt || b.at || 0) - (a.gradedAt || a.at || 0) || byDue(b, a);
   function agList(t) {
     const w = agWork(), of = st => w.filter(m => agState(m) === st);
@@ -6864,7 +6868,7 @@ window.AveragesHelp = {
   }
   function agStatus(m) {
     const st = agState(m);
-    if (st === 'graded') return `<span class="ag-st ok">${ico('ok')}Graded</span>`;
+    if (st === 'graded') return m.excused && m.got == null ? `<span class="ag-st ok">${ico('ok')}Excused</span>` : `<span class="ag-st ok">${ico('ok')}Graded</span>`;
     if (st === 'turned') return `<span class="ag-st wait">${ico('ok')}Turned in ${esc(m.turned)}</span>`;
     if (st === 'missing') return `<span class="ag-st bad">${ico('alert')}Missing</span>`;
     if (m.disc) return `<span class="ag-st none">${ico('msg')}Discussion</span>`;
@@ -7092,7 +7096,7 @@ window.AveragesHelp = {
     $('upLinked').innerHTML = own.map(([u, f, i]) => `<button class="up-ln" data-upimg="${u.id}:${i}">${f.type === 'image' ? `<span class="up-lnth" aria-hidden="true">${upArt(f)}</span>` : fileIco(f.name, 32)}<span class="tx"><b>${esc(f.name)}</b><small>${upFileKind(f)} · ${esc(f.size)} · Only in an update</small></span></button>`).join('')
       + files.map(m => `<button class="up-ln avfi-host" data-matgo="${m.id}">${fileIco(m.name, 32)}<span class="tx"><b>${esc(m.name)}</b><small>${[mpKind(m), m.size, m.when].filter(Boolean).map(esc).join(' · ')}</small></span></button>`).join('') || '<p class="up-empty">No files posted yet.</p>'; }
   function upSideDue() {
-    const due = MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind) && !m.turned && m.got == null && m.due != null && m.due >= -7).sort((a, b) => a.due - b.due).slice(0, 5);
+    const due = MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind) && !m.turned && !m.excused && m.got == null && m.due != null && m.due >= -7).sort((a, b) => a.due - b.due).slice(0, 5);
     const dueTag = m => m.due < 0 ? '<span class="due late">Missing</span>' : m.due === 0 ? '<span class="due today">Today</span>' : `<span class="due">In ${m.due} days</span>`;
     $('upDue').innerHTML = due.length ? due.map(m => `<button class="up-ln" data-matgo="${m.id}">${tile(m)}<span class="tx"><b>${esc(m.name)}</b><small>${kindL(m)} · ${esc(m.dueTxt.split(' · ')[0].replace(/^./, c => c.toUpperCase()))}</small></span>${dueTag(m)}</button>`).join('') : '<p class="up-empty">Nothing due right now.</p>';
   }
