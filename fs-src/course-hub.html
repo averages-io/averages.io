@@ -6904,7 +6904,7 @@ window.AveragesHelp = {
     const m = MATERIALS.find(x => x.id === btn.dataset.agmore); agMenuFrom = btn; btn.setAttribute('aria-expanded', 'true');
     document.body.insertAdjacentHTML('beforeend', `<div class="mp-act ag-menu" role="menu" aria-label="${esc(m.name)}"><h4>${esc(m.name)}</h4>
       <button role="menuitem" data-agdo="materials">${ico('folder')}<span class="tx"><b>Open in Materials</b><small>See its files and details</small></span></button>
-      <button role="menuitem" data-agdo="copy">${ico('copy')}<span class="tx"><b>Copy link</b><small>It opens here, in Averages.io</small></span></button>
+      <button role="menuitem" data-agdo="copy">${ico('copy')}<span class="tx"><b>Copy link</b><small>Its address in Schoology</small></span></button>
       <button role="menuitem" data-agdo="schoology">${ico('up')}<span class="tx"><b>Open in Schoology</b><small>In a new tab</small></span></button></div>`);
     agMenu = document.body.lastElementChild;
     const r = btn.getBoundingClientRect(), w = agMenu.offsetWidth, hgt = agMenu.offsetHeight;
@@ -6914,7 +6914,7 @@ window.AveragesHelp = {
     agMenu.addEventListener('click', e => {
       const d = e.target.closest('[data-agdo]'); if (!d) return; const k = d.dataset.agdo; agMenuClose(true);
       if (k === 'materials') { MP.u = m.unit || null; MP.file = m.id; MP.page = 0; MP.tab = 'preview'; MP.q = ''; $('mpFind').value = ''; setHubTab('materials'); }
-      else if (k === 'copy') { try { navigator.clipboard && navigator.clipboard.writeText(location.href.split('#')[0] + '#materials/' + m.id); } catch (_) {} toast('Link copied.'); }
+      else if (k === 'copy') { try { navigator.clipboard && navigator.clipboard.writeText(m.sgy || SGY(`/course/${ME.id}/materials`)); } catch (_) {} toast('Schoology link copied.'); }
       else FSX.newTab(m.sgy || SGY(`/course/${ME.id}/materials`));
     });
     if (byKey) agMenu.querySelector('button').focus();
@@ -7323,7 +7323,7 @@ window.AveragesHelp = {
     const act = e.target.closest('[data-mpact]');
     if (act) {
       const a = act.dataset.mpact, file = MP.file && mpGet(MP.file);
-      if (a === 'copy') { const url = location.href; try { navigator.clipboard && navigator.clipboard.writeText(url); } catch (_) {} toast('Link copied. It opens here, in Averages.io.'); }
+      if (a === 'copy') { const it = file || (MP.u != null ? mpFolder(MP.u) : null), url = (it && it.sgy) || (it && it.att && mpGet(it.att) && mpGet(it.att).sgy) || SGY(`/course/${ME.id}/materials`); try { navigator.clipboard && navigator.clipboard.writeText(url); } catch (_) {} toast('Schoology link copied.'); }
       else if (a === 'dl1' && file) { mpDownload([file]); toast(`Downloading ${file.name}.`); }
       else if (a === 'view' && file && file.f) FSX.newTab(FSX.fileUrl(file.f, true));
       else if (a === 'sgy') { const it = file || (MP.u != null ? mpFolder(MP.u) : null); FSX.newTab((it && it.sgy) || (it && it.att && mpGet(it.att) && mpGet(it.att).sgy) || SGY(`/course/${ME.id}/materials`)); }
