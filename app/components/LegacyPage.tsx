@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { API_BASE, BELL_UPDATES_MAX_AGE_MS, getSession, loadBundle, loadExtras, pullSyncedSettings, restoreSyncedSetup, seedSyncedRecord, signOut, startExtras, studentTimeZone, waitForExtras, type ExtrasRun, type Mode } from "../lib/averages";
+import { API_BASE, BELL_UPDATES_MAX_AGE_MS, getSession, loadBundle, loadDoneWork, loadExtras, pullSyncedSettings, restoreSyncedSetup, seedSyncedRecord, signOut, startExtras, studentTimeZone, waitForExtras, type ExtrasRun, type Mode } from "../lib/averages";
 import { SPLASH_KEY } from "../lib/splash";
-import { EXTRAS_LATE_GIVE_UP_MS, LATE_EXTRAS, mergeExtras, mergeLateExtra, withoutDoneWork, type ExtraName } from "../lib/extras";
+import { EXTRAS_LATE_GIVE_UP_MS, LATE_EXTRAS, mergeExtras, mergeLateExtra, submissionsQuery, withoutDoneWork, type DoneWork, type ExtraName } from "../lib/extras";
 import { installNsfwGlobal, preloadNsfwModel } from "../lib/nsfw";
 import { SKELETON_CSS, REVEAL_SELECTORS, holdCards, revealCards, skeletonHtml, revealContent, snapshotSkeleton, type SkeletonSnapshot } from "./PageSkeleton";
 import * as loading from "../lib/averages-loading";
@@ -25,6 +25,9 @@ import { JS } from "../lib/js-version";
 function reapplyStoredTheme(): void {
   (window as unknown as { __averagesApplyTheme?: () => void }).__averagesApplyTheme?.();
 }
+
+/** Pages that list past-due work, so they check it against what was turned in (see loadDoneWork). */
+const DONE_PAGES = new Set(["home", "assignments", "courses", "course-home"]);
 
 const PUSH_SCRIPT = JS["averages-push.js"];
 type PushApi = { touchIfDue?: () => Promise<unknown> };
@@ -182,6 +185,8 @@ export default function LegacyPage({
   const containerRef = useRef<HTMLDivElement>(null);
   /** The signed-in account's id, for the bell's background fetch (scopes the extras cache). */
   const uidRef = useRef("");
+  /** The student's turn-ins and discussion posts for the past-due work (see DONE_PAGES), once known. */
+  const doneRef = useRef<DoneWork | null>(null);
   /** The skeleton as it was the moment before the swap (see snapshotSkeleton). */
   const snapRef = useRef<SkeletonSnapshot>({});
   const extrasRef = useRef<ExtrasRun | null>(null);
@@ -302,13 +307,19 @@ export default function LegacyPage({
         return;
       }
 
+      // What's really missing: the past-due work the student already turned in or posted in comes off the list
+      // (pages that list past-due work only; the same ask Fullscreen makes)
+      if (bundle && session.mode === "live" && pageId && DONE_PAGES.has(pageId)) {
+        doneRef.current = await loadDoneWork(submissionsQuery(bundle), session.uid ?? "");
+        if (cancelled) return;
+      }
       (window as any).__AVERAGES__ = {
         mode: session.mode,
         // Extras land as fields of the same data object (EVENTS, CONTACTS,
         // COURSE_UPDATES...), so a page reads them like any bundle field. One
         // that failed or ran out of time is simply missing.
         // graded, excused and turned-in work isn't missing, whatever its due date
-        data: withoutDoneWork(extras ? mergeExtras(bundle ?? {}, extras.requests, extras.answers) : bundle ?? {}),
+        data: withoutDoneWork(extras ? mergeExtras(bundle ?? {}, extras.requests, extras.answers) : bundle ?? {}, doneRef.current),
         pending: [...lateRef.current],
       };
       // Separate from __AVERAGES__ above on purpose: settings.html only
@@ -503,7 +514,7 @@ export default function LegacyPage({
         if (outcome === "signed_out") { window.location.href = "/"; return; }
         const av = (window as any).__AVERAGES__;
         if (!av || !av.data) return;
-        if (outcome === "ok" && name in run.answers) { mergeLateExtra(av.data, req, run.answers[name]); withoutDoneWork(av.data); }
+        if (outcome === "ok" && name in run.answers) { mergeLateExtra(av.data, req, run.answers[name]); withoutDoneWork(av.data, doneRef.current); }
         if (Array.isArray(av.pending)) av.pending = av.pending.filter((n: string) => n !== name);
         const redraw = () => {
           try { (window as any).__averagesExtraLanded?.(name); } catch (e) { console.error(e); }

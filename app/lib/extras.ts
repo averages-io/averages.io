@@ -282,16 +282,17 @@ function zoneParam(): string {
   }
 }
 
-/**
- * The bundle's OVERDUE is everything whose due date has passed, graded or not (the API can't tell turned-in
- * work from the assignment alone). Windowed listed all of it as missing, graded work included. This drops what
- * the gradebook already scored or excused, and what the student turned in (SUBMITTED), the same rule
- * Fullscreen uses (averages-fs-data.js). It changes the OVERDUE list in place.
- */
-export function withoutDoneWork<T extends object>(input: T): T {
-  const data = input as unknown as Record<string, unknown>;
-  const overdue = data.OVERDUE;
-  if (!Array.isArray(overdue) || !overdue.length) return input;
+/** What /data/submissions answers: turned-in files, turn-ins without files, and discussions posted in. */
+export interface DoneWork {
+  files?: { course?: unknown; assignment?: unknown }[];
+  turnins?: { course?: unknown; assignment?: unknown }[];
+  posted?: unknown[];
+}
+
+type Work = { courseId?: unknown; id?: unknown; type?: unknown; outside?: unknown; noDropbox?: unknown };
+const workKey = (a: Work) => `${String(a.courseId)}:${String(a.id)}`;
+
+function gradedKeys(data: Record<string, unknown>): Set<string> {
   const done = new Set<string>();
   const gb = data.GRADEBOOK && typeof data.GRADEBOOK === "object" ? (data.GRADEBOOK as Record<string, unknown>) : {};
   for (const [course, book] of Object.entries(gb)) {
@@ -304,6 +305,50 @@ export function withoutDoneWork<T extends object>(input: T): T {
         if ((w.graded && typeof w.score === "number") || w.excused) done.add(`${course}:${String(w.id)}`);
       }
     }
+  }
+  return done;
+}
+
+/**
+ * The /data/submissions query for the past-due work Windowed lists: has the student turned it in (for=, at most
+ * 20, newest first: files or typed answers) or posted in it (posted=, discussions, at most 10)? The same ask as
+ * Fullscreen's (averages-fs-data.js subsQuery), so both say the same thing is missing. "" when there's nothing to ask.
+ */
+export function submissionsQuery(input: object | null | undefined): string {
+  const data = (input ?? {}) as Record<string, unknown>;
+  const overdue = Array.isArray(data.OVERDUE) ? (data.OVERDUE as Work[]) : [];
+  const graded = gradedKeys(data);
+  const ok = /^\d{1,24}:\d{1,24}$/;
+  const forList: string[] = [], postedList: string[] = [];
+  for (const a of overdue.slice().reverse()) {
+    if (!a || typeof a !== "object") continue;
+    const k = workKey(a);
+    if (!ok.test(k) || graded.has(k)) continue;
+    if (a.type === "discussion") { if (postedList.length < 10 && !postedList.includes(k)) postedList.push(k); continue; }
+    if (a.outside || a.noDropbox || a.type === "assessment") continue;
+    if (forList.length < 20 && !forList.includes(k)) forList.push(k);
+  }
+  if (!forList.length && !postedList.length) return "";
+  return "for=" + forList.join(",") + (postedList.length ? "&posted=" + postedList.join(",") : "");
+}
+
+/**
+ * The bundle's OVERDUE is everything whose due date has passed, graded or not (the API can't tell turned-in
+ * work from the assignment alone). Windowed listed all of it as missing, graded work included. This drops what
+ * the gradebook already scored or excused, what the student turned in (SUBMITTED, and /data/submissions' files and
+ * turn-ins) and the discussions they posted in, the same rule
+ * Fullscreen uses (averages-fs-data.js). It changes the OVERDUE list in place.
+ */
+export function withoutDoneWork<T extends object>(input: T, subs?: DoneWork | null): T {
+  const data = input as unknown as Record<string, unknown>;
+  const overdue = data.OVERDUE;
+  if (!Array.isArray(overdue) || !overdue.length) return input;
+  const done = gradedKeys(data);
+  const pair = (x: { course?: unknown; assignment?: unknown } | null | undefined) => (x && typeof x === "object" ? `${String(x.course)}:${String(x.assignment)}` : "");
+  if (subs && typeof subs === "object") {
+    for (const f of Array.isArray(subs.files) ? subs.files : []) done.add(pair(f));
+    for (const t of Array.isArray(subs.turnins) ? subs.turnins : []) done.add(pair(t));
+    for (const k of Array.isArray(subs.posted) ? subs.posted : []) done.add(String(k));
   }
   if (Array.isArray(data.SUBMITTED)) {
     for (const s of data.SUBMITTED) {

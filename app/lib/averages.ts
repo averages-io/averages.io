@@ -25,6 +25,7 @@ import {
   EXTRAS_PREFIX,
   EXTRAS_WAIT_MS,
   extrasFor,
+  type DoneWork,
   type ExtraName,
   type ExtraRequest,
 } from "./extras";
@@ -598,6 +599,32 @@ function apiAsk(ms: number) {
       window.clearTimeout(t);
     }
   };
+}
+
+/**
+ * What the student already turned in or posted in, for the past-due work Windowed lists (see submissionsQuery in
+ * ./extras): GET /data/submissions, kept for as long as the extras are. Null when there's nothing to ask, it fails
+ * or it takes longer than 3 seconds (the page then shows the bundle's list, as before).
+ */
+export async function loadDoneWork(query: string, who = ""): Promise<DoneWork | null> {
+  if (!query) return null;
+  const key = `${EXTRAS_PREFIX}done_${who}_${query.length}_${query.slice(-40)}`;
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(key) || "null");
+    if (kept && kept.q === query && Date.now() - kept.at < EXTRAS_CACHE_MS && kept.data && typeof kept.data === "object") return kept.data as DoneWork;
+  } catch {
+    /* storage off or a bad copy: ask again */
+  }
+  try {
+    const res = await apiAsk(3000)(`/data/submissions?${query}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as DoneWork;
+    if (!data || typeof data !== "object") return null;
+    try { window.sessionStorage.setItem(key, JSON.stringify({ q: query, at: Date.now(), data })); } catch { /* full */ }
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /** The account's synced copy, or null (none yet, Incognito, an error). */
