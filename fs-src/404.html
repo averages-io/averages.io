@@ -3667,6 +3667,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   new MutationObserver(recs => { if (recs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && !n.classList.contains('mq-in')))) mqSoon(false); }).observe(document.body, { childList: true, subtree: true });
   let mqW = innerWidth; addEventListener('resize', () => { if (innerWidth !== mqW) { mqW = innerWidth; clearTimeout(mqSoon.t); mqSoon.t = setTimeout(() => marquee(true), 150); } });
   setTimeout(() => marquee(true), 300);
+  // a line whose room changes (the page settling, a status tag drawn beside it) is measured again, not only on window
+  // resizes. Its box is watched (the line itself changes size as it's measured, which would start this over and over).
+  const mqRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { let any = false; es.forEach(e => { const w = Math.round(e.contentRect.width); if (e.target.__mqw !== undefined && e.target.__mqw !== w) any = true; e.target.__mqw = w; }); if (any && Date.now() - (mqSoon.at || 0) > 800) { clearTimeout(mqSoon.r); mqSoon.r = setTimeout(() => { mqSoon.at = Date.now(); marquee(true); }, 120); } }) : null;
+  const mqWatch = () => { if (mqRO) document.querySelectorAll(MQ_SEL).forEach(el => { const box = el.parentElement; if (box && !box.__mqo) { box.__mqo = 1; mqRO.observe(box); } }); };
+  new MutationObserver(() => { clearTimeout(mqWatch.t); mqWatch.t = setTimeout(mqWatch, 200); }).observe(document.body, { childList: true, subtree: true }); mqWatch();
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
     const dpr = window.devicePixelRatio || 1;
