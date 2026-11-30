@@ -85,38 +85,38 @@
     + '.fst{--edge:var(--field);display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:9px;font-size:13px;font-weight:800;white-space:nowrap;line-height:1;flex:none;vertical-align:middle;'
     + 'background:color-mix(in srgb,var(--fk,var(--muted)) 15%,transparent);color:var(--fk,var(--ink-2));font-style:normal}'
     + '.fst svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
-    + '.fst.q{--fk:var(--muted);color:var(--ink-2)}.fst.q.exc{font-style:italic;color:var(--muted)}'
-    + '.fst.nod{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}'
-    + '.fst.tom{--fk:var(--today)}.fst.ok{--fk:var(--good)}'
-    + '.fst.stk{position:relative;padding:0 12px 0 10px;font-weight:900;font-style:italic;letter-spacing:-.01em;color:var(--on,#fff);'
+    + '.fst.f-q{--fk:var(--muted);color:var(--ink-2)}.fst.f-q.f-exc{font-style:italic;color:var(--muted)}'
+    + '.fst.f-nod{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}'
+    + '.fst.f-tom{--fk:var(--today)}.fst.f-ok{--fk:var(--good)}'
+    + '.fst.f-stk{position:relative;padding:0 12px 0 10px;font-weight:900;font-style:italic;letter-spacing:-.01em;color:var(--on,#fff);'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 88%,#fff),var(--fk));'
     + 'box-shadow:0 0 0 2.5px var(--edge),0 6px 14px -6px color-mix(in srgb,var(--fk) 70%,#000),0 1px 2px rgba(0,0,0,.18);'
     + 'transform:rotate(var(--ft,-3deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}'
-    + '.fst.stk.miss{--fk:#e5484d}.fst.stk.late{--fk:#f2774b}.fst.stk.tdy{--fk:#ffc53d;--on:#2b1d00}'
-    + 'html[data-theme="dark"] .fst.stk.miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.stk.late{--fk:#ff9466;--on:#2a0f02}'
-    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
-    + '.fst.gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
-    + '.fst.gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1;'
+    + '.fst.f-stk.f-miss{--fk:#e5484d}.fst.f-stk.f-late{--fk:#f2774b}.fst.f-stk.f-tdy{--fk:#ffc53d;--on:#2b1d00}'
+    + 'html[data-theme="dark"] .fst.f-stk.f-miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.f-stk.f-late{--fk:#ff9466;--on:#2a0f02}'
+    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.f-stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
+    + '.fst.f-gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
+    + '.fst.f-gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1;'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 85%,#fff),var(--fk));color:#fff;box-shadow:0 0 0 2px var(--edge),0 4px 10px -5px color-mix(in srgb,var(--fk) 70%,#000);'
     + 'transform:rotate(var(--ft,-4deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1)}'
-    + 'html[data-theme="dark"] .fst.gr .fgl{color:#0d1117}'
-    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.gr .fgl{transform:rotate(0) scale(1.06)}'
-    + '.fst.gr .fpt{font-size:12px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}.fst.gr .fpt i{font-style:normal;color:var(--muted);margin:0 1px}'
+    + 'html[data-theme="dark"] .fst.f-gr .fgl{color:#0d1117}'
+    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.f-gr .fgl{transform:rotate(0) scale(1.06)}'
+    + '.fst.f-gr .fpt{font-size:12px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}.fst.f-gr .fpt i{font-style:normal;color:var(--muted);margin:0 1px}'
     // grades: light mode keeps white letters on darker tiles (B is darkened so white reads on it)
-    + '.fst.gr.ga{--fk:var(--good)}.fst.gr.gb{--fk:#1f6f8f}.fst.gr.gc{--fk:var(--warn)}.fst.gr.gd{--fk:var(--bad)}'
-    + 'html[data-theme="dark"] .fst.gr.gb{--fk:#4aa3c7}html[data-theme="dark"] .fst.gr.gc{--fk:#f0c160}'
+    + '.fst.f-gr.f-ga{--fk:var(--good)}.fst.f-gr.f-gb{--fk:#1f6f8f}.fst.f-gr.f-gc{--fk:var(--warn)}.fst.f-gr.f-gd{--fk:var(--bad)}'
+    + 'html[data-theme="dark"] .fst.f-gr.f-gb{--fk:#4aa3c7}html[data-theme="dark"] .fst.f-gr.f-gc{--fk:#f0c160}'
     // sizes
-    + '.fst.sm{height:22px;font-size:11px;padding:0 8px;border-radius:7px;gap:4px}.fst.sm svg{width:12px;height:12px}'
-    + '.fst.sm.stk{padding:0 8px 0 7px;box-shadow:0 0 0 2px var(--edge),0 3px 8px -4px color-mix(in srgb,var(--fk) 70%,#000)}'
-    + '.fst.sm.gr{padding:0 8px 0 0;gap:6px;margin-left:3px}.fst.sm.gr .fgl{font-size:19px;height:28px;min-width:30px;border-radius:7px;margin:-3px 0 -3px -3px}.fst.sm.gr .fpt{font-size:11px}'
-    + '.fst.lg{height:36px;font-size:15px;padding:0 15px;border-radius:12px}.fst.lg svg{width:17px;height:17px}'
-    + '.fst.lg.gr{padding:0 14px 0 0;margin-left:5px}.fst.lg.gr .fgl{font-size:33px;height:46px;min-width:52px;border-radius:12px;margin:-5px 0 -5px -5px}.fst.lg.gr .fpt{font-size:14px}'
+    + '.fst.f-sm{height:22px;font-size:11px;padding:0 8px;border-radius:7px;gap:4px}.fst.f-sm svg{width:12px;height:12px}'
+    + '.fst.f-sm.f-stk{padding:0 8px 0 7px;box-shadow:0 0 0 2px var(--edge),0 3px 8px -4px color-mix(in srgb,var(--fk) 70%,#000)}'
+    + '.fst.f-sm.f-gr{padding:0 8px 0 0;gap:6px;margin-left:3px}.fst.f-sm.f-gr .fgl{font-size:19px;height:28px;min-width:30px;border-radius:7px;margin:-3px 0 -3px -3px}.fst.f-sm.f-gr .fpt{font-size:11px}'
+    + '.fst.f-lg{height:36px;font-size:15px;padding:0 15px;border-radius:12px}.fst.f-lg svg{width:17px;height:17px}'
+    + '.fst.f-lg.f-gr{padding:0 14px 0 0;margin-left:5px}.fst.f-lg.f-gr .fgl{font-size:33px;height:46px;min-width:52px;border-radius:12px;margin:-5px 0 -5px -5px}.fst.f-lg.f-gr .fpt{font-size:14px}'
     // first time only: it drops in (stickers) or its check pops (turned in)
-    + '.fst.new.stk,.fst.new.gr .fgl{animation:fstDrop .55s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:var(--fd,0s)}'
-    + '.fst.new.ok svg{animation:fstPop .5s cubic-bezier(.34,1.56,.64,1) .2s backwards}'
+    + '.fst.f-new.f-stk,.fst.f-new.f-gr .fgl{animation:fstDrop .55s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:var(--fd,0s)}'
+    + '.fst.f-new.f-ok svg{animation:fstPop .5s cubic-bezier(.34,1.56,.64,1) .2s backwards}'
     + '@keyframes fstDrop{0%{transform:translateY(-8px) rotate(-16deg) scale(.5);opacity:0}60%{opacity:1}}@keyframes fstPop{from{transform:scale(0) rotate(-40deg)}}'
     // a hard day: Missing / Late lie flat and lose the shadow (still solid, so they're still easy to spot)
-    + 'html.fst-busy .fst.stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}'
+    + 'html.fst-busy .fst.f-stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}'
     + 'body.potato-mode .fst,body.potato-mode .fst *{animation:none!important;transition:none!important}'
     + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}';
   (function () { var st = document.createElement('style'); st.id = 'fstStyle'; st.textContent = ST_CSS; (document.head || root).appendChild(st); })();
@@ -149,32 +149,32 @@
    */
   function fsSt(kind, o) {
     o = o || {};
-    var sz = o.size ? ' ' + o.size : '', id = o.id != null ? String(o.id) : '', h = stHash(id + ':' + kind);
+    var sz = o.size ? ' f-' + o.size : '', id = o.id != null ? String(o.id) : '', h = stHash(id + ':' + kind);
     var lean = ((h & 1) ? 1 : -1) * (2 + (h >>> 1) % 41 / 10);   // 2 to 6 degrees, either way
     var t = o.title ? ' title="' + stEsc(o.title) + '"' : '';
     if (kind === 'graded') {
-      var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'ga' : g === 'b' ? 'gb' : g === 'c' ? 'gc' : 'gd';
+      var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'f-ga' : g === 'b' ? 'f-gb' : g === 'c' ? 'f-gc' : 'f-gd';
       var pts = o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
-      return '<span class="fst gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg"' + t + '><span class="fgl">' + stEsc(L) + '</span>' + pts + '</span>';
+      return '<span class="fst f-gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg"' + t + '><span class="fgl">' + stEsc(L) + '</span>' + pts + '</span>';
     }
-    var stk = kind === 'missing' ? 'miss' : kind === 'late' ? 'late' : kind === 'today' ? 'tdy' : '';
+    var stk = kind === 'missing' ? 'f-miss' : kind === 'late' ? 'f-late' : kind === 'today' ? 'f-tdy' : '';
     if (stk) {
       var isNew = stIsNew(id && id + ':' + kind), delay = isNew ? (stDelay++ % 10) * 0.05 : 0;
       if (isNew) setTimeout(function () { stDelay = 0; }, 600);
-      return '<span class="fst stk ' + stk + sz + (isNew ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
+      return '<span class="fst f-stk ' + stk + sz + (isNew ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
         + stSvg(kind === 'today' ? 'clock' : 'alert') + stEsc(o.text || (kind === 'missing' ? 'Missing' : kind === 'late' ? 'Late' : 'Due today')) + '</span>';
     }
-    if (kind === 'turned') return '<span class="fst ok' + sz + (stIsNew(id && id + ':t') ? ' new' : '') + '"' + t + '>' + stSvg('check') + stEsc(o.text || 'Turned in') + '</span>';
-    if (kind === 'tomorrow') return '<span class="fst tom' + sz + '"' + t + '>' + stSvg('cal') + stEsc(o.text || 'Tomorrow') + '</span>';
-    if (kind === 'nodate') return '<span class="fst nod' + sz + '"' + t + '>' + stEsc(o.text || 'No due date') + '</span>';
-    if (kind === 'excused') return '<span class="fst q exc' + sz + '"' + t + '>' + stEsc(o.text || 'Excused') + '</span>';
-    if (kind === 'disc') return '<span class="fst q' + sz + '"' + t + '>' + stSvg('msg') + stEsc(o.text || 'Discussion') + '</span>';
-    return '<span class="fst q' + sz + '"' + t + '>' + (o.icon && ST_ICON[o.icon] ? stSvg(o.icon) : '') + stEsc(o.text || '') + '</span>';
+    if (kind === 'turned') return '<span class="fst f-ok' + sz + (stIsNew(id && id + ':t') ? ' f-new' : '') + '"' + t + '>' + stSvg('check') + stEsc(o.text || 'Turned in') + '</span>';
+    if (kind === 'tomorrow') return '<span class="fst f-tom' + sz + '"' + t + '>' + stSvg('cal') + stEsc(o.text || 'Tomorrow') + '</span>';
+    if (kind === 'nodate') return '<span class="fst f-nod' + sz + '"' + t + '>' + stEsc(o.text || 'No due date') + '</span>';
+    if (kind === 'excused') return '<span class="fst f-q f-exc' + sz + '"' + t + '>' + stEsc(o.text || 'Excused') + '</span>';
+    if (kind === 'disc') return '<span class="fst f-q' + sz + '"' + t + '>' + stSvg('msg') + stEsc(o.text || 'Discussion') + '</span>';
+    return '<span class="fst f-q' + sz + '"' + t + '>' + (o.icon && ST_ICON[o.icon] ? stSvg(o.icon) : '') + stEsc(o.text || '') + '</span>';
   }
   // six or more Missing / Late on the page: they lie flat (checked after anything redraws, at most once a frame)
   (function () {
     var queued = false;
-    var check = function () { queued = false; var n = document.querySelectorAll('.fst.stk.miss,.fst.stk.late').length; root.classList.toggle('fst-busy', n >= 6); };
+    var check = function () { queued = false; var n = document.querySelectorAll('.fst.f-stk.f-miss,.fst.f-stk.f-late').length; root.classList.toggle('fst-busy', n >= 6); };
     var mo = new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(check); } });
     var start = function () { mo.observe(document.body, { childList: true, subtree: true }); check(); };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
