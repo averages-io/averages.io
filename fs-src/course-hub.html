@@ -5553,7 +5553,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
             delete DRAFT[id];
           }
           if (!ti) { renderList(); renderComing(); ntBadge(); if (HUB_TAB === 'assignments') agRender(false); agCounts(); return; }
-          if (tiInline) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = statusQuiet(m); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
+          if (tiInline) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg'); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
           tiSel = id; tiShown = id; if (tiInline) awResize(() => tiRender()); else tiRender(); renderList(); renderComing(); ntBadge(); if (HUB_TAB === 'assignments') agRender(false); agCounts(); toast(`Turned in ${m.name}.`);
           const row = ti.querySelector(`[data-ti="${id}"]`); if (row && !calm()) row.classList.add('moved');
         };
@@ -6202,7 +6202,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       ? `<section class="aw-turn" aria-labelledby="awTurnH"><h4 class="aw-h" id="awTurnH">Your work</h4><div id="awDrafts" data-aw="${m.id}">${awDraftsHTML(m)}</div><div id="awTurn"></div></section>`
       : `<section class="aw-turn"><h4 class="aw-h">Your work</h4><div class="aw-class">${ico('cal')}<span><b>${m.disc ? 'A discussion on Schoology' : m.noDrop ? (m.got != null ? 'Grade posted' : 'Submissions disabled') : m.outside ? 'Turned in with an outside tool' : m.kind === 'test' ? 'Taken on Schoology or in class' : 'Nothing to upload here'}</b>${m.noDrop ? '' : scored || (m.disc ? 'Reply to it on Schoology.' : 'Open it on Schoology. Your score shows up here once it\'s graded.')}</span></div><button class="btn primary" data-mpact="sgy">${ico('up')}${m.disc ? 'Reply on Schoology' : 'Open in Schoology'}</button></section>`;
     if (!m._loaded) tiEnsure(m);
-    return mpVHead(m, [kindL(m), GD_CAT(m), m.pts ? m.pts + ' points' : ''].filter(Boolean).map(esc).join(' · '), `<span class="mp-vstatus">${statusQuiet(m)}</span>`) + `<div class="mp-work aw" style="--c:${ME.color}">
+    return mpVHead(m, [kindL(m), GD_CAT(m), m.pts ? m.pts + ' points' : ''].filter(Boolean).map(esc).join(' · '), `<span class="mp-vstatus">${status(m, 'lg')}</span>`) + `<div class="mp-work aw" style="--c:${ME.color}">
       ${awFacts(m)}
       <div class="aw-grid">
         <section class="aw-main">
@@ -6651,7 +6651,7 @@ window.AveragesHelp = {
     if (m.got != null) rows.push(['Grade', `${letter(m.got / m.pts * 100)} · ${m.got} / ${m.pts}`]);
     const turnIn = m.kind === 'assignment' && !m.turned;
     return `${x}${m.kind === 'file' ? pageFan(m) : bigIcon(m)}<h3>${esc(m.name)}</h3>
-      <div class="tags"><span class="kind">${mpKind(m)}</span>${m.isNew ? '<span class="newtag">New</span>' : ''}${mpWork(m) ? statusQuiet(m) : ''}</div>
+      <div class="tags"><span class="kind">${mpKind(m)}</span>${m.isNew ? '<span class="newtag">New</span>' : ''}${mpWork(m) ? status(m, 'sm') : ''}</div>
       ${m.desc && m.desc !== kindL(m) ? `<p>${esc(m.desc)}</p>` : ''}<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <div class="acts"><button class="btn ${turnIn ? '' : 'primary'}" data-mpdetopen="${isF ? 'u' + u : m.id}">${isF ? 'Open folder' : m.kind === 'link' ? (m.page || m.disc || m.album ? 'Open in Schoology' : 'Open link') : 'Open'}</button>${turnIn ? `<button class="btn primary" data-turnin="${m.id}">Turn in</button>` : ''}</div>`;
   }

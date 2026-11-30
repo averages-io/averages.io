@@ -10,10 +10,64 @@ export const THEME_BOOT_JS = STORAGE_RENAME_JS + `(function () {
     return "#" + c.join("");
   }
 
+  // Windowed themes (the windowed-themes switch): one of these in place of the background and accent.
+  // The switch's last answer is kept in averages_wtheme_on, so a new tab paints the theme before the API answers.
+  var THEMES = ["glass", "compact", "bubbly", "aero", "desktop"];
+  function themeOn() {
+    try {
+      // not on sign-in, setup or sign-out: those keep their own look
+      if (/^\\/(onboard|signout|scan)?\\/?$/.test(location.pathname)) return false;
+      var o = JSON.parse(localStorage.getItem("averages_settings_options") || "{}") || {};
+      if (o.windowType === "fullscreen") return false;
+      var c = JSON.parse(sessionStorage.getItem("averages_features") || "null");
+      if (c && c.features && typeof c.features["windowed-themes"] === "boolean") {
+        localStorage.setItem("averages_wtheme_on", c.features["windowed-themes"] ? "1" : "0");
+        return c.features["windowed-themes"];
+      }
+      return localStorage.getItem("averages_wtheme_on") === "1";
+    } catch (e) { return false; }
+  }
+  function savedTheme(saved) { return saved && THEMES.indexOf(saved.theme) >= 0 ? saved.theme : "glass"; }
+  var TOKEN_KEYS = ["--panel-bg", "--panel-inner", "--text-dark", "--text-muted", "--text-faint", "--border", "--toggle-track-bg", "--accent", "--accent-dark"];
+  function clearInline(html, body) {
+    TOKEN_KEYS.forEach(function (k) { html.style.removeProperty(k); });
+    html.style.backgroundColor = "";
+    if (body) { body.style.backgroundImage = ""; body.style.backgroundColor = ""; body.style.backgroundSize = ""; body.style.backgroundPosition = ""; body.style.backgroundRepeat = ""; }
+  }
+  // Desktop: the window's title bar shows the page's name, and the taskbar a clock
+  function desktopBits(html) {
+    var t = (document.title || "Averages").replace(/^Averages\\s*[—-]\\s*/, "");
+    html.style.setProperty("--wt-title", JSON.stringify("Averages — " + t));
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    html.style.setProperty("--wt-clock", JSON.stringify(((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM")));
+  }
+
   function apply() {
     var html = document.documentElement;
     var root = html.style;
     var body = document.body;
+
+    var saved0 = null;
+    try { saved0 = JSON.parse(localStorage.getItem("averages_appearance") || "null"); } catch (e) {}
+    if (themeOn()) {
+      var theme = savedTheme(saved0);
+      var dark = false;
+      try {
+        var dv = localStorage.getItem("averages_dark_mode");
+        dark = dv === "dark" ? true : dv === "light" ? false : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      } catch (e) {}
+      clearInline(html, body);
+      html.setAttribute("data-wtheme", theme);
+      html.style.colorScheme = dark ? "dark" : "light";
+      // Bubbly can have one of the ready-made backgrounds (public/wbg/), saved by its name
+      var bg = theme === "bubbly" && saved0 && typeof saved0.bubblyBg === "string" && /^s_r[1-3]c[1-8]$/.test(saved0.bubblyBg) ? saved0.bubblyBg : "";
+      if (bg) { html.setAttribute("data-wbg", ""); root.setProperty("--wt-bg", 'url("/wbg/' + bg + '.png")'); }
+      else { html.removeAttribute("data-wbg"); root.removeProperty("--wt-bg"); }
+      if (theme === "desktop") desktopBits(html);
+      if (body) body.classList.toggle("dark-mode", dark);
+      return;
+    }
+    if (html.hasAttribute("data-wtheme")) { html.removeAttribute("data-wtheme"); html.removeAttribute("data-wbg"); root.removeProperty("--wt-bg"); }
 
     var isDark = false;
     try {
@@ -131,4 +185,31 @@ export const THEME_BOOT_JS = STORAGE_RENAME_JS + `(function () {
   window.__averagesApplyTheme = function () { apply(); applyPotato(); };
   apply();
   applyPotato();
+  if (!window.__averagesThemeWired) {
+    window.__averagesThemeWired = true;
+    // the switch's answer: keep it for the next new tab, and repaint if it changed
+    window.addEventListener("averages:features", function (e) {
+      try {
+        var on = !!(e && e.detail && e.detail.on && e.detail.on("windowed-themes"));
+        localStorage.setItem("averages_wtheme_on", on ? "1" : "0");
+      } catch (err) {}
+      apply();
+    });
+    // Desktop's title bar follows the page's name as the app moves between pages
+    try {
+      new MutationObserver(function () { if (document.documentElement.getAttribute("data-wtheme") === "desktop") desktopBits(document.documentElement); })
+        .observe(document.head, { childList: true, subtree: true, characterData: true });
+    } catch (err) {}
+    // Desktop's clock, once a minute
+    setInterval(function () { if (document.documentElement.getAttribute("data-wtheme") === "desktop") desktopBits(document.documentElement); }, 30000);
+    // Compact: 1 to 9 open the tabs in the tab bar
+    document.addEventListener("keydown", function (e) {
+      if (document.documentElement.getAttribute("data-wtheme") !== "compact" || e.metaKey || e.ctrlKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      var links = Array.prototype.filter.call(document.querySelectorAll(".app-nav-inner .nav-link"), function (l) { return !l.hidden && l.offsetParent !== null; });
+      var l = links[+e.key - 1];
+      if (l) { e.preventDefault(); l.click(); }
+    });
+  }
 })();`;

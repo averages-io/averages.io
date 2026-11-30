@@ -314,6 +314,43 @@
 
   /* ---------- Theme step ---------- */
 
+  /* ---------- Theme picker (windowed-themes) ---------- */
+  .wt-pick { display: none; }
+  html:not([data-feature-off~="windowed-themes"]) .wt-pick { display: block; }
+  html:not([data-feature-off~="windowed-themes"]) .wt-old { display: none !important; }
+  .wt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .wt-opt { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 8px 10px; border: 2px solid var(--border); border-radius: var(--window-radius-md); background: var(--panel-inner); color: var(--text-dark); font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
+  .wt-opt:hover { transform: translateY(-1px); }
+  .wt-opt[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .wt-opt[aria-checked="true"] .wt-name::after { content: "\2713"; margin-left: 6px; color: var(--accent); }
+  .wt-opt:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+  .wt-name { font-weight: 800; font-size: .9rem; margin-top: 6px; }
+  .wt-desc { font-size: .74rem; font-weight: 600; color: var(--text-muted); }
+  /* each preview: the theme's backdrop, a little window and a tab bar */
+  .wt-prev { position: relative; display: block; height: 84px; border-radius: calc(var(--window-radius-md) - 6px); overflow: hidden; }
+  .wt-prev i { position: absolute; left: 12%; right: 12%; top: 14%; height: 52%; }
+  .wt-prev b { position: absolute; left: 24%; right: 24%; bottom: 9%; height: 11%; }
+  .wp-glass { background: radial-gradient(circle at 15% 20%, #ff9a8b, transparent 45%), radial-gradient(circle at 85% 10%, #8ec5ff, transparent 45%), radial-gradient(circle at 70% 90%, #b18cff, transparent 50%), #f3e9ff; }
+  .wp-glass i, .wp-glass b { background: rgba(255, 255, 255, .6); border: 1px solid rgba(255, 255, 255, .8); border-radius: 8px; }
+  .wp-glass b { border-radius: 6px; }
+  .wp-compact { background: linear-gradient(#dfe2e8 1px, transparent 1px) 0 0 / 8px 8px, linear-gradient(90deg, #dfe2e8 1px, transparent 1px) 0 0 / 8px 8px, #e9ebf0; }
+  .wp-compact i { background: #fff repeating-linear-gradient(180deg, transparent 0 6px, #e3e6ec 6px 7px); border: 1px solid #d6dae2; border-radius: 3px; }
+  .wp-compact b { background: #fff; border: 1px solid #d6dae2; border-radius: 3px; box-shadow: inset 14px 0 0 #171a21; }
+  .wp-bubbly { background: radial-gradient(circle, #ffb3cc 2px, transparent 2.5px) 0 0 / 14px 14px, radial-gradient(circle, #b5e3ff 2px, transparent 2.5px) 7px 7px / 14px 14px, #fde8f1; }
+  .wp-bubbly i { background: #fff; border-radius: 14px; box-shadow: 0 3px 0 #f1c3d6; }
+  .wp-bubbly b { background: repeating-linear-gradient(90deg, #ff5d8f 0 18%, transparent 18% 24%, #fff 24% 42%, transparent 42% 48%); border-radius: 999px; }
+  .wp-aero { background: radial-gradient(140% 55% at 50% 118%, #6fd14a 0 54%, transparent 55%), linear-gradient(180deg, #1f7fd6, #5cb8f2 50%, #bfeaff); }
+  .wp-aero i { background: linear-gradient(180deg, #fff 0 22%, #eaf6ff 23%); border: 1px solid #fff; border-radius: 5px; box-shadow: 0 0 0 1px rgba(20, 100, 190, .45); }
+  .wp-aero b { background: linear-gradient(180deg, #fff, #d7eeff 49%, #aad6f8 50%, #cdecff); border-radius: 5px; box-shadow: 0 0 0 1px rgba(20, 100, 190, .45); }
+  .wp-desktop { background: #2b8a8a; border-radius: 2px; }
+  .wp-desktop i { background: linear-gradient(90deg, #0a246a, #a6caf0) 0 0 / 100% 18% no-repeat, #d4d0c8; box-shadow: inset -1px -1px #404040, inset 1px 1px #fff; }
+  .wp-desktop b { left: 0; right: 0; bottom: 0; height: 13%; background: #d4d0c8; box-shadow: inset 0 1px #fff; }
+  .wt-bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .wt-bg { aspect-ratio: 16 / 10; border: 2px solid var(--border); border-radius: var(--window-radius-sm); background: center / cover no-repeat; cursor: pointer; padding: 0; }
+  .wt-bg[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  .wt-bg:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+  .wt-bg.wt-dots { background: radial-gradient(circle, #ffb3cc 2px, transparent 2.5px) 0 0 / 12px 12px, radial-gradient(circle, #b5e3ff 2px, transparent 2.5px) 6px 6px / 12px 12px, #fde8f1; }
+  .wt-pick .wt-name, .wt-pick .wt-desc { color: inherit; }
   .window-options {
     display: flex;
     gap: 16px;
@@ -1393,10 +1430,28 @@
             <button type="button" class="window-option" data-shape="windowed" aria-pressed="false">Windowed</button>
           </div>
 
+          <div class="wt-old">
           <h2 class="section-label">Choose your background &amp; color</h2>
           <div class="swatch-grid" id="swatchGrid"></div>
+          </div>
 
-          <div class="accent-picker" id="accentPicker">
+          <!-- the windowed-themes switch: one of five themes instead of a background and color -->
+          <div class="wt-pick" id="wtPick">
+            <h2 class="section-label">Choose your theme</h2>
+            <div class="wt-grid" role="radiogroup" aria-label="Theme">
+              <button type="button" class="wt-opt" role="radio" aria-checked="true" data-wt="glass"><span class="wt-prev wp-glass" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Glass</span><span class="wt-desc">Soft and see-through</span></button>
+              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="compact"><span class="wt-prev wp-compact" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Compact</span><span class="wt-desc">More on screen, number keys</span></button>
+              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="bubbly"><span class="wt-prev wp-bubbly" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Bubbly</span><span class="wt-desc">Round and pastel</span></button>
+              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="aero"><span class="wt-prev wp-aero" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Aero</span><span class="wt-desc">Glossy sky blue</span></button>
+              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="desktop"><span class="wt-prev wp-desktop" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Desktop</span><span class="wt-desc">A window with a taskbar</span></button>
+            </div>
+            <div class="wt-bgs" id="wtBgs" hidden>
+              <h2 class="section-label">Bubbly background</h2>
+              <div class="wt-bg-grid" id="wtBgGrid" role="radiogroup" aria-label="Bubbly background"></div>
+            </div>
+          </div>
+
+          <div class="accent-picker wt-old" id="accentPicker">
             <label id="accentColorLabel">Pick your own accent color</label>
             <div class="color-swatch-wrap">
               <button type="button" class="color-swatch-btn" id="accentColorBtn" style="background:#3d3f9e" aria-haspopup="true" aria-expanded="false" aria-labelledby="accentColorLabel"></button>
@@ -1404,7 +1459,7 @@
             </div>
           </div>
 
-          <h2 class="section-label">Choose your theme</h2>
+          <h2 class="section-label wt-old">Choose your theme</h2>
           <div class="feature-row theme-row">
             <label class="toggle" for="darkModeInput">
               <input type="checkbox" id="darkModeInput" aria-label="Toggle dark mode">
@@ -2016,6 +2071,38 @@
     let defaultSwatchEl = null;
     const DEFAULT_SWATCH_ID = 's_r2c8'; // matches the deep blue used as the page background in the original PDF mockup
     let selectedBackgroundValue = null;
+
+    // Theme (windowed-themes switch on): what Finish saves instead of a background and color
+    let obTheme = 'glass', obBubblyBg = '';
+    (function themePicker() {
+      const pick = document.getElementById('wtPick');
+      if (!pick) return;
+      const bgs = document.getElementById('wtBgs'), bgGrid = document.getElementById('wtBgGrid');
+      const bgBtn = (id, label) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'wt-bg' + (id ? '' : ' wt-dots'); b.setAttribute('role', 'radio');
+        b.dataset.wbg = id || ''; b.setAttribute('aria-label', label);
+        if (id) b.style.backgroundImage = `url("/wbg/${id}.png")`;
+        return b;
+      };
+      bgGrid.appendChild(bgBtn('', 'Dots (Bubbly\'s own)'));
+      SWATCHES.forEach((sw, i) => bgGrid.appendChild(bgBtn(sw.id, `Background ${i + 1}`)));
+      function paint() {
+        pick.querySelectorAll('.wt-opt').forEach(b => b.setAttribute('aria-checked', String(b.dataset.wt === obTheme)));
+        bgs.hidden = obTheme !== 'bubbly';
+        bgGrid.querySelectorAll('.wt-bg').forEach(b => b.setAttribute('aria-checked', String(b.dataset.wbg === obBubblyBg)));
+      }
+      pick.addEventListener('click', e => {
+        const o = e.target.closest('.wt-opt'); if (o) { obTheme = o.dataset.wt; paint(); return; }
+        const b = e.target.closest('.wt-bg'); if (b) { obBubblyBg = b.dataset.wbg; paint(); }
+      });
+      pick.addEventListener('keydown', e => {
+        const cur = e.target.closest('.wt-opt, .wt-bg'); if (!cur || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+        const all = [...cur.parentElement.children], i = all.indexOf(cur), d = /Left|Up/.test(e.key) ? -1 : 1;
+        const next = all[(i + d + all.length) % all.length]; e.preventDefault(); next.focus(); next.click();
+      });
+      paint();
+    })();
     SWATCHES.forEach((s, i) => {
       const el = document.createElement('div');
       el.className = 'swatch';
@@ -3004,9 +3091,12 @@
         }));
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
         if (accent) {
+          const themesOn = !!(window.AveragesFeatures && window.AveragesFeatures.on('windowed-themes'));
           localStorage.setItem('averages_appearance', JSON.stringify({
             accent,
             background: selectedBackgroundValue,
+            ...(themesOn ? { theme: obTheme } : {}),
+            ...(themesOn && obBubblyBg ? { bubblyBg: obBubblyBg } : {}),
           }));
         }
       } catch {}

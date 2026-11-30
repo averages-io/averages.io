@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./lib/averages-loading.css";
 import "./lib/averages-help.css";
 import "./lib/averages-avatar.css";
+import "./lib/averages-themes.css";
 import { JS } from "./lib/js-version";
 import { FS_BOOT_JS } from "./lib/fs-boot";
 import { STORAGE_RENAME_JS } from "./lib/theme-boot";

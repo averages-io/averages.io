@@ -6,9 +6,9 @@
     'schoology-signin', 'test-signin',
     'maintenance-banner',
     'turnin-feature', 'messaging-features', 'notifications-features',
-    'billing', 'calendar-sync', 'live-grades', 'fullscreen',
+    'billing', 'calendar-sync', 'live-grades', 'fullscreen', 'windowed-themes',
   ];
-  const DEFAULTS = { 'maintenance-banner': false, billing: true };
+  const DEFAULTS = { 'maintenance-banner': false, billing: true, 'windowed-themes': false };
   const NAMES = {
     'canva-integration': 'Canva is', 'onedrive-integration': 'OneDrive is', 'drive-integration': 'Google Drive is',
     'schoology-signin': 'Signing in with Schoology is',
