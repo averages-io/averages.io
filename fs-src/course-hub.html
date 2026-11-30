@@ -1231,6 +1231,7 @@
   @property --mq-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @keyframes mqEdge { 0%, 20% { --mq-l: 0px; } 26%, 90% { --mq-l: 14px; } 99%, 100% { --mq-l: 0px; } }
   .potato-mode .mq { animation: none; }
+  .mq-fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
   .mq > .mq-in { display: inline-block; padding-right: 16px; animation: mqSlide var(--mq-t, 8s) cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
   @keyframes mqSlide { 0%, 18% { transform: none; } 46%, 72% { transform: translateX(var(--mq-d, 0px)); } 100% { transform: none; } }
@@ -2851,7 +2852,8 @@
   .wleg .v { margin-left: auto; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
   .wleg small { color: var(--muted); font-weight: 700; }
   .teacher { display: flex; align-items: center; gap: 12px; padding: 4px 4px 8px; }
-  .tav { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 900; font-size: 18px; color: #ffffff; background: var(--ink-2); }
+  /* a teacher is a rounded square in their own color, as on Members, Messages and Contacts */
+  .tav { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: none; font-weight: 900; font-size: 18px; color: #ffffff; background: var(--c, var(--ink-2)); }
   .teacher .tx { min-width: 0; flex: 1; }
   .teacher b { display: block; font-weight: 800; }
   .teacher small { color: var(--muted); font-weight: 600; font-size: 13px; }
@@ -3852,7 +3854,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const MB_MATES = ((FSD.classmates || {})[ME.id] || []).map(m => { const parts = String(m.name || 'Classmate').trim().split(/\s+/), first = parts[0], last = parts.slice(1).join(' ');
     return { id: 'm' + m.id, uid: String(m.id), first, last, name: m.name, photo: m.photo || '', ini: FSD.fmt.initials(m.name),
       with: CLASSES.filter(c => c.id !== ME.id && ((FSD.classmates || {})[c.id] || []).some(x => String(x.id) === String(m.id))).map(c => c.id) }; });
-  const mateHue = s => [...s].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360; // the same person gets the same color everywhere
+  // the same person gets the same color everywhere: from their family name (averages-avatar.js), as on Messages and Contacts
+  const tchCol = name => window.AveragesAvatar && name ? window.AveragesAvatar.color(name) : ME.color;   // a teacher's own color, the same in every class
+  const mateHue = s => window.AveragesAvatar ? window.AveragesAvatar.hue(s) : [...String(s || '')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360;
 
   const KIND = { folder: ['Folder', '📁'], file: ['File', null], link: ['On Schoology', null], assignment: ['Assignment', '📝'], test: ['Test', '📋'], quiz: ['Quiz', '📋'] };
   const kindL = m => m.disc ? 'Discussion' : m.page ? 'Page' : m.album ? 'Album' : KIND[m.kind][0];
@@ -4285,7 +4289,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (typeof centerInk === 'function') centerInk();
   }
   // the first few classmates, in their own colors; each one opens on the Members tab
-  $('mates').innerHTML = MB_MATES.slice(0, 12).map(p => `<button class="mate cm${p.photo ? ' photo' : ''}" style="--h:${mateHue(p.ini)}${p.photo ? `;background-image:url(&quot;${esc(p.photo)}&quot;);background-size:cover;color:transparent` : ''}" data-mbgo="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.ini)}</button>`).join('') + (MB_MATES.length > 12 ? `<button class="mate more" data-mbgo="" aria-label="See all members">+${MB_MATES.length - 12}</button>` : '');
+  $('mates').innerHTML = MB_MATES.slice(0, 12).map(p => `<button class="mate cm${p.photo ? ' photo' : ''}" style="--h:${mateHue(p.name || p.ini)}${p.photo ? `;background-image:url(&quot;${esc(p.photo)}&quot;);background-size:cover;color:transparent` : ''}" data-mbgo="${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.ini)}</button>`).join('') + (MB_MATES.length > 12 ? `<button class="mate more" data-mbgo="" aria-label="See all members">+${MB_MATES.length - 12}</button>` : '');
   $('mates').insertAdjacentHTML('afterend', `<div class="mates-note">${MB_MATES.length ? `${MB_MATES.length + 1} students${ME.hasPeriod ? ' in Period ' + ME.period : ''}` : 'Schoology didn\'t share this class\'s roster.'}</div>`);
   const renderUpdates = () => $('updates').innerHTML = UPD.filter(u => !u.pin && u.body).slice(0, 3).map(u => ({ ...u, isNew: upNew(u), when: u.day === 'Today' || u.day === 'Yesterday' ? `${u.day}, ${u.at}` : u.at.split(' · ')[0], id: u.id })).map(u => `<a class="upd" href="#updates" data-upgo="${u.id}">${u.isNew ? '<span class="newtag">New</span>' : ''}<p>${esc(u.body)}</p><small>${esc(u.from || ME.teacher || 'Your teacher')} · ${esc(u.when)}</small></a>`).join('') || '<div class="list-empty">No updates yet.</div>';
 
@@ -4322,14 +4326,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Scrolling names: with animations on, a name that doesn't fit stays on one line and slides to show the end.
   // With potato mode or reduced motion, names go back to wrapping normally.
   const MQ_SEL = '.ag-nt > b, .arow .tx > b, .arow .tx > small, .ti-row .tx > b, .mrow .t1 > b, .pin-top > b, .ti-head h3, .ag-nt > small, .mp-nt > small, .ti-row .tx > small, .ti-file-top small, .ti-head > div > small, .gd-nt .gd-n, .gd-ct > small'; // names, plus the time and who posted it
-  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq'); delete el.dataset.mq; }
+  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq', 'mq-fit'); delete el.dataset.mq; }
   function mqFit(el) {
     if (!el.dataset.mq) { el.innerHTML = `<span class="mq-in">${el.innerHTML}</span>`; el.dataset.mq = '1'; }
     el.classList.add('mq');
     const inn = el.firstElementChild, room = el.clientWidth;
     if (room <= 0) return false; // hidden right now; check again later
     const over = inn.scrollWidth - 16 - room;
-    if (over <= 2) { mqOff(el); el.dataset.mq = 'fits'; return true; }
+    // fits: still one line (a line a pixel too long used to wrap to two); anything over the room scrolls
+    if (over <= 0) { mqOff(el); el.classList.add('mq-fit'); el.dataset.mq = 'fits'; return true; }
     const d = Math.ceil(over + 28), move = Math.max(2.2, d / 18); // about 18px a second, slow and easy to read
     el.style.setProperty('--mq-d', -d + 'px'); el.style.setProperty('--mq-t', (move / .28).toFixed(2) + 's');
     el.title = inn.textContent;
@@ -6996,7 +7001,7 @@ window.AveragesHelp = {
   const upNew = u => u.fresh && !UP.seen.has(u.id) && !FSX.seen.has('u', u.id);
   const UP_TYPES = [['all', 'All'], ['new', 'New']];
   const upList = t => UPD.filter(u => t === 'new' ? upNew(u) : t === 'files' ? (u.files || []).length > 0 || !!(u.att && mpGet(u.att) && mpGet(u.att).kind === 'file') || (u.links || []).some(id => (mpGet(id) || {}).kind === 'file') : true);
-  const upAva = who => who === 'P' ? `<span class="up-ava" style="--c:${ME.color}" aria-hidden="true">P</span>` : who === 'ME' ? `<span class="up-ava me" aria-hidden="true">J</span>` : `<span class="up-ava cm" style="--h:${mateHue(who)}" aria-hidden="true">${esc(who)}</span>`;
+  const upAva = who => who === 'P' ? `<span class="up-ava" style="--c:${tchCol(ME.teacher)}" aria-hidden="true">P</span>` : who === 'ME' ? `<span class="up-ava me" aria-hidden="true">J</span>` : `<span class="up-ava cm" style="--h:${mateHue(who)}" aria-hidden="true">${esc(who)}</span>`;
   // Pictures for the update's attachments (drawn here, so the mock has no outside images). Each is its own SVG.
   const UP_ART = {
     setup: `<svg viewBox="200 0 520 360" preserveAspectRatio="xMidYMid slice"><rect x="0" y="0" width="900" height="400" fill="#e9e5dd"/><rect x="0" y="0" width="900" height="120" fill="#f1eee8"/><rect x="0" y="330" width="900" height="80" fill="#c2a888"/><rect x="0" y="330" width="900" height="4" fill="#a88d6d"/>
@@ -7193,10 +7198,10 @@ window.AveragesHelp = {
   const mbAll = () => [...MB_TEACHS, ...MB_MATES, mbMe()];
   const mbGet = id => mbAll().find(p => p.id === id);
   const mbWho = p => p.teacher ? 'P' : p.me ? 'ME' : p.ini; // how they show up in update comments
-  const mbAva = (p, big) => p.teacher ? `<span class="mb-ava tch" style="--c:${ME.color}" aria-hidden="true">${esc(p.ini)}</span>`
+  const mbAva = (p, big) => p.teacher ? `<span class="mb-ava tch" style="--c:${tchCol(p.name)}" aria-hidden="true">${esc(p.ini)}</span>`
     : p.photo ? `<span class="mb-ava photo" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>`
     : p.me ? `<span class="mb-ava${PROFILE.photo ? ' photo' : ''}" style="--h:220;${PROFILE.photo ? `background-image:url('${PROFILE.photo}')` : ''}" aria-hidden="true">${esc(p.ini)}</span>`
-    : `<span class="mb-ava" style="--h:${mateHue(p.ini)}" aria-hidden="true">${esc(p.ini)}</span>`;
+    : `<span class="mb-ava" style="--h:${mateHue(p.name || p.ini)}" aria-hidden="true">${esc(p.ini)}</span>`;
   const mbDots = p => p.with && p.with.length ? `<span class="mb-dots" aria-hidden="true">${p.with.map(k => badge(C[k])).join('')}</span>` : '';
   const mbSort = l => l.slice().sort((a, b) => (a.last || a.first).localeCompare(b.last || b.first) || a.first.localeCompare(b.first));
   const mbHit = p => !MB.q || (p.name + ' ' + (p.teacher ? 'teacher' : '')).toLowerCase().includes(MB.q);
@@ -7481,7 +7486,7 @@ window.AveragesHelp = {
     const cal = document.querySelector('.quick [data-toast^="the Calendar"]'); if (cal) cal.dataset.toast = `the Calendar, showing ${ME.name} only`;
     document.querySelectorAll('.hub-acts [data-toast^="a new message"], .teacher [data-toast^="a new message"]').forEach(b => { b.removeAttribute('data-toast'); b.dataset.hubmsg = ''; });
     const hm = document.querySelector('.hub-acts [data-hubmsg]'); if (hm) { if (ME.teacher) hm.innerHTML = `${ico('msg')}Message ${esc(ME.teacher)}`; else hm.hidden = true; }
-    const tc = document.querySelector('.teacher'); if (tc) { if (ME.teacher) { tc.querySelector('.tav').textContent = FSD.fmt.initials(ME.teacher); tc.querySelector('.tx b').textContent = ME.teacher; const n = (FSD.messages || []).filter(m => m.from === ME.teacher).length; tc.querySelector('.tx small').textContent = n ? `${n === 1 ? '1 conversation' : n + ' conversations'}` : 'Message them here or on Schoology'; } else tc.closest('section').hidden = true; }
+    const tc = document.querySelector('.teacher'); if (tc) { if (ME.teacher) { tc.querySelector('.tav').textContent = FSD.fmt.initials(ME.teacher); tc.querySelector('.tav').style.setProperty('--c', tchCol(ME.teacher)); tc.querySelector('.tx b').textContent = ME.teacher; const n = (FSD.messages || []).filter(m => m.from === ME.teacher).length; tc.querySelector('.tx small').textContent = n ? `${n === 1 ? '1 conversation' : n + ' conversations'}` : 'Message them here or on Schoology'; } else tc.closest('section').hidden = true; }
     const mt = document.querySelector('[data-hubtab="members"] .ct'); if (mt) mt.textContent = MB_MATES.length + 2;
     $('upFeed').setAttribute('aria-label', 'Updates from ' + (ME.teacher || 'your teacher'));
     document.addEventListener('click', e => {

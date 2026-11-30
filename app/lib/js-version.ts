@@ -3,7 +3,7 @@
 export const JS = {
   "averages-ai-worker.js": "/js/averages-ai-worker.js?v=bfc535054f",
   "averages-ai.js": "/js/averages-ai.js?v=33cceaf0b3",
-  "averages-avatar.js": "/js/averages-avatar.js?v=81275e4423",
+  "averages-avatar.js": "/js/averages-avatar.js?v=20dc4d4ee6",
   "averages-bell.js": "/js/averages-bell.js?v=e5d816fe5e",
   "averages-cloud.js": "/js/averages-cloud.js?v=062a08b274",
   "averages-drive-open.js": "/js/averages-drive-open.js?v=3986c1bfbe",

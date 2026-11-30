@@ -1231,6 +1231,7 @@
   @property --mq-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @keyframes mqEdge { 0%, 20% { --mq-l: 0px; } 26%, 90% { --mq-l: 14px; } 99%, 100% { --mq-l: 0px; } }
   .potato-mode .mq { animation: none; }
+  .mq-fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
   .mq > .mq-in { display: inline-block; padding-right: 16px; animation: mqSlide var(--mq-t, 8s) cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
   @keyframes mqSlide { 0%, 18% { transform: none; } 46%, 72% { transform: translateX(var(--mq-d, 0px)); } 100% { transform: none; } }
@@ -3027,6 +3028,11 @@
   .wk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 8px; }
   .wk-dots i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
   .wk-d.today .wk-dots i { box-shadow: 0 0 0 1.5px var(--ink); }
+  /* each dot opens its assignment: a bigger target than it looks, and it grows when pointed at */
+  .wk-dot { display: grid; place-items: center; width: 14px; height: 14px; margin: -3px; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+  .wk-dot i { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .wk-dot:hover i, .wk-dot:focus-visible i { transform: scale(1.6); }
+  .wk-dot:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
   .wk-n { font-size: 11px; font-weight: 800; color: var(--muted); } .wk-d.today .wk-n { color: rgba(255, 255, 255, .7); }
   .wk-note { margin: 0; padding: 0 8px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .ac-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 12px; text-align: left; color: var(--ink); transition: background-color .15s ease; }
@@ -3932,14 +3938,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Scrolling names: with animations on, a name that doesn't fit stays on one line and slides to show the end.
   // With potato mode or reduced motion, names go back to wrapping normally.
   const MQ_SEL = '.as-tx > b > span, .as-tx > small, .ac-row .tx > b, .ti-row .tx > b, .ti-row .tx > small, .ti-head h3, .ti-head > div > small, .ti-file-top small'; // names, and the line under them
-  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq'); delete el.dataset.mq; }
+  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq', 'mq-fit'); delete el.dataset.mq; }
   function mqFit(el) {
     if (!el.dataset.mq) { el.innerHTML = `<span class="mq-in">${el.innerHTML}</span>`; el.dataset.mq = '1'; }
     el.classList.add('mq');
     const inn = el.firstElementChild, room = el.clientWidth;
     if (room <= 0) return false; // hidden right now; check again later
     const over = inn.scrollWidth - 16 - room;
-    if (over <= 2) { mqOff(el); el.dataset.mq = 'fits'; return true; }
+    // fits: still one line (a line a pixel too long used to wrap to two); anything over the room scrolls
+    if (over <= 0) { mqOff(el); el.classList.add('mq-fit'); el.dataset.mq = 'fits'; return true; }
     const d = Math.ceil(over + 28), move = Math.max(2.2, d / 18); // about 18px a second, slow and easy to read
     el.style.setProperty('--mq-d', -d + 'px'); el.style.setProperty('--mq-t', (move / .28).toFixed(2) + 's');
     el.title = inn.textContent;
@@ -4315,8 +4322,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function asWeek() {
     const due = ASG.filter(a => a.date != null && a.date >= WEEK[0][1] && a.date <= WEEK[4][1]);
     $('asWeek').innerHTML = `<div class="wk">${WEEK.map(([d, n, dom]) => { const l = due.filter(a => a.date === n), open = l.filter(isTodo).length;
-      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}" title="${esc(l.map(a => a.t).join(', ') || 'Nothing due')}"><small>${n === TODAY ? 'Today' : d}</small><b>${dom}</b><span class="wk-dots" aria-hidden="true">${l.map(a => `<i style="--c:${C[a.c].color}"></i>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
-      + `<p class="wk-note">${ASG.filter(a => isTodo(a) && a.date != null && a.date <= WEEK_END).length} left to do by Friday, ${ASG.filter(a => a.st === 'due' && (a.date == null || a.date > WEEK_END)).length} more next week and after.</p>`;
+      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}" title="${esc(l.map(a => a.t).join(', ') || 'Nothing due')}"><small>${n === TODAY ? 'Today' : d}</small><b>${dom}</b><span class="wk-dots">${l.map(a => `<button class="wk-dot" data-wkgo="${a.id}" style="--c:${C[a.c].color}" title="${esc(a.t)} · ${esc(C[a.c].name)}" aria-label="Open ${esc(a.t)}"><i></i></button>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
+      + `<p class="wk-note">${ASG.filter(a => isTodo(a) && a.date != null && a.date <= WEEK_END).length} left to do by Friday.</p>`;
   }
   function asByCls() {
     $('asByCls').innerHTML = CLASSES.map(c => { const l = ASG.filter(a => a.c === c.id), todo = l.filter(isTodo).length, miss = l.filter(a => a.st === 'missing').length, next = l.filter(a => a.st === 'due').sort(dueSort)[0];
@@ -4395,6 +4402,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.target.closest('button, a')) return; const r = e.target.closest('[data-asgo]'); if (!r) return; const a = ASG.find(x => x.id === r.dataset.asgo);
     FSX.hub(a.c, 'assignments', { a: a.id });
   });
+  $('asWeek').addEventListener('click', e => { const d = e.target.closest('[data-wkgo]'); if (!d) return; const a = ASG.find(x => x.id === d.dataset.wkgo); if (a) FSX.hub(a.c, 'assignments', { a: a.id }); });
   $('asList').addEventListener('keydown', e => { const r = e.target.closest('[data-asgo]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
   // New goes away once you've rested on it or tabbed to it
   const seeRow = r => { const a = ASG.find(x => x.id === r.dataset.asgo); if (!a || !isNew(a)) return; AS.seen.add(a.id); store.set('fsasg_seen', [...AS.seen]);

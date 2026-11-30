@@ -47,9 +47,27 @@
     }
     return h;
   }
+  /**
+   * Who the color belongs to: the family name, in lower case. "Sam Rivera", "Mr. Rivera", "Rivera, Sam" and "S. Rivera"
+   * are the same person in different lists, so they get the same color everywhere.
+   */
+  function key(name) {
+    const raw = clean(name);
+    const comma = raw.indexOf(',');
+    const w = words(comma > 0 ? raw.slice(0, comma) : raw);   // "Last, First": the part before the comma
+    return w.length ? (comma > 0 ? w[0] : w[w.length - 1]).toLowerCase() : '';
+  }
   function pair(name) {
-    const key = words(name).join(' ').toLowerCase();
-    return key ? PALETTE[hash(key) % PALETTE.length] : NOBODY;
+    const k = key(name);
+    return k ? PALETTE[hash(k) % PALETTE.length] : NOBODY;
+  }
+  /** The same color as a hue (0 to 359), for the pages that draw soft pastel avatars from a hue. */
+  function hue(name) {
+    const hex = pair(name)[1], r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (!d) return 230;   // grey: a cool slate
+    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round((h * 60 + 360) % 360);
   }
   function background(name) {
     const [top, bottom] = pair(name);
@@ -67,5 +85,5 @@
     el.textContent = initials(name);
   }
 
-  window.AveragesAvatar = { initials, background, color, paint, PALETTE };
+  window.AveragesAvatar = { initials, background, color, paint, hue, key, PALETTE };
 })();

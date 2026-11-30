@@ -1231,6 +1231,7 @@
   @property --mq-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @keyframes mqEdge { 0%, 20% { --mq-l: 0px; } 26%, 90% { --mq-l: 14px; } 99%, 100% { --mq-l: 0px; } }
   .potato-mode .mq { animation: none; }
+  .mq-fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
   .mq > .mq-in { display: inline-block; padding-right: 16px; animation: mqSlide var(--mq-t, 8s) cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
   @keyframes mqSlide { 0%, 18% { transform: none; } 46%, 72% { transform: translateX(var(--mq-d, 0px)); } 100% { transform: none; } }
@@ -3743,14 +3744,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Scrolling names: with animations on, a name that doesn't fit stays on one line and slides to show the end.
   // With potato mode or reduced motion, names go back to wrapping normally.
   const MQ_SEL = '.ct-row .tx > b, .ct-row .tx > small'; // names, and the line under them
-  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq'); delete el.dataset.mq; }
+  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq', 'mq-fit'); delete el.dataset.mq; }
   function mqFit(el) {
     if (!el.dataset.mq) { el.innerHTML = `<span class="mq-in">${el.innerHTML}</span>`; el.dataset.mq = '1'; }
     el.classList.add('mq');
     const inn = el.firstElementChild, room = el.clientWidth;
     if (room <= 0) return false; // hidden right now; check again later
     const over = inn.scrollWidth - 16 - room;
-    if (over <= 2) { mqOff(el); el.dataset.mq = 'fits'; return true; }
+    // fits: still one line (a line a pixel too long used to wrap to two); anything over the room scrolls
+    if (over <= 0) { mqOff(el); el.classList.add('mq-fit'); el.dataset.mq = 'fits'; return true; }
     const d = Math.ceil(over + 28), move = Math.max(2.2, d / 18); // about 18px a second, slow and easy to read
     el.style.setProperty('--mq-d', -d + 'px'); el.style.setProperty('--mq-t', (move / .28).toFixed(2) + 's');
     el.title = inn.textContent;
@@ -4014,7 +4016,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Schoology shares teachers' school emails but not students', so classmates can only be messaged.
   // Anything a teacher or classmate wrote (names, office hours, messages) goes through esc().
   const NOW = new Date();
-  const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360; // the same colors as on Messages
+  // the same person gets the same color everywhere: from their family name (averages-avatar.js), so "Mr. Rivera" and
+  // "Sam Rivera" match, and it's the same color as their avatar on every other page
+  const hue = s => window.AveragesAvatar ? window.AveragesAvatar.hue(s) : [...String(s || '')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360;
   const ini = n => n.replace(/^((Dr|Mr|Ms|Mrs|Sra|Sr)\.|Coach)\s+/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const bare = n => n.replace(/^((Dr|Mr|Ms|Mrs|Sra|Sr)\.|Coach)\s+/, '');
   // Your teachers (GET /data/people) and your classmates (GET /data/classmates: names and Schoology pictures, class by
@@ -4043,7 +4047,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fmtTime = d => d.toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' });
   const ago = d => { const days = Math.round((new Date(NOW.toDateString()) - new Date(d.toDateString())) / 864e5); return days === 0 ? fmtTime(d) : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'short' }) : d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { month: 'short', day: 'numeric' }); };
   function av(p) {
-    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t" style="--c:${c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    // a teacher's square is their own color (the same in every class and on Messages), with the class's badge
+    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t" style="--c:${window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
     return p.photo ? `<span class="ms-av ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>` : `<span class="ms-av${p.role === 'Staff' ? ' staff' : ''}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
   const subOf = p => p.kind ? p.title : p.role === 'Teacher' ? [C[p.c].name, C[p.c].hasPeriod ? 'Period ' + C[p.c].period : ''].filter(Boolean).join(' · ') : p.cls.map(id => C[id].name).join(', ');

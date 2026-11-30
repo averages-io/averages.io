@@ -1231,6 +1231,7 @@
   @property --mq-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @keyframes mqEdge { 0%, 20% { --mq-l: 0px; } 26%, 90% { --mq-l: 14px; } 99%, 100% { --mq-l: 0px; } }
   .potato-mode .mq { animation: none; }
+  .mq-fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
   .mq > .mq-in { display: inline-block; padding-right: 16px; animation: mqSlide var(--mq-t, 8s) cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
   @keyframes mqSlide { 0%, 18% { transform: none; } 46%, 72% { transform: translateX(var(--mq-d, 0px)); } 100% { transform: none; } }
@@ -4106,14 +4107,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return out;
   }
   const MQ_SEL = '.ms-th .tx > b, .ms-th .tx > small, .ms-fc .ft .tx > b, .ms-achip .tx > b, .ms-lp .tx > b, .fl-lb .up-lb-top .tx > b';
-  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq'); delete el.dataset.mq; }
+  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq', 'mq-fit'); delete el.dataset.mq; }
   function mqFit(el) {
     if (!el.dataset.mq) { el.innerHTML = `<span class="mq-in">${el.innerHTML}</span>`; el.dataset.mq = '1'; }
     el.classList.add('mq');
     const inn = el.firstElementChild, room = el.clientWidth;
     if (room <= 0) return false; // hidden right now; check again later
     const over = inn.scrollWidth - 16 - room;
-    if (over <= 2) { mqOff(el); el.dataset.mq = 'fits'; return true; }
+    // fits: still one line (a line a pixel too long used to wrap to two); anything over the room scrolls
+    if (over <= 0) { mqOff(el); el.classList.add('mq-fit'); el.dataset.mq = 'fits'; return true; }
     const d = Math.ceil(over + 28), move = Math.max(2.2, d / 18); // about 18px a second, slow and easy to read
     el.style.setProperty('--mq-d', -d + 'px'); el.style.setProperty('--mq-t', (move / .28).toFixed(2) + 's');
     el.title = inn.textContent;
@@ -4381,8 +4383,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const NOW = new Date();
   const YOU = { id: 'me', name: PROFILE.name || 'You', first: (PROFILE.name || 'You').split(' ')[0] };
   document.documentElement.style.setProperty('--me-photo', PROFILE.photo ? `url("${PROFILE.photo}")` : 'none');
-  const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360; // the same person gets the same color everywhere
-  const ini = n => !n || n === 'Someone in Schoology' ? '?' : n.replace(/^(Dr|Mr|Ms|Mrs)\.\s+/, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();   // nobody's name: a "?"
+  // the same person gets the same color everywhere: from their family name (averages-avatar.js), so "Mr. Rivera" and
+  // "Sam Rivera" match, and it's the same color as their avatar on every other page
+  const hue = s => window.AveragesAvatar ? window.AveragesAvatar.hue(s) : [...String(s || '')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360;
+  const ini = n => !n || n === 'Someone in Schoology' ? '?' : n.replace(/^((Dr|Mr|Ms|Mrs|Mx|Sra|Sr|Srta|Prof)\.?|Coach)\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();   // nobody's name: a "?"
   const PEOPLE = {};
   ((FSD.people && FSD.people.CONTACTS) || []).forEach(x => { const c = (x.courses || []).find(id => C[id]); if (!c) return;
     PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c, room: '', email: x.email || '' }; });
@@ -4449,15 +4453,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const nick = p => p.role === 'Teacher' ? p.name : p.name.split(' ')[0]; // "Ms. Lin", not "Ms."
   const title = t => t.group || (t.with.length > 1 ? t.with.map(id => nick(P(id))).join(', ') : P(t.with[0]).name);
   const subOf = t => t.with.length === 1 && P(t.with[0]).role === 'Teacher' ? C[P(t.with[0]).c].name : t.with.length === 1 ? 'Schoology' : t.group ? `${t.count} people` : `${t.with.length + 1} people`;
+  // a teacher's square is their own color (the same one in every class), with the class's badge on its corner
+  const tcol = p => window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : C[p.c].color;
   function av(p, cls = '') {
     if (!p) return '';
     if (p.id === 'me') return `<span class="ms-av me${cls}" aria-hidden="true"></span>`;
-    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t${cls}" style="--c:${c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t${cls}" style="--c:${tcol(p)}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
     return p.photo ? `<span class="ms-av ph ph-${p.id}${cls}" aria-hidden="true"></span>` : `<span class="ms-av${cls}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
   function tav(t) {
     if (t.with.length === 1) return av(P(t.with[0]));
-    const a = P(t.with[0]), b = P(t.with[1]), one = p => p.role === 'Teacher' ? `<span class="t" style="--c:${C[p.c].color}">${esc(ini(p.name)[0])}</span>` : p.photo ? `<span class="ph ph-${p.id}"></span>` : `<span style="--h:${hue(p.name)}">${esc(ini(p.name)[0])}</span>`;
+    const a = P(t.with[0]), b = P(t.with[1]), one = p => p.role === 'Teacher' ? `<span class="t" style="--c:${tcol(p)}">${esc(ini(p.name)[0])}</span>` : p.photo ? `<span class="ph ph-${p.id}"></span>` : `<span style="--h:${hue(p.name)}">${esc(ini(p.name)[0])}</span>`;
     return `<span class="ms-av grp" aria-hidden="true">${one(a)}${one(b)}</span>`;
   }
 

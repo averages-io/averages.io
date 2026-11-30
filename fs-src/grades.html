@@ -1231,6 +1231,7 @@
   @property --mq-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @keyframes mqEdge { 0%, 20% { --mq-l: 0px; } 26%, 90% { --mq-l: 14px; } 99%, 100% { --mq-l: 0px; } }
   .potato-mode .mq { animation: none; }
+  .mq-fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (prefers-reduced-motion: reduce) { .mq { animation: none; } }
   .mq > .mq-in { display: inline-block; padding-right: 16px; animation: mqSlide var(--mq-t, 8s) cubic-bezier(.45, 0, .55, 1) infinite; will-change: transform; }
   @keyframes mqSlide { 0%, 18% { transform: none; } 46%, 72% { transform: translateX(var(--mq-d, 0px)); } 100% { transform: none; } }
@@ -3509,14 +3510,15 @@
   // Scrolling names: with animations on, a name that doesn't fit stays on one line and slides to show the end.
   // With potato mode or reduced motion, names go back to wrapping normally.
   const MQ_SEL = '.gr-ct > b, .gr-ct > small, .gw-t > b, .gw-sub, .rg2 .tx > b, .rg2 .tx > small'; // names, and the line under them
-  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq'); delete el.dataset.mq; }
+  function mqOff(el) { const inn = el.querySelector(':scope > .mq-in'); if (inn) el.innerHTML = inn.innerHTML; el.classList.remove('mq', 'mq-fit'); delete el.dataset.mq; }
   function mqFit(el) {
     if (!el.dataset.mq) { el.innerHTML = `<span class="mq-in">${el.innerHTML}</span>`; el.dataset.mq = '1'; }
     el.classList.add('mq');
     const inn = el.firstElementChild, room = el.clientWidth;
     if (room <= 0) return false; // hidden right now; check again later
     const over = inn.scrollWidth - 16 - room;
-    if (over <= 2) { mqOff(el); el.dataset.mq = 'fits'; return true; }
+    // fits: still one line (a line a pixel too long used to wrap to two); anything over the room scrolls
+    if (over <= 0) { mqOff(el); el.classList.add('mq-fit'); el.dataset.mq = 'fits'; return true; }
     const d = Math.ceil(over + 28), move = Math.max(2.2, d / 18); // about 18px a second, slow and easy to read
     el.style.setProperty('--mq-d', -d + 'px'); el.style.setProperty('--mq-t', (move / .28).toFixed(2) + 's');
     el.title = inn.textContent;
