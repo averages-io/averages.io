@@ -660,3 +660,15 @@ html:is([data-wtheme="glass"], [data-wtheme="compact"], [data-wtheme="bubbly"]:n
 html[data-wtheme] body .page:has(> .card) { display: flex; flex-direction: column; overflow: hidden; }
 html[data-wtheme] body .page:has(> .card) > * { flex: none; }
 html[data-wtheme] body .page:has(> .card) > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+/* More below: the bottom of a scrolling box fades out (theme-boot.ts sets data-wt-more while there is) */
+html[data-wtheme] body :is(.page:not(:has(> .card)), .settings-detail-wrap, .settings-sidebar, .msgs-thread-list, .msgs-bubbles, .msgs-search-results, .editor-body)[data-wt-more] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+}
+/* a window keeps its border and rounded bottom: a strip in its own color rests on the bottom edge instead */
+html[data-wtheme] body .wt-fade { display: none; }
+html[data-wtheme] body .page > .card[data-wt-more] > .wt-fade {
+  display: block; position: sticky; bottom: 0; height: 64px; margin-top: -64px; pointer-events: none; z-index: 5;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--panel-bg) 0%, transparent), var(--panel-bg) 92%);
+}
