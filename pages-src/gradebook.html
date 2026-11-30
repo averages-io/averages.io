@@ -693,6 +693,13 @@
   .topbar .back-link:hover { background: none; color: #fff; }
   .topbar .back-link:focus-visible { box-shadow: none; text-decoration: underline; }
   .topbar .back-link svg { display: block; }
+
+  /* The empty middle of the banner: the class's own picture, very large, white and faint, cut off by the edges */
+  .sheet-head { position: relative; overflow: hidden; isolation: isolate; }
+  .sheet-art { position: absolute; z-index: -1; left: 50%; top: 50%; width: 300px; height: 300px; transform: translate(-30%, -46%) rotate(-12deg); opacity: 0.13; pointer-events: none; }
+  .sheet-art svg { width: 100%; height: 100%; display: block; filter: brightness(0) invert(1); }
+  @media (max-width: 760px) { .sheet-art { left: auto; right: -60px; width: 220px; height: 220px; transform: translateY(-50%) rotate(-12deg); } }
+  body.potato-mode .sheet-art { display: none; }
 </style>
 </head>
 <body>
@@ -1948,6 +1955,19 @@
       fresh.addEventListener('click', () => { window.location.href = prev.href; });
       btn.replaceWith(fresh);
     })();
-  </script>
+  
+    // The banner's big faint picture follows the class's emoji (whatever sets it: first draw, a rename, a new emoji)
+    (function sheetArt() {
+      const icon = document.getElementById('sheetEmoji');
+      const head = icon && icon.closest('.sheet-head');
+      if (!head) return;
+      const art = document.createElement('span');
+      art.className = 'sheet-art'; art.setAttribute('aria-hidden', 'true');
+      head.prepend(art);
+      const copy = () => { const svg = icon.querySelector('svg'); art.innerHTML = svg ? svg.outerHTML : ''; };
+      copy();
+      new MutationObserver(copy).observe(icon, { childList: true, subtree: true, characterData: true });
+    })();
+</script>
 </body>
 </html>

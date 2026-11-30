@@ -37,7 +37,7 @@ export const THEME_BOOT_JS = STORAGE_RENAME_JS + `(function () {
   // Desktop: the window's title bar shows the page's name, and the taskbar a clock
   function desktopBits(html) {
     var t = (document.title || "Averages").replace(/^Averages\\s*[—-]\\s*/, "");
-    html.style.setProperty("--wt-title", JSON.stringify("Averages — " + t));
+    html.style.setProperty("--wt-title", JSON.stringify(t === "Averages" ? t : t + " - Averages"));
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
     html.style.setProperty("--wt-clock", JSON.stringify(((h + 11) % 12 + 1) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " AM" : " PM")));
   }
