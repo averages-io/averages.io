@@ -1402,7 +1402,7 @@
   .ti-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .ti-row b { display: block; font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line; a long name scrolls */
   .ti-row small { font-size: 12px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ti-row > .due, .ti-row > .score { flex: none; }
+  .ti-row > .due, .ti-row > .score, .ti-row > .fst { flex: none; }
   .ti-main { overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
   .ti-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .ti-head > div { flex: 1 1 200px; min-width: 0; }
@@ -3006,6 +3006,7 @@
   .as-st.done { background: color-mix(in srgb, var(--good) 14%, var(--panel)); color: var(--good); }
   .as-st.gr { background: var(--panel); color: var(--ink); gap: 8px; }
   .as-st.gr b { font-size: 14px; }
+  .as-st.fstw { height: auto; padding: 0; background: none; border-radius: 0; }   /* holds an FSX.st tag: only its place in the row */
   .as-act { justify-self: end; }
   .as-act .btn { height: 34px; }
   .as-act .btn:not(.primary) { background: var(--panel); }
@@ -4224,13 +4225,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // turned in: a filled circle with a check, so it reads as done at a glance (not the empty checkbox)
   const OK_DOT = '<svg class="i as-okd" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none"/><path d="M7.6 12.4l3 3 5.8-6.2" fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/></svg>';
   const OK_RING = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/></svg>'; // the same mark, as an outline, for the header
+  // the status, the same as everywhere (FSX.st): stickers for what needs you, a big letter for a grade, calm tags for the rest
   function stChip(a) {
-    if (a.st === 'missing') return `<span class="as-st miss">${ico('alert')}Missing</span>`;
-    if (a.st === 'turned') return `<span class="as-st done">${OK_DOT}Turned in ${esc(a.turned)}</span>`;
-    if (a.st === 'graded') { if (!a.pts) return `<span class="as-st gr">${a.got} points</span>`; const p = a.got / a.pts * 100; return `<span class="as-st gr"><b class="${gcls(p)}">${letter(p)}</b>${a.got} / ${a.pts}</span>`; }
-    if (a.date == null) return '<span class="as-st">No due date</span>';
-    if (a.date <= TODAY) return `<span class="as-st today">${ico('clock')}Due ${esc(a.time)}</span>`;
-    const d = a.date - TODAY; return `<span class="as-st">${d === 1 ? 'Tomorrow' : `In ${d} days`}</span>`;
+    let t;
+    if (a.st === 'missing') t = FSX.st('missing', { id: a.id });
+    else if (a.st === 'turned') t = FSX.st('turned', { id: a.id, text: 'Turned in ' + a.turned });
+    else if (a.st === 'graded') t = a.pts ? FSX.st('graded', { id: a.id, letter: letter(a.got / a.pts * 100), got: a.got, pts: a.pts }) : FSX.st('note', { text: a.got + ' points' });
+    else if (a.date == null) t = FSX.st('nodate');
+    else if (a.date <= TODAY) t = FSX.st('today', { id: a.id, text: 'Due ' + a.time });
+    else { const d = a.date - TODAY; t = d === 1 ? FSX.st('tomorrow') : FSX.st('soon', { text: `In ${d} days` }); }
+    return `<span class="as-st fstw">${t}</span>`;
   }
   function actHTML(a) {
     // the red button is only for what's late or due today; the rest stay quiet
@@ -4411,7 +4415,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const where = m => `the ${m.name} assignment page`;
   const tiGoPage = id => { const a = ASG.find(x => x.id === id); FSX.hub(a.c, 'assignments', { a: a.id }); };
-  const status = m => m.turned ? '<span class="due">Turned in</span>' : m.due < 0 ? '<span class="due late">Missing</span>' : m.due === 0 ? `<span class="due today">${esc(m.a.time)}</span>` : `<span class="due">${esc(m.a.day || '')}</span>`;
+  const status = m => m.turned ? FSX.st('turned', { id: m.id, size: 'sm' }) : m.due < 0 ? FSX.st('missing', { id: m.id, size: 'sm' }) : m.due === 0 ? FSX.st('today', { id: m.id, size: 'sm', text: m.a.time }) : FSX.st('soon', { size: 'sm', text: m.a.day || '' });
   const closeMenu = () => { if (typeof meClose === 'function') meClose(); };
   const TEACH = () => { const m = MATERIALS.find(x => x.id === tiSel); return (m && C[m.c].teacher) || 'your teacher'; };
   const CLASSOF = () => { const m = MATERIALS.find(x => x.id === tiSel); return m ? [C[m.c].name, C[m.c].teacher].filter(Boolean).join(' · ') : ''; };

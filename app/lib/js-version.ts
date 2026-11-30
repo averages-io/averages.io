@@ -2,7 +2,7 @@
 // Our /js scripts' addresses with a version, so browsers can keep them (see public/_headers).
 export const JS = {
   "averages-ai-worker.js": "/js/averages-ai-worker.js?v=bfc535054f",
-  "averages-ai.js": "/js/averages-ai.js?v=f963cfc0be",
+  "averages-ai.js": "/js/averages-ai.js?v=33cceaf0b3",
   "averages-avatar.js": "/js/averages-avatar.js?v=81275e4423",
   "averages-bell.js": "/js/averages-bell.js?v=e5d816fe5e",
   "averages-cloud.js": "/js/averages-cloud.js?v=062a08b274",
@@ -10,7 +10,7 @@ export const JS = {
   "averages-email.js": "/js/averages-email.js?v=bd02da45a8",
   "averages-features.js": "/js/averages-features.js?v=6aa930b384",
   "averages-file-icons.js": "/js/averages-file-icons.js?v=4c3930c988",
-  "averages-fs-data.js": "/js/averages-fs-data.js?v=789c081c26",
+  "averages-fs-data.js": "/js/averages-fs-data.js?v=d6e9651c9b",
   "averages-fs-turnin.js": "/js/averages-fs-turnin.js?v=6c73421584",
   "averages-fs.js": "/js/averages-fs.js?v=b518ae8109",
   "averages-gpa.js": "/js/averages-gpa.js?v=7ce422df4a",

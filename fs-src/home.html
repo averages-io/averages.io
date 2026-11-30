@@ -1314,7 +1314,7 @@
   .ti-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .ti-row b { display: block; font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line; a long name scrolls */
   .ti-row small { font-size: 12px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ti-row > .due, .ti-row > .score { flex: none; }
+  .ti-row > .due, .ti-row > .score, .ti-row > .fst { flex: none; }
   .ti-main { overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
   .ti-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .ti-head > div { flex: 1 1 200px; min-width: 0; }
@@ -2482,7 +2482,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Newest graded work first (the gradebook), with the teacher's comment when there is one
   const GRADED = FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: w.fresh, comment: w.note || undefined, commentNew: !!(w.note && w.fresh) }));
   const dueText = d => d.k === 'late' ? 'Late' : d.k === 'today' ? d.time : (d.tag || d.day);
-  const dueTag = d => `<span class="due ${d.k}">${esc(dueText(d))}</span>`;
+  // the status, the same as everywhere (FSX.st)
+  const dueTag = d => d.k === 'late' ? FSX.st('missing', { id: d.id }) : d.k === 'today' ? FSX.st('today', { id: d.id, text: 'Due ' + d.time }) : d.off === 1 ? FSX.st('tomorrow') : FSX.st('soon', { text: d.tag || d.day });
   const dueLong = d => d.k === 'late' ? `was due ${d.off === -1 ? 'yesterday' : d.date} at ${d.time}` : d.k === 'today' ? `due today at ${d.time}` : d.long ? `due ${d.long}, ${d.time}` : `due ${d.day} at ${d.time}`;
 
   const DOW = (new Date().getDay() + 6) % 7;   // 0 is Monday
@@ -3804,7 +3805,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       touchRecent('Assignment', d.t, 'due:' + id);
       return { label: d.t, html: head(d.t, c.name, { lead: badge(c) }) +
         `<div class="kv"><div><small>Due</small><b style="font-size:15px">${d.k === 'today' ? 'Today' : d.tag ? d.day + ' ' + d.tag : d.day}, ${esc(d.time)}</b></div><div><small>Worth</small><b style="font-size:15px">${d.pts ? d.pts + ' points' : 'Not set'}</b></div></div>
-        <div class="meta">${done ? '<span class="due done">Turned in</span>' : dueTag(d)}</div>
+        <div class="meta">${done ? FSX.st('turned', { id: d.id }) : dueTag(d)}</div>
         <p class="body" id="dueDesc">${esc(d.desc || 'Loading the details…')}</p>
         <div class="acts split">${done || !d.canTurnIn ? `<button class="btn" data-go="class:${c.id}">${badge(c)}Open in class</button>` : `<button class="btn primary" data-go="turnin:${d.id}">${ico('upload')}Turn in</button>`}<button class="btn" data-go="compose:${c.id}">${ico('msg')}Message ${esc(c.teacher)}</button></div>`,
         wire(el) { if (d.desc) return; FST.load(d.c, d.id, d.disc).then(r => { const x = r.detail; d.desc = (x && x.description) || 'No description from your teacher.'; if (x && x.maxPoints) d.pts = x.maxPoints; const b = el.querySelector('#dueDesc'); if (b) b.textContent = d.desc; }).catch(() => { const b = el.querySelector('#dueDesc'); if (b) b.textContent = 'Couldn\'t load the details. Open it in class to see them.'; }); } };
@@ -4545,7 +4546,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const where = m => `the ${m.name} assignment page`;
   const tiGoPage = id => openPage('due:' + id); // Home has no assignment pages in the mock, so this says where it goes
-  const status = m => m.turned ? `<span class="due">Turned in</span>` : dueTag(m.d);
+  const status = m => m.turned ? FSX.st('turned', { id: m.id }) : dueTag(m.d);
   const closeMenu = () => { if (typeof closePop === 'function') closePop(); };
   const TEACH = () => { const m = MATERIALS.find(x => x.id === tiSel); return (m && FSD.C[m.c] && FSD.C[m.c].teacher) || 'your teacher'; };
   const CLASSOF = () => { const m = MATERIALS.find(x => x.id === tiSel); return m ? [C[m.c].name, FSD.C[m.c] && FSD.C[m.c].teacher].filter(Boolean).join(' · ') : ''; };

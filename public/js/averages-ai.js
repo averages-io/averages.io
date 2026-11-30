@@ -627,7 +627,15 @@
       // "the next thing due", "my oldest missing work": the first one is the answer
       if ((a.sort === 'earliest_due' || a.sort === 'latest_due') && nW && W[0].dueAt && !big) big = dShort(W[0].dueAt);
       rows = W.slice(0, 30).map(function (x) {
-        var cc = C[x.c], end = x.st === 'graded' && x.got != null ? esc(x.got + (x.pts ? '/' + x.pts : '')) : x.st === 'missing' ? '<span class="av-ai-tag bad">' + esc(t(x.marked ? 'Missing' : 'Late')) + '</span>' : x.st === 'turned' ? '<span class="av-ai-tag ' + (lateIn ? 'late' : 'ok') + '">' + esc(t(lateIn ? 'Turned in late' : 'Turned in')) + '</span>' : a.sort === 'most_points' && x.pts ? esc(t(x.pts + ' pts')) : '';
+        // the status, the same as everywhere (FSX.st), a size down; the older plain tags where FSX.st isn't there
+        var ST = window.FSX && window.FSX.st;
+        if (ST) {
+          var stEnd = x.st === 'graded' && x.got != null ? (x.pts ? ST('graded', { id: x.id, size: 'sm', letter: letterOf(x.got / x.pts * 100), got: x.got, pts: x.pts }) : esc(t(x.got + ' pts')))
+            : x.st === 'missing' ? ST(x.marked ? 'missing' : 'late', { id: x.id, size: 'sm', text: t(x.marked ? 'Missing' : 'Late') })
+            : x.st === 'turned' ? ST('turned', { id: x.id, size: 'sm', text: t(lateIn ? 'Turned in late' : 'Turned in') })
+            : a.sort === 'most_points' && x.pts ? esc(t(x.pts + ' pts')) : '';
+        }
+        var cc = C[x.c], end = ST ? stEnd : x.st === 'graded' && x.got != null ? esc(x.got + (x.pts ? '/' + x.pts : '')) : x.st === 'missing' ? '<span class="av-ai-tag bad">' + esc(t(x.marked ? 'Missing' : 'Late')) + '</span>' : x.st === 'turned' ? '<span class="av-ai-tag ' + (lateIn ? 'late' : 'ok') + '">' + esc(t(lateIn ? 'Turned in late' : 'Turned in')) + '</span>' : a.sort === 'most_points' && x.pts ? esc(t(x.pts + ' pts')) : '';
         return row({ href: FSX.hubUrl(x.c, '', { a: x.id }), lead: clsTile(cc), t: x.t, sub: (cc ? cc.name : '') + (x.dueAt ? ' · ' + t('Due') + ' ' + dShort(x.dueAt) + (x.time ? ', ' + x.time : '') : ''), end: end });
       });
       if (W.length > 30) note = W.length + ' found. Showing the first 30.';

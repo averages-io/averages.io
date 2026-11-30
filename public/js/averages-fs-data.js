@@ -75,6 +75,112 @@
     + 'html[data-theme="dark"] .fs-fail{background:#16171d;color:#ecedf5}.fs-fail b{display:block;font-size:20px;margin-bottom:8px}.fs-fail button{margin-top:16px;font:inherit;padding:8px 16px;border-radius:12px;border:0;background:var(--accent,#b8352f);color:#fff;cursor:pointer}';
   (document.head || root).appendChild(css);
 
+  // ---------- assignment status tags (FSX.st), the same everywhere ----------
+  // What needs you (Missing, Late, Due today) is a sticker: solid, italic, a white edge, a soft shadow in its own color
+  // and a lean of its own. A grade is a big italic letter sticker with the points after it. Everything else is a calm,
+  // straight tag. Each sticker's lean (and whether it has a peeled corner) comes from its assignment, so it's the same
+  // every visit. It only drops in the first time it's shown (averages_st_seen). With six or more Missing / Late on a page
+  // they lie flat (html.fst-busy), so a hard day doesn't look like a wall of alarms.
+  var ST_CSS = ''
+    + '.fst{--edge:var(--field);display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:9px;font-size:13px;font-weight:800;white-space:nowrap;line-height:1;flex:none;vertical-align:middle;'
+    + 'background:color-mix(in srgb,var(--fk,var(--muted)) 15%,transparent);color:var(--fk,var(--ink-2));font-style:normal}'
+    + '.fst svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
+    + '.fst.q{--fk:var(--muted);color:var(--ink-2)}.fst.q.exc{font-style:italic;color:var(--muted)}'
+    + '.fst.nod{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}'
+    + '.fst.tom{--fk:var(--today)}.fst.ok{--fk:var(--good)}'
+    + '.fst.stk{position:relative;padding:0 12px 0 10px;font-weight:900;font-style:italic;letter-spacing:-.01em;color:var(--on,#fff);'
+    + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 88%,#fff),var(--fk));'
+    + 'box-shadow:0 0 0 2.5px var(--edge),0 6px 14px -6px color-mix(in srgb,var(--fk) 70%,#000),0 1px 2px rgba(0,0,0,.18);'
+    + 'transform:rotate(var(--ft,-3deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}'
+    + '.fst.stk.miss{--fk:#e5484d}.fst.stk.late{--fk:#f2774b}.fst.stk.tdy{--fk:#ffc53d;--on:#2b1d00}'
+    + 'html[data-theme="dark"] .fst.stk.miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.stk.late{--fk:#ff9466;--on:#2a0f02}'
+    + '.fst.stk.peel::after{content:"";position:absolute;right:-1px;top:-1px;width:9px;height:9px;border-radius:0 9px 0 4px;background:linear-gradient(225deg,var(--edge) 50%,color-mix(in srgb,var(--fk) 55%,#000) 50%);opacity:.9}'
+    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
+    + '.fst.gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
+    + '.fst.gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1;'
+    + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 85%,#fff),var(--fk));color:#fff;box-shadow:0 0 0 2px var(--edge),0 4px 10px -5px color-mix(in srgb,var(--fk) 70%,#000);'
+    + 'transform:rotate(var(--ft,-4deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1)}'
+    + 'html[data-theme="dark"] .fst.gr .fgl{color:#0d1117}'
+    + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.gr .fgl{transform:rotate(0) scale(1.06)}'
+    + '.fst.gr .fpt{font-size:12px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}.fst.gr .fpt i{font-style:normal;color:var(--muted);margin:0 1px}'
+    // grades: light mode keeps white letters on darker tiles (B is darkened so white reads on it)
+    + '.fst.gr.ga{--fk:var(--good)}.fst.gr.gb{--fk:#1f6f8f}.fst.gr.gc{--fk:var(--warn)}.fst.gr.gd{--fk:var(--bad)}'
+    + 'html[data-theme="dark"] .fst.gr.gb{--fk:#4aa3c7}html[data-theme="dark"] .fst.gr.gc{--fk:#f0c160}'
+    // sizes
+    + '.fst.sm{height:22px;font-size:11px;padding:0 8px;border-radius:7px;gap:4px}.fst.sm svg{width:12px;height:12px}'
+    + '.fst.sm.stk{padding:0 8px 0 7px;box-shadow:0 0 0 2px var(--edge),0 3px 8px -4px color-mix(in srgb,var(--fk) 70%,#000)}.fst.sm.stk.peel::after{width:6px;height:6px}'
+    + '.fst.sm.gr{padding:0 8px 0 0;gap:6px;margin-left:3px}.fst.sm.gr .fgl{font-size:19px;height:28px;min-width:30px;border-radius:7px;margin:-3px 0 -3px -3px}.fst.sm.gr .fpt{font-size:11px}'
+    + '.fst.lg{height:36px;font-size:15px;padding:0 15px;border-radius:12px}.fst.lg svg{width:17px;height:17px}'
+    + '.fst.lg.gr{padding:0 14px 0 0;margin-left:5px}.fst.lg.gr .fgl{font-size:33px;height:46px;min-width:52px;border-radius:12px;margin:-5px 0 -5px -5px}.fst.lg.gr .fpt{font-size:14px}'
+    // first time only: it drops in (stickers) or its check pops (turned in)
+    + '.fst.new.stk,.fst.new.gr .fgl{animation:fstDrop .55s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:var(--fd,0s)}'
+    + '.fst.new.ok svg{animation:fstPop .5s cubic-bezier(.34,1.56,.64,1) .2s backwards}'
+    + '@keyframes fstDrop{0%{transform:translateY(-8px) rotate(-16deg) scale(.5);opacity:0}60%{opacity:1}}@keyframes fstPop{from{transform:scale(0) rotate(-40deg)}}'
+    // a hard day: Missing / Late lie flat and lose the shadow (still solid, so they're still easy to spot)
+    + 'html.fst-busy .fst.stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}html.fst-busy .fst.stk.peel::after{display:none}'
+    + 'body.potato-mode .fst,body.potato-mode .fst *{animation:none!important;transition:none!important}'
+    + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}';
+  (function () { var st = document.createElement('style'); st.id = 'fstStyle'; st.textContent = ST_CSS; (document.head || root).appendChild(st); })();
+  var ST_ICON = { alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    check: '<path d="M5.5 12.5l4.2 4.2 8.8-9.2"/>', cal: '<rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    msg: '<path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 16V8A1.5 1.5 0 0 1 5 6.5z"/>', up: '<path d="M7 17 17 7M9 7h8v8"/>' };
+  var stSvg = function (k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ST_ICON[k] + '</svg>'; };
+  var stHash = function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; };
+  var stSeen = null, stSeenDirty = false, stDelay = 0, stPageNew = {};
+  function stIsNew(key) {
+    if (!key) return false;
+    if (!stSeen) { try { stSeen = JSON.parse(localStorage.getItem('averages_st_seen') || '{}') || {}; } catch (e) { stSeen = {}; } }
+    // pages draw twice as they load (what's kept, then what's fresh): a tag first seen in the last 2.5 s is still new
+    if (stSeen[key]) return !!stPageNew[key] && Date.now() - stPageNew[key] < 2500;
+    stSeen[key] = stPageNew[key] = Date.now(); stSeenDirty = true;
+    setTimeout(function () {
+      if (!stSeenDirty) return; stSeenDirty = false;
+      var ks = Object.keys(stSeen), old = Date.now() - 60 * 864e5;   // 60 days, at most 600
+      ks.forEach(function (k) { if (stSeen[k] < old) delete stSeen[k]; });
+      ks = Object.keys(stSeen); if (ks.length > 600) ks.sort(function (a, b) { return stSeen[a] - stSeen[b]; }).slice(0, ks.length - 600).forEach(function (k) { delete stSeen[k]; });
+      try { localStorage.setItem('averages_st_seen', JSON.stringify(stSeen)); } catch (e) { /* full */ }
+    }, 1500);
+    return true;
+  }
+  var stEsc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  /**
+   * One status tag. kind: missing | late | today | tomorrow | soon | nodate | turned | graded | excused | disc | note.
+   * o: { id (the assignment, for its lean, its corner and "first time"), text (replaces the default words),
+   *      size: 'sm' | 'lg', letter, got, pts (graded), title }
+   */
+  function fsSt(kind, o) {
+    o = o || {};
+    var sz = o.size ? ' ' + o.size : '', id = o.id != null ? String(o.id) : '', h = stHash(id + ':' + kind);
+    var lean = ((h & 1) ? 1 : -1) * (2 + (h >>> 1) % 41 / 10);   // 2 to 6 degrees, either way
+    var t = o.title ? ' title="' + stEsc(o.title) + '"' : '';
+    if (kind === 'graded') {
+      var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'ga' : g === 'b' ? 'gb' : g === 'c' ? 'gc' : 'gd';
+      var pts = o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
+      return '<span class="fst gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg"' + t + '><span class="fgl">' + stEsc(L) + '</span>' + pts + '</span>';
+    }
+    var stk = kind === 'missing' ? 'miss' : kind === 'late' ? 'late' : kind === 'today' ? 'tdy' : '';
+    if (stk) {
+      var isNew = stIsNew(id && id + ':' + kind), delay = isNew ? (stDelay++ % 10) * 0.05 : 0;
+      if (isNew) setTimeout(function () { stDelay = 0; }, 600);
+      return '<span class="fst stk ' + stk + sz + ((h >>> 9) % 3 === 0 ? ' peel' : '') + (isNew ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
+        + stSvg(kind === 'today' ? 'clock' : 'alert') + stEsc(o.text || (kind === 'missing' ? 'Missing' : kind === 'late' ? 'Late' : 'Due today')) + '</span>';
+    }
+    if (kind === 'turned') return '<span class="fst ok' + sz + (stIsNew(id && id + ':t') ? ' new' : '') + '"' + t + '>' + stSvg('check') + stEsc(o.text || 'Turned in') + '</span>';
+    if (kind === 'tomorrow') return '<span class="fst tom' + sz + '"' + t + '>' + stSvg('cal') + stEsc(o.text || 'Tomorrow') + '</span>';
+    if (kind === 'nodate') return '<span class="fst nod' + sz + '"' + t + '>' + stEsc(o.text || 'No due date') + '</span>';
+    if (kind === 'excused') return '<span class="fst q exc' + sz + '"' + t + '>' + stEsc(o.text || 'Excused') + '</span>';
+    if (kind === 'disc') return '<span class="fst q' + sz + '"' + t + '>' + stSvg('msg') + stEsc(o.text || 'Discussion') + '</span>';
+    return '<span class="fst q' + sz + '"' + t + '>' + (o.icon && ST_ICON[o.icon] ? stSvg(o.icon) : '') + stEsc(o.text || '') + '</span>';
+  }
+  // six or more Missing / Late on the page: they lie flat (checked after anything redraws, at most once a frame)
+  (function () {
+    var queued = false;
+    var check = function () { queued = false; var n = document.querySelectorAll('.fst.stk.miss,.fst.stk.late').length; root.classList.toggle('fst-busy', n >= 6); };
+    var mo = new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(check); } });
+    var start = function () { mo.observe(document.body, { childList: true, subtree: true }); check(); };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  })();
+
   // ---------- the page skeleton ----------
   window.__fsSkel = function () {
     var wrap = document.currentScript && document.currentScript.parentNode;
@@ -1340,6 +1446,7 @@
       return false;
     },
   };
+  FSX.st = fsSt;
   // Anything with data-go="<address>" moves there (the pages use it for real links built from data).
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('[data-go]');
