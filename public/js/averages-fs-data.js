@@ -77,8 +77,8 @@
 
   // ---------- assignment status tags (FSX.st), the same everywhere ----------
   // What needs you (Missing, Late, Due today) is a sticker: solid, italic, a white edge, a soft shadow in its own color
-  // and a lean of its own. A grade is a big italic letter sticker with the points after it. Everything else is a calm,
-  // straight tag. Each sticker's lean (and whether it has a peeled corner) comes from its assignment, so it's the same
+  // and a lean of its own (no peeled corner). A grade is a big italic letter sticker with the points after it. Everything else is a calm,
+  // straight tag. Each sticker's lean comes from its assignment, so it's the same
   // every visit. It only drops in the first time it's shown (averages_st_seen). With six or more Missing / Late on a page
   // they lie flat (html.fst-busy), so a hard day doesn't look like a wall of alarms.
   var ST_CSS = ''
@@ -94,7 +94,6 @@
     + 'transform:rotate(var(--ft,-3deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}'
     + '.fst.stk.miss{--fk:#e5484d}.fst.stk.late{--fk:#f2774b}.fst.stk.tdy{--fk:#ffc53d;--on:#2b1d00}'
     + 'html[data-theme="dark"] .fst.stk.miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.stk.late{--fk:#ff9466;--on:#2a0f02}'
-    + '.fst.stk.peel::after{content:"";position:absolute;right:-1px;top:-1px;width:9px;height:9px;border-radius:0 9px 0 4px;background:linear-gradient(225deg,var(--edge) 50%,color-mix(in srgb,var(--fk) 55%,#000) 50%);opacity:.9}'
     + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
     + '.fst.gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
     + '.fst.gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1;'
@@ -108,7 +107,7 @@
     + 'html[data-theme="dark"] .fst.gr.gb{--fk:#4aa3c7}html[data-theme="dark"] .fst.gr.gc{--fk:#f0c160}'
     // sizes
     + '.fst.sm{height:22px;font-size:11px;padding:0 8px;border-radius:7px;gap:4px}.fst.sm svg{width:12px;height:12px}'
-    + '.fst.sm.stk{padding:0 8px 0 7px;box-shadow:0 0 0 2px var(--edge),0 3px 8px -4px color-mix(in srgb,var(--fk) 70%,#000)}.fst.sm.stk.peel::after{width:6px;height:6px}'
+    + '.fst.sm.stk{padding:0 8px 0 7px;box-shadow:0 0 0 2px var(--edge),0 3px 8px -4px color-mix(in srgb,var(--fk) 70%,#000)}'
     + '.fst.sm.gr{padding:0 8px 0 0;gap:6px;margin-left:3px}.fst.sm.gr .fgl{font-size:19px;height:28px;min-width:30px;border-radius:7px;margin:-3px 0 -3px -3px}.fst.sm.gr .fpt{font-size:11px}'
     + '.fst.lg{height:36px;font-size:15px;padding:0 15px;border-radius:12px}.fst.lg svg{width:17px;height:17px}'
     + '.fst.lg.gr{padding:0 14px 0 0;margin-left:5px}.fst.lg.gr .fgl{font-size:33px;height:46px;min-width:52px;border-radius:12px;margin:-5px 0 -5px -5px}.fst.lg.gr .fpt{font-size:14px}'
@@ -117,7 +116,7 @@
     + '.fst.new.ok svg{animation:fstPop .5s cubic-bezier(.34,1.56,.64,1) .2s backwards}'
     + '@keyframes fstDrop{0%{transform:translateY(-8px) rotate(-16deg) scale(.5);opacity:0}60%{opacity:1}}@keyframes fstPop{from{transform:scale(0) rotate(-40deg)}}'
     // a hard day: Missing / Late lie flat and lose the shadow (still solid, so they're still easy to spot)
-    + 'html.fst-busy .fst.stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}html.fst-busy .fst.stk.peel::after{display:none}'
+    + 'html.fst-busy .fst.stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}'
     + 'body.potato-mode .fst,body.potato-mode .fst *{animation:none!important;transition:none!important}'
     + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}';
   (function () { var st = document.createElement('style'); st.id = 'fstStyle'; st.textContent = ST_CSS; (document.head || root).appendChild(st); })();
@@ -162,7 +161,7 @@
     if (stk) {
       var isNew = stIsNew(id && id + ':' + kind), delay = isNew ? (stDelay++ % 10) * 0.05 : 0;
       if (isNew) setTimeout(function () { stDelay = 0; }, 600);
-      return '<span class="fst stk ' + stk + sz + ((h >>> 9) % 3 === 0 ? ' peel' : '') + (isNew ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
+      return '<span class="fst stk ' + stk + sz + (isNew ? ' new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
         + stSvg(kind === 'today' ? 'clock' : 'alert') + stEsc(o.text || (kind === 'missing' ? 'Missing' : kind === 'late' ? 'Late' : 'Due today')) + '</span>';
     }
     if (kind === 'turned') return '<span class="fst ok' + sz + (stIsNew(id && id + ':t') ? ' new' : '') + '"' + t + '>' + stSvg('check') + stEsc(o.text || 'Turned in') + '</span>';
