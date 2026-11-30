@@ -928,6 +928,7 @@
     flex-shrink: 0;
   }
   .btn-secondary:hover { background: var(--panel-inner); }
+  a.btn-secondary { display: inline-flex; align-items: center; flex: none; text-decoration: none; color: var(--text-dark); }
   .btn-secondary:disabled { opacity: 0.6; cursor: default; background: var(--panel-bg); }
 
   .btn-danger {
@@ -1525,6 +1526,75 @@
               <div class="wt-bgs" id="wtBgs" hidden>
                 <p class="settings-subhead">Bubbly Background</p>
                 <div class="wt-bg-grid" id="wtBgGrid" role="radiogroup" aria-label="Bubbly background"></div>
+              </div>
+            </div>
+
+            <!-- Home: what used to be Home's pencil button (Customize Home) -->
+            <p class="settings-subhead" id="homeHead">Home</p>
+            <div class="settings-group" id="homeGroup">
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Assignment overview</p>
+                  <p class="settings-row-desc">The sliding card: next test, next assignment and today.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" data-home-widget="summary" aria-label="Show Assignment overview on Home">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Recently graded</p>
+                  <p class="settings-row-desc">Your newest scores, with the points and when they were posted.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" data-home-widget="recent" aria-label="Show Recently graded on Home">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Course updates</p>
+                  <p class="settings-row-desc">Announcements from your teachers in every course, newest first.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" data-home-widget="updates" aria-label="Show Course updates on Home">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Today's schedule</p>
+                  <p class="settings-row-desc">What's on today, with a link to your calendar.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" data-home-widget="today" aria-label="Show Today's schedule on Home">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="settings-row" data-feature="messaging-features">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Messages</p>
+                  <p class="settings-row-desc">A preview of your recent messages.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" data-home-widget="messages" aria-label="Show Messages on Home">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Your Classes on Home</p>
+                  <p class="settings-row-desc">Rename them, change their colors and put them in your order.</p>
+                </div>
+                <a class="btn-secondary" href="/home?customize=1">Edit</a>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Arrange Home</p>
+                  <p class="settings-row-desc">Drag the cards on Home into a new order and resize them.</p>
+                </div>
+                <a class="btn-secondary" href="/home?arrange=1">Arrange</a>
               </div>
             </div>
 
@@ -2722,6 +2792,9 @@
       'dark mode': 'theme night black light',
       'accent color': 'theme colour highlight tint',
       'theme': 'look style glass compact bubbly aero desktop background colors colours',
+      'recently graded': 'home widgets cards customize',
+      'arrange home': 'reorder resize widgets cards customize layout',
+      'your classes on home': 'rename recolor colors order courses customize',
       'background & color': 'wallpaper theme picture photo colour backdrop',
       'window type': 'layout windowed shape',
       'browser notifications': 'alerts push notify',
@@ -3361,6 +3434,21 @@
     ];
 
     const swatchGrid = document.getElementById('swatchGrid');
+
+    // Home's cards (they were in Home's own Customize editor)
+    (function homeWidgets() {
+      const KEY = 'averages_home_widgets';
+      const DEFAULTS = { messages: false, today: true, recent: true, updates: true, summary: true };
+      const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+      document.querySelectorAll('[data-home-widget]').forEach(input => {
+        const k = input.dataset.homeWidget, saved = read();
+        input.checked = typeof saved[k] === 'boolean' ? saved[k] : DEFAULTS[k];
+        input.addEventListener('change', () => {
+          const prefs = Object.assign({}, DEFAULTS, read(), { [k]: input.checked });
+          try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {}
+        });
+      });
+    })();
 
     // ------------------------------------------------------------------
     // Theme (windowed-themes switch): one of five looks in place of the

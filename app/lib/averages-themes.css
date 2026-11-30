@@ -12,6 +12,7 @@
 
 /* ---------- shared by every theme ---------- */
 html[data-wtheme] body {
+  background-repeat: no-repeat;
   --accent-ring: color-mix(in srgb, var(--accent) 35%, transparent);
   background-attachment: fixed;
 }
@@ -19,11 +20,14 @@ html[data-wtheme] body h1.title { transform: none; }
 /* headings stand up straight in every theme (the slanted italic is Fullscreen's) */
 html[data-wtheme] body :is(h1, h2, h3, h4, .section-head h2) { font-style: normal; }
 html[data-wtheme] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) { transition: background-color .2s ease; }
+/* Messages' conversation side is a fixed near-white on its own: it follows the theme like every other window */
+html[data-wtheme] body .msgs-thread-panel { background: var(--panel-bg); }
 
 /* ============================== Glass ============================== */
 html[data-wtheme="glass"] body {
-  --panel-bg: rgba(255, 255, 255, .6);
+  --panel-bg: #f7f3fc;
   --panel-inner: rgba(255, 255, 255, .55);
+  --wt-glass: rgba(255, 255, 255, .58);
   --text-dark: #1d1833;
   --text-muted: #4a4466;
   --text-faint: #837d9e;
@@ -37,7 +41,6 @@ html[data-wtheme="glass"] body {
   --window-radius-lg: 28px;
   --window-radius-md: 18px;
   --window-radius-sm: 12px;
-  --wt-solid: #f7f3fc;
   font-family: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   background-color: #f3e9ff;
   background-image:
@@ -47,8 +50,9 @@ html[data-wtheme="glass"] body {
     radial-gradient(circle at 18% 92%, #7de0c3 0, transparent 40%);
 }
 html[data-wtheme="glass"] body.dark-mode {
-  --panel-bg: rgba(26, 22, 44, .62);
+  --panel-bg: #1d1930;
   --panel-inner: rgba(255, 255, 255, .06);
+  --wt-glass: rgba(26, 22, 44, .6);
   --text-dark: #f1eefb;
   --text-muted: #c4bfdc;
   --text-faint: #8f89aa;
@@ -59,7 +63,6 @@ html[data-wtheme="glass"] body.dark-mode {
   --grade-good: #5fe0a5;
   --grade-mid: #ffd060;
   --grade-bad: #ff8ea5;
-  --wt-solid: #1c1830;
   background-color: #110e1d;
   background-image:
     radial-gradient(circle at 12% 18%, #7a2d5c 0, transparent 40%),
@@ -68,21 +71,31 @@ html[data-wtheme="glass"] body.dark-mode {
     radial-gradient(circle at 18% 92%, #0f6b5a 0, transparent 40%);
 }
 /* the window and the tab bar are frosted glass; menus and pop-ups too, a little more solid */
-html[data-wtheme="glass"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel, .app-nav-inner) {
+/* The windows are see-through: the frosted glass is a layer behind each one (::before), not the window
+   itself. A blur on the window would trap its fixed pop-ups and overlays inside it, and repaint badly
+   under them. No drop shadow either: the windows sit inside the page's scrolling box, which cuts a
+   shadow off in a hard-edged rectangle. The tab bar is fixed, so it keeps its blur and a shadow. */
+html[data-wtheme="glass"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) {
+  position: relative;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .75);
+  box-shadow: none;
+}
+html[data-wtheme="glass"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--wt-glass);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  backdrop-filter: blur(28px) saturate(1.6);
+}
+html[data-wtheme="glass"] body .app-nav-inner {
+  background: var(--wt-glass);
   -webkit-backdrop-filter: blur(28px) saturate(1.6);
   backdrop-filter: blur(28px) saturate(1.6);
   border: 1px solid rgba(255, 255, 255, .75);
-  box-shadow: 0 20px 60px rgba(60, 30, 120, .16);
 }
-html[data-wtheme="glass"] body.dark-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel, .app-nav-inner) {
-  border-color: rgba(255, 255, 255, .1);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .4);
-}
-html[data-wtheme="glass"] body :is(.profile-menu, .nav-more-menu, [role="dialog"], [role="menu"]) {
-  background-color: color-mix(in srgb, var(--wt-solid) 92%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(1.5);
-  backdrop-filter: blur(24px) saturate(1.5);
-}
+html[data-wtheme="glass"] body .app-nav-inner { box-shadow: 0 10px 30px rgba(60, 30, 120, .15); }
+html[data-wtheme="glass"] body.dark-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel, .app-nav-inner) { border-color: rgba(255, 255, 255, .1); }
+html[data-wtheme="glass"] body.dark-mode .app-nav-inner { box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 html[data-wtheme="glass"] body h1.title { font-family: inherit; font-style: normal; font-weight: 750; letter-spacing: -.025em; color: var(--text-dark); }
 html[data-wtheme="glass"] body .subtitle { font-style: normal; font-weight: 600; color: var(--text-muted); }
 html[data-wtheme="glass"] body .app-nav-inner { border-radius: 22px; padding: 6px; }
@@ -116,6 +129,7 @@ html[data-wtheme="compact"] body {
   background-color: #e9ebf0;
   background-image: linear-gradient(#dfe2e8 1px, transparent 1px), linear-gradient(90deg, #dfe2e8 1px, transparent 1px);
   background-size: 24px 24px;
+  background-repeat: repeat;
   padding-top: 24px;
 }
 html[data-wtheme="compact"] body.dark-mode {
@@ -183,6 +197,7 @@ html[data-wtheme="bubbly"] body {
     radial-gradient(circle, #b5e3ff 3px, transparent 3.5px),
     radial-gradient(circle, #ffe08a 2px, transparent 2.5px);
   background-size: 46px 46px;
+  background-repeat: repeat;
   background-position: 0 0, 23px 23px, 11px 34px;
 }
 html[data-wtheme="bubbly"] body.dark-mode {
@@ -207,9 +222,8 @@ html[data-wtheme="bubbly"] body.dark-mode {
 }
 /* a picked background (Bubbly's only extra): one picture, cover */
 html[data-wtheme="bubbly"][data-wbg] body,
-html[data-wtheme="bubbly"][data-wbg] body.dark-mode { background-image: var(--wt-bg); background-size: cover; background-position: center; }
-html[data-wtheme="bubbly"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) { box-shadow: 0 8px 0 var(--wt-lift), 0 20px 40px rgba(180, 80, 130, .14); }
-html[data-wtheme="bubbly"] body.dark-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) { box-shadow: 0 8px 0 var(--wt-lift), 0 20px 40px rgba(0, 0, 0, .4); }
+html[data-wtheme="bubbly"][data-wbg] body.dark-mode { background-image: var(--wt-bg); background-size: cover; background-position: center; background-repeat: no-repeat; }
+html[data-wtheme="bubbly"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) { box-shadow: 0 6px 0 var(--wt-lift); }
 html[data-wtheme="bubbly"] body h1.title { font-family: inherit; font-style: normal; font-weight: 900; letter-spacing: -.01em; color: var(--text-dark); }
 html[data-wtheme="bubbly"] body .subtitle { font-style: normal; font-weight: 700; color: var(--text-muted); }
 html[data-wtheme="bubbly"][data-wbg] body :is(h1.title, .subtitle) { color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
@@ -280,12 +294,12 @@ html[data-wtheme="aero"] body.dark-mode {
 html[data-wtheme="aero"] body :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, .98) 0, rgba(214, 238, 255, .7) 52px, rgba(255, 255, 255, 0) 53px);
   border: 1px solid rgba(255, 255, 255, .95);
-  box-shadow: 0 0 0 1px rgba(20, 100, 190, .45), 0 12px 34px rgba(0, 50, 120, .35);
+  box-shadow: 0 0 0 1px rgba(20, 100, 190, .45);
 }
 html[data-wtheme="aero"] body.dark-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel) {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, .16) 0, rgba(255, 255, 255, .03) 52px, rgba(255, 255, 255, 0) 53px);
   border-color: rgba(140, 200, 255, .35);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 12px 34px rgba(0, 0, 0, .5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
 }
 html[data-wtheme="aero"] body h1.title { font-family: inherit; font-style: normal; font-weight: 600; color: #fff; text-shadow: 0 0 14px rgba(0, 70, 160, .6), 0 2px 2px rgba(0, 40, 100, .4); }
 html[data-wtheme="aero"] body .subtitle { font-style: normal; font-weight: 600; color: #e8f6ff; text-shadow: 0 1px 2px rgba(0, 40, 100, .5); }
@@ -352,7 +366,7 @@ html[data-wtheme="desktop"] body.dark-mode {
 html[data-wtheme="desktop"] body :is(.card, .settings-card, .sheet:first-of-type, .msgs-list-panel, .msgs-thread-panel) {
   position: relative;
   padding-top: 30px;
-  box-shadow: inset -1px -1px var(--wt-dk), inset 1px 1px var(--wt-lt), inset -2px -2px var(--wt-lo), inset 2px 2px var(--wt-hi), 4px 4px 0 rgba(0, 0, 0, .25);
+  box-shadow: inset -1px -1px var(--wt-dk), inset 1px 1px var(--wt-lt), inset -2px -2px var(--wt-lo), inset 2px 2px var(--wt-hi);
 }
 html[data-wtheme="desktop"] body :is(.card, .settings-card, .sheet:first-of-type, .msgs-list-panel, .msgs-thread-panel)::before {
   content: var(--wt-title, "Averages"); position: absolute; top: 4px; left: 4px; right: 4px; height: 22px; padding: 0 70px 0 8px;
@@ -393,4 +407,163 @@ html[data-wtheme="desktop"] body .app-nav-inner :is(.nav-link.active, .nav-more.
 
 /* Potato mode: no blur, no gloss, no shadows */
 html[data-wtheme] body.potato-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel, .app-nav-inner, .profile-menu, .nav-more-menu) { -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-wtheme="glass"] body.potato-mode { --panel-bg: var(--wt-solid); }
+html[data-wtheme="glass"] body.potato-mode { --wt-glass: var(--panel-bg); }
+html[data-wtheme] body.potato-mode :is(.card, .settings-card, .sheet, .course-nav, .msgs-list-panel, .msgs-thread-panel)::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Compact and Desktop: the pages' round pill buttons and search boxes become square-ish, and tighter */
+html[data-wtheme="compact"] body :is(.assign-filter, .assign-filter-select-btn, .cal-filter-btn, .cal-today-btn, .cal-view-btn, .cal-view-switch, .cal-selected-view-btn, .cal-search-wrap, .fx-add, .fx-connect, .fx-seg, .fx-search, .contacts-search-wrap, .msgs-search-wrap, .reorder-btn, .calc-btn, .calc-reset-btn, .gpa-edit, .contacts-add-btn, .sheet-tab-action, .tc-btn, .msgs-sgy-btn, .msgs-state-btn, .contacts-state-btn) { border-radius: 6px; }
+html[data-wtheme="desktop"] body :is(.assign-filter, .assign-filter-select-btn, .cal-filter-btn, .cal-today-btn, .cal-view-btn, .cal-view-switch, .cal-selected-view-btn, .cal-search-wrap, .fx-add, .fx-connect, .fx-seg, .fx-search, .contacts-search-wrap, .msgs-search-wrap, .reorder-btn, .calc-btn, .calc-reset-btn, .gpa-edit, .contacts-add-btn, .sheet-tab-action, .tc-btn, .msgs-sgy-btn, .msgs-state-btn, .contacts-state-btn) { border-radius: 0; }
+html[data-wtheme="compact"] body :is(.assign-filter, .assign-filter-select-btn) { padding: 3px 9px; font-weight: 700; }
+html[data-wtheme="compact"] body .assign-filters { gap: 4px; margin: 10px 0 4px; }
+html[data-wtheme="compact"] body .assign-row { padding: 8px 0; gap: 8px; }
+
+/* =====================================================================
+   Inside the pages: each theme's own statuses, grades, rows and labels
+   (the parts the concepts page showed), not just its window and tab bar.
+   Shared hooks: .grade-val (its first span is the letter), .trend (Predicted),
+   .assign-due on .assign-item (Home) and .assign-row (Assignments, gradebook)
+   with their state classes, .assign-tick / .course-dot / .today-tick (class color),
+   .rg-item (Recently graded), .sum-when (the date tile), .section-head h2.
+   ===================================================================== */
+html[data-wtheme] body { --wk: var(--text-faint); }
+html[data-wtheme] body :is(.assign-item.is-overdue, .assign-row.overdue) .assign-due { --wk: var(--grade-bad); }
+html[data-wtheme] body .assign-row.submitted .assign-due { --wk: var(--grade-good); }
+html[data-wtheme] body .assign-row.graded .assign-due { --wk: var(--accent); }
+html[data-wtheme] body :is(.assign-row.upcoming, .assign-item:not(.is-overdue)) .assign-due { --wk: #4d8bff; }
+html[data-wtheme] body .assign-due { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+html[data-wtheme] body .grade-pct { font-variant-numeric: tabular-nums; }
+html[data-wtheme] body .grade-val > span:first-child { display: inline-grid; place-items: center; }
+html[data-wtheme] body :is(.assign-item, .rg-item, .assign-row, .today-item) { transition: background-color .15s ease, transform .15s ease; }
+
+/* ---------- Glass: quiet. A colored dot and a word; only overdue glows. Round grade letters. ---------- */
+html[data-wtheme="glass"] body { --grade-b: #2f63cc; --grade-d: #d9344f; }
+html[data-wtheme="glass"] body .assign-due {
+  padding: 4px 11px 4px 9px; border-radius: 999px; font-size: .74rem; font-weight: 650; color: var(--text-dark);
+  background: rgba(255, 255, 255, .6); border: 1px solid rgba(255, 255, 255, .75);
+}
+html[data-wtheme="glass"] body.dark-mode .assign-due { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .1); }
+html[data-wtheme="glass"] body .assign-due::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--wk); flex: none; }
+html[data-wtheme="glass"] body :is(.assign-item.is-overdue, .assign-row.overdue) .assign-due { color: var(--grade-bad); }
+html[data-wtheme="glass"] body :is(.assign-item.is-overdue, .assign-row.overdue) .assign-due::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--grade-bad) 18%, transparent), 0 0 10px 1px var(--grade-bad); animation: wt-glow 2.4s ease-in-out infinite; }
+@keyframes wt-glow { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--grade-bad) 8%, transparent), 0 0 14px 2px color-mix(in srgb, var(--grade-bad) 55%, transparent); } }
+html[data-wtheme="glass"] body .grade-val { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+html[data-wtheme="glass"] body .grade-val > span:first-child { width: 30px; height: 30px; border-radius: 50%; font-size: .8rem; background: color-mix(in srgb, currentColor 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+html[data-wtheme="glass"] body .rg-score .grade-val { flex-direction: row; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); }
+html[data-wtheme="glass"] body .trend { padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .55); border: 1px solid rgba(255, 255, 255, .7); }
+html[data-wtheme="glass"] body.dark-mode .trend { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .1); }
+html[data-wtheme="glass"] body :is(.assign-tick, .today-tick) { border-radius: 4px; opacity: .85; }
+html[data-wtheme="glass"] body :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: rgba(255, 255, 255, .35); }
+html[data-wtheme="glass"] body.dark-mode :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: rgba(255, 255, 255, .05); }
+html[data-wtheme="glass"] body .sum-when { border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 16px -6px rgba(0, 0, 0, .3); }
+html[data-wtheme="glass"] body .assign-count { border-radius: 999px; box-shadow: 0 0 10px color-mix(in srgb, var(--grade-bad) 60%, transparent); }
+html[data-wtheme="glass"] body .section-head h2 { font-weight: 700; letter-spacing: -.01em; }
+
+/* ---------- Compact: square labels, solid grade chips, tight rows, numbers in a monospace font ---------- */
+html[data-wtheme="compact"] body { --grade-b: #2f5fc4; --grade-d: #c22a2a; }
+html[data-wtheme="compact"] body .assign-due {
+  padding: 2px 6px; border-radius: 3px; font: 700 .66rem/1.4 var(--wt-mono); letter-spacing: .03em; text-transform: uppercase;
+  color: var(--wk); border: 1px solid color-mix(in srgb, var(--wk) 40%, transparent); background: color-mix(in srgb, var(--wk) 9%, transparent);
+}
+html[data-wtheme="compact"] body :is(.assign-row.upcoming, .assign-item:not(.is-overdue)) .assign-due { --wk: var(--text-muted); }
+html[data-wtheme="compact"] body .grade-val { display: inline-flex; align-items: center; gap: 6px; }
+html[data-wtheme="compact"] body .grade-val > span:first-child { min-width: 24px; padding: 1px 4px; border-radius: 3px; font-size: .74rem; background: currentColor; -webkit-text-fill-color: var(--panel-bg); }
+html[data-wtheme="compact"] body .grade-val .grade-pct { display: inline; margin: 0; font-family: var(--wt-mono); font-size: .7rem; }
+html[data-wtheme="compact"] body .rg-score .grade-val { padding: 1px 5px; border-radius: 3px; background: currentColor; -webkit-text-fill-color: var(--panel-bg); font-size: .74rem; }
+html[data-wtheme="compact"] body :is(.rg-pts, .updated, td.updated, .assign-count, .sum-when) { font-family: var(--wt-mono); }
+html[data-wtheme="compact"] body .trend { padding: 2px 6px; border-radius: 3px; border: 1px solid var(--border); font-family: var(--wt-mono); font-size: .72rem; background: none; }
+html[data-wtheme="compact"] body :is(.assign-item, .rg-item, .assign-row, .today-item) { padding-top: 6px; padding-bottom: 6px; }
+html[data-wtheme="compact"] body :is(table td) { padding-top: 6px; padding-bottom: 6px; }
+html[data-wtheme="compact"] body :is(.assign-tick, .today-tick) { width: 2px; border-radius: 0; }
+html[data-wtheme="compact"] body .course-dot { border-radius: 1px; width: 6px; height: 6px; }
+html[data-wtheme="compact"] body .section-head h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; }
+html[data-wtheme="compact"] body .see-all::after { content: " \23CE"; opacity: .6; }
+html[data-wtheme="compact"] body .sum-when { border-radius: 6px; }
+html[data-wtheme="compact"] body .assign-count { border-radius: 3px; font-family: var(--wt-mono); }
+html[data-wtheme="compact"] body :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: var(--panel-inner); }
+
+/* ---------- Bubbly: tinted rounded rows, pastel pills with an emoji, fat grade tiles ---------- */
+html[data-wtheme="bubbly"] body { --grade-b: #5b8def; --grade-d: #f2617a; }
+html[data-wtheme="bubbly"] body .assign-due {
+  padding: 5px 11px 5px 8px; border-radius: 999px; font-size: .76rem; font-weight: 800;
+  color: color-mix(in srgb, var(--wk) 75%, var(--text-dark)); background: color-mix(in srgb, var(--wk) 16%, var(--panel-bg));
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--wk) 25%, transparent);
+}
+html[data-wtheme="bubbly"] body .assign-due::before { font-size: .85rem; content: "\1F4C5"; }
+html[data-wtheme="bubbly"] body :is(.assign-item.is-overdue, .assign-row.overdue) .assign-due::before { content: "\1F62C"; }
+html[data-wtheme="bubbly"] body .assign-row.submitted .assign-due::before { content: "\2705"; }
+html[data-wtheme="bubbly"] body .assign-row.graded .assign-due::before { content: "\2B50"; }
+html[data-wtheme="bubbly"] body .assign-row.pending .assign-due::before { content: "\23F3"; }
+html[data-wtheme="bubbly"] body :is(.assign-item, .rg-item, .assign-row, .today-item) { background: var(--panel-inner); border-radius: 18px; margin: 6px 0; padding-left: 12px; padding-right: 12px; border: 0; }
+html[data-wtheme="bubbly"] body :is(.assign-item, .rg-item, .assign-row, .today-item):active { transform: scale(.98); }
+html[data-wtheme="bubbly"] body :is(.assign-item, .rg-item, .assign-row, .today-item) + :is(.assign-item, .rg-item, .assign-row, .today-item) { border-top: 0; }
+html[data-wtheme="bubbly"] body :is(.assign-tick, .today-tick) { width: 10px; height: 10px; min-height: 0; border-radius: 50%; align-self: center; flex: none; box-shadow: 0 0 0 3px var(--panel-bg); }
+html[data-wtheme="bubbly"] body .grade-val { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+html[data-wtheme="bubbly"] body .grade-val > span:first-child { min-width: 34px; height: 30px; padding: 0 6px; border-radius: 12px; font-size: .95rem; font-weight: 900; background: currentColor; -webkit-text-fill-color: #fff; box-shadow: 0 3px 0 color-mix(in srgb, currentColor 65%, black); }
+html[data-wtheme="bubbly"] body .rg-score .grade-val { flex-direction: row; padding: 4px 10px; border-radius: 12px; background: currentColor; -webkit-text-fill-color: #fff; box-shadow: 0 3px 0 color-mix(in srgb, currentColor 65%, black); }
+html[data-wtheme="bubbly"] body .trend { padding: 5px 11px; border-radius: 999px; background: var(--panel-inner); box-shadow: 0 2px 0 var(--wt-lift); }
+html[data-wtheme="bubbly"] body table.grades { border-collapse: separate; border-spacing: 0 6px; }
+html[data-wtheme="bubbly"] body table.grades tbody td { background: var(--panel-inner); border: 0; }
+html[data-wtheme="bubbly"] body table.grades tbody td:first-child { border-radius: 16px 0 0 16px; }
+html[data-wtheme="bubbly"] body table.grades tbody td:last-child { border-radius: 0 16px 16px 0; }
+html[data-wtheme="bubbly"] body .course-dot { width: 12px; height: 12px; box-shadow: 0 0 0 3px var(--panel-bg); }
+html[data-wtheme="bubbly"] body .sum-when { border-radius: 18px; box-shadow: 0 4px 0 rgba(0, 0, 0, .18); }
+html[data-wtheme="bubbly"] body .sum-card { border-radius: 24px; }
+html[data-wtheme="bubbly"] body .assign-count { border-radius: 999px; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); }
+html[data-wtheme="bubbly"] body .section-head h2 { font-weight: 900; font-size: 1.15rem; }
+html[data-wtheme="bubbly"] body .see-all { padding: 4px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--panel-bg)); }
+html[data-wtheme="bubbly"] body :is(.assign-group-label, .assign-section-label) { text-transform: none; letter-spacing: 0; font-size: .85rem; font-weight: 900; color: var(--accent); }
+
+/* ---------- Aero: glossy capsules, glossy grade orbs, a shine on the date tile ---------- */
+html[data-wtheme="aero"] body { --grade-b: #0f6fc6; --grade-d: #c41d22; --wt-shine: linear-gradient(180deg, rgba(255, 255, 255, .38) 0 46%, rgba(255, 255, 255, 0) 54%); }
+html[data-wtheme="aero"] body .assign-due {
+  padding: 3px 11px 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .55);
+  background: var(--wt-shine), linear-gradient(180deg, color-mix(in srgb, var(--wk) 88%, white), color-mix(in srgb, var(--wk) 85%, black));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px color-mix(in srgb, var(--wk) 60%, black), 0 1px 2px rgba(0, 30, 80, .3);
+}
+html[data-wtheme="aero"] body :is(.assign-row.upcoming, .assign-item:not(.is-overdue)) .assign-due { --wk: #2b8fe0; }
+html[data-wtheme="aero"] body .assign-row.pending .assign-due { --wk: #8fa3b8; }
+html[data-wtheme="aero"] body .grade-val { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+html[data-wtheme="aero"] body .grade-val > span:first-child {
+  width: 30px; height: 30px; border-radius: 50%; font-size: .78rem; -webkit-text-fill-color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
+  background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, .9) 0 12%, transparent 42%), linear-gradient(180deg, color-mix(in srgb, currentColor 55%, white), currentColor);
+  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, .2), 0 0 0 1px color-mix(in srgb, currentColor 60%, black), 0 2px 4px rgba(0, 30, 80, .3);
+}
+html[data-wtheme="aero"] body .rg-score .grade-val { flex-direction: row; padding: 3px 10px; border-radius: 999px; -webkit-text-fill-color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); background: var(--wt-shine), linear-gradient(180deg, color-mix(in srgb, currentColor 60%, white), currentColor); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 60%, black); }
+html[data-wtheme="aero"] body .trend { padding: 3px 10px; border-radius: 999px; background: linear-gradient(180deg, #fff, #dfeaf5 50%, #cbdbea 51%, #eef5fb); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(20, 80, 140, .25); }
+html[data-wtheme="aero"] body.dark-mode .trend { background: linear-gradient(180deg, #4b6a92, #2c4a70 50%, #1f3a5e 51%, #34557d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 1px rgba(0, 0, 0, .4); }
+html[data-wtheme="aero"] body .sum-when { position: relative; overflow: hidden; border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(0, 40, 100, .35), 0 2px 6px rgba(0, 40, 100, .3); }
+html[data-wtheme="aero"] body .sum-when::after { content: ""; position: absolute; inset: 0 0 50% 0; background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .12)); pointer-events: none; }
+html[data-wtheme="aero"] body .assign-count { background: var(--wt-shine), linear-gradient(180deg, #ff9a9a, #cc2226); color: #fff; box-shadow: 0 0 0 1px #8a1014; }
+html[data-wtheme="aero"] body :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(200, 230, 255, .55)); border-radius: 8px; }
+html[data-wtheme="aero"] body.dark-mode :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: linear-gradient(180deg, rgba(120, 180, 255, .18), rgba(60, 120, 200, .1)); }
+html[data-wtheme="aero"] body .section-head h2 { color: #0b4b8c; font-weight: 600; text-shadow: 0 1px 0 #fff; }
+html[data-wtheme="aero"] body.dark-mode .section-head h2 { color: #bfe6ff; text-shadow: 0 0 8px rgba(80, 180, 255, .4); }
+html[data-wtheme="aero"] body .see-all { text-decoration: underline; }
+
+/* ---------- Desktop: beveled labels, boxed grades, header cells like a file list ---------- */
+html[data-wtheme="desktop"] body { --grade-b: #000080; --grade-d: #c00000; }
+html[data-wtheme="desktop"] body .assign-due {
+  padding: 2px 7px; border-radius: 0; font: 11px Tahoma, Verdana, sans-serif; color: var(--text-dark); background: var(--panel-bg);
+  box-shadow: inset -1px -1px var(--wt-dk), inset 1px 1px var(--wt-hi), inset -2px -2px var(--wt-lo);
+}
+html[data-wtheme="desktop"] body :is(.assign-item.is-overdue, .assign-row.overdue) .assign-due { background: #c00000; color: #fff; font-weight: 700; box-shadow: inset -1px -1px #400000, inset 1px 1px #ff8080, inset -2px -2px #800000; }
+html[data-wtheme="desktop"] body .assign-row.submitted .assign-due { color: var(--grade-good); }
+html[data-wtheme="desktop"] body .assign-row.graded .assign-due { color: var(--accent); font-weight: 700; }
+html[data-wtheme="desktop"] body .grade-val { display: inline-flex; align-items: center; gap: 5px; }
+html[data-wtheme="desktop"] body .grade-val > span:first-child { min-width: 26px; padding: 1px 4px; font-size: .8rem; background: var(--panel-inner); box-shadow: inset 1px 1px var(--wt-lo), inset -1px -1px var(--wt-hi), inset 2px 2px var(--wt-dk); }
+html[data-wtheme="desktop"] body .grade-val .grade-pct { display: inline; margin: 0; }
+html[data-wtheme="desktop"] body .rg-score .grade-val { padding: 1px 5px; background: var(--panel-inner); box-shadow: inset 1px 1px var(--wt-lo), inset -1px -1px var(--wt-hi), inset 2px 2px var(--wt-dk); }
+html[data-wtheme="desktop"] body .trend { padding: 2px 8px; border-radius: 0; background: var(--panel-bg); box-shadow: inset -1px -1px var(--wt-dk), inset 1px 1px var(--wt-hi), inset -2px -2px var(--wt-lo); }
+html[data-wtheme="desktop"] body table thead th { background: var(--panel-bg); color: var(--text-dark); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: .74rem; box-shadow: inset -1px -1px var(--wt-lo), inset 1px 1px var(--wt-hi); }
+html[data-wtheme="desktop"] body :is(table td, .assign-item, .rg-item, .assign-row, .today-item) { border-color: var(--border); border-top-style: dotted; }
+html[data-wtheme="desktop"] body :is(.assign-tick, .today-tick) { border-radius: 0; width: 4px; }
+html[data-wtheme="desktop"] body .course-dot { border-radius: 0; width: 9px; height: 9px; }
+html[data-wtheme="desktop"] body :is(.sum-when, .assign-count, .sum-card, .today-block) { border-radius: 0; }
+html[data-wtheme="desktop"] body :is(.sum-card, .today-block) { background: #ffffe1; border: 1px solid #000; }
+html[data-wtheme="desktop"] body.dark-mode :is(.sum-card, .today-block) { background: #2a2a1c; border-color: #8a8a6a; }
+html[data-wtheme="desktop"] body .section-head h2 { font-size: .95rem; font-weight: 700; }
+html[data-wtheme="desktop"] body .see-all { color: #0000ee; text-decoration: underline; font-weight: 400; }
+html[data-wtheme="desktop"] body.dark-mode .see-all { color: #9fb4ff; }
+html[data-wtheme="desktop"] body :is(.assign-item, .rg-item, .assign-row, .today-item):hover { background: #000080; color: #fff; }
+html[data-wtheme="desktop"] body :is(.assign-item, .rg-item, .assign-row, .today-item):hover :is(p, span:not(.assign-due)) { color: #fff; }
+html[data-wtheme="desktop"] body :is(.btn-secondary, .calc-btn, .gpa-edit, .reorder-btn) { border-radius: 0; border: 0; background: var(--panel-bg); box-shadow: inset -1px -1px var(--wt-dk), inset 1px 1px var(--wt-hi), inset -2px -2px var(--wt-lo); }

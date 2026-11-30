@@ -2404,7 +2404,9 @@
         let left = dot.left + dot.width / 2 - box.left - tw / 2;
         left = Math.max(0, Math.min(left, box.width - tw));
         let top = dot.top - box.top - th - 10;
-        if (top < -box.top + 8) top = dot.bottom - box.top + 10;   // no room above: below the dot
+        // no room above (the window around the chart cuts off anything past its top edge): below the dot
+        const edge = (tip.closest('.sheet') || document.body).getBoundingClientRect().top;
+        if (box.top + top < Math.max(edge, 0) + 8) top = dot.bottom - box.top + 10;
         tip.style.left = `${left}px`;
         tip.style.top = `${top}px`;
         body.querySelectorAll('.trend-dot.on').forEach(x => x.classList.remove('on'));

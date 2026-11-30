@@ -1228,15 +1228,8 @@
 
   <div class="grade-popup" id="gradePopup" role="tooltip"></div>
 
-  <button class="edit-fab" id="editFab" type="button" aria-haspopup="dialog" aria-label="Customize this page">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 20h9"/>
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-    </svg>
-  </button>
-
-  <!-- Shown only while dragging widgets around the page (see JS) — takes
-       the pencil's place at the same spot and returns to the editor. -->
+  <!-- Customize Home lives in Settings > General > Home now: it opens this editor (/home?customize=1)
+       or the widget arranging (/home?arrange=1). This button shows only while arranging. -->
   <button class="drag-done-btn" id="dragDoneBtn" type="button" hidden>Done</button>
 
   <div class="editor-overlay" id="editorOverlay">
@@ -2332,7 +2325,6 @@
     const widgetPrefs = { ...DEFAULT_WIDGETS };
     { const saved = loadWidgetPrefs(); Object.keys(DEFAULT_WIDGETS).forEach(k => { if (typeof saved[k] === 'boolean') widgetPrefs[k] = saved[k]; }); }
 
-    const editFab = document.getElementById('editFab');
     const editorOverlay = document.getElementById('editorOverlay');
     const editorCourseList = document.getElementById('editorCourseList');
     const widgetMessagesToggle = document.getElementById('widgetMessagesToggle');
@@ -2907,7 +2899,6 @@
         el.insertAdjacentHTML('beforeend', resizeHandleHTML(id, corner));
         attachResizeHandle(id, el.querySelector('.widget-resize-handle'));
       });
-      editFab.hidden = true;
       dragDoneBtn.hidden = false;
     }
 
@@ -2924,9 +2915,7 @@
         const handle = el.querySelector('.widget-resize-handle');
         if (handle) handle.remove();
       });
-      editFab.hidden = false;
       dragDoneBtn.hidden = true;
-      openEditor();
     }
 
     document.getElementById('widgetReorderToggle').addEventListener('click', enterWidgetDragMode);
@@ -2940,7 +2929,16 @@
       editorOverlay.classList.remove('show');
     }
 
-    editFab.addEventListener('click', openEditor);
+    // opened from Settings > General > Home
+    {
+      const q = new URLSearchParams(location.search);
+      const want = q.get('customize') === '1' ? 'editor' : q.get('arrange') === '1' ? 'arrange' : '';
+      if (want) {
+        q.delete('customize'); q.delete('arrange');
+        history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+        setTimeout(() => { if (want === 'editor') openEditor(); else enterWidgetDragMode(); }, 300);
+      }
+    }
     document.getElementById('editorClose').addEventListener('click', closeEditor);
     document.getElementById('editorDone').addEventListener('click', closeEditor);
     editorOverlay.addEventListener('click', e => { if (e.target === editorOverlay) closeEditor(); });
