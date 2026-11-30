@@ -250,7 +250,7 @@
 .avb-read-all { border: 0; background: none; padding: 4px 8px; margin-right: -8px; border-radius: 8px; font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--text-muted, #4b4d63); cursor: pointer; }
 .avb-read-all:hover, .avb-read-all:focus-visible { background: var(--panel-inner, #dcdce0); color: var(--text-dark, #14151f); outline: none; }
 .avb-read-all[hidden] { display: none; }
-.avb-tabs { display: flex; gap: 4px; padding: 0 12px 12px; overflow-x: auto; scrollbar-width: none; }
+.avb-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 12px; }
 .avb-tabs::-webkit-scrollbar { display: none; }
 .avb-tab { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--panel-inner, #dcdce0); font: inherit; font-size: 0.78rem; font-weight: 700; color: var(--text-muted, #4b4d63); cursor: pointer; }
 .avb-tab:hover { color: var(--text-dark, #14151f); }

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { API_BASE, BELL_UPDATES_MAX_AGE_MS, getSession, loadBundle, loadExtras, pullSyncedSettings, restoreSyncedSetup, seedSyncedRecord, signOut, startExtras, studentTimeZone, waitForExtras, type ExtrasRun, type Mode } from "../lib/averages";
 import { SPLASH_KEY } from "../lib/splash";
-import { EXTRAS_LATE_GIVE_UP_MS, LATE_EXTRAS, mergeExtras, mergeLateExtra, type ExtraName } from "../lib/extras";
+import { EXTRAS_LATE_GIVE_UP_MS, LATE_EXTRAS, mergeExtras, mergeLateExtra, withoutDoneWork, type ExtraName } from "../lib/extras";
 import { installNsfwGlobal, preloadNsfwModel } from "../lib/nsfw";
 import { SKELETON_CSS, REVEAL_SELECTORS, holdCards, revealCards, skeletonHtml, revealContent, snapshotSkeleton, type SkeletonSnapshot } from "./PageSkeleton";
 import * as loading from "../lib/averages-loading";
@@ -307,7 +307,8 @@ export default function LegacyPage({
         // Extras land as fields of the same data object (EVENTS, CONTACTS,
         // COURSE_UPDATES...), so a page reads them like any bundle field. One
         // that failed or ran out of time is simply missing.
-        data: extras ? mergeExtras(bundle ?? {}, extras.requests, extras.answers) : bundle ?? {},
+        // graded, excused and turned-in work isn't missing, whatever its due date
+        data: withoutDoneWork(extras ? mergeExtras(bundle ?? {}, extras.requests, extras.answers) : bundle ?? {}),
         pending: [...lateRef.current],
       };
       // Separate from __AVERAGES__ above on purpose: settings.html only
@@ -502,7 +503,7 @@ export default function LegacyPage({
         if (outcome === "signed_out") { window.location.href = "/"; return; }
         const av = (window as any).__AVERAGES__;
         if (!av || !av.data) return;
-        if (outcome === "ok" && name in run.answers) mergeLateExtra(av.data, req, run.answers[name]);
+        if (outcome === "ok" && name in run.answers) { mergeLateExtra(av.data, req, run.answers[name]); withoutDoneWork(av.data); }
         if (Array.isArray(av.pending)) av.pending = av.pending.filter((n: string) => n !== name);
         const redraw = () => {
           try { (window as any).__averagesExtraLanded?.(name); } catch (e) { console.error(e); }

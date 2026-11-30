@@ -281,3 +281,38 @@ function zoneParam(): string {
     return "";
   }
 }
+
+/**
+ * The bundle's OVERDUE is everything whose due date has passed, graded or not (the API can't tell turned-in
+ * work from the assignment alone). Windowed listed all of it as missing, graded work included. This drops what
+ * the gradebook already scored or excused, and what the student turned in (SUBMITTED), the same rule
+ * Fullscreen uses (averages-fs-data.js). It changes the OVERDUE list in place.
+ */
+export function withoutDoneWork<T extends object>(input: T): T {
+  const data = input as unknown as Record<string, unknown>;
+  const overdue = data.OVERDUE;
+  if (!Array.isArray(overdue) || !overdue.length) return input;
+  const done = new Set<string>();
+  const gb = data.GRADEBOOK && typeof data.GRADEBOOK === "object" ? (data.GRADEBOOK as Record<string, unknown>) : {};
+  for (const [course, book] of Object.entries(gb)) {
+    const cats = book && typeof book === "object" && Array.isArray((book as { categories?: unknown }).categories) ? (book as { categories: unknown[] }).categories : [];
+    for (const cat of cats) {
+      const list = cat && typeof cat === "object" && Array.isArray((cat as { assignments?: unknown }).assignments) ? (cat as { assignments: unknown[] }).assignments : [];
+      for (const a of list) {
+        if (!a || typeof a !== "object") continue;
+        const w = a as { id?: unknown; graded?: unknown; score?: unknown; excused?: unknown };
+        if ((w.graded && typeof w.score === "number") || w.excused) done.add(`${course}:${String(w.id)}`);
+      }
+    }
+  }
+  if (Array.isArray(data.SUBMITTED)) {
+    for (const s of data.SUBMITTED) {
+      if (s && typeof s === "object") done.add(`${String((s as { courseId?: unknown }).courseId)}:${String((s as { id?: unknown }).id)}`);
+    }
+  }
+  if (!done.size) return input;
+  const kept = overdue.filter((a) => !(a && typeof a === "object" && done.has(`${String((a as { courseId?: unknown }).courseId)}:${String((a as { id?: unknown }).id)}`)));
+  // in place: the pages hold this same array (their OVERDUE), so a later call (a gradebook that lands late) reaches them too
+  if (kept.length !== overdue.length) overdue.splice(0, overdue.length, ...kept);
+  return input;
+}

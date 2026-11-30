@@ -1134,7 +1134,7 @@
     // urgency the Home page already gives Overdue items), otherwise the
     // next upcoming item, otherwise a quiet "All caught up."
     function assignStatus(courseId) {
-      const overdue = OVERDUE.filter(o => o.courseId === courseId);
+      const overdue = OVERDUE.filter(o => o.courseId === courseId && !o.outside);   // outside-tool work is Pending, as on Home and Assignments
       if (overdue.length === 1) {
         const o = overdue[0];
         return `<span class="assign-status overdue"><a class="assign-link" href="${escapeHtml(assignmentHref(o))}">${escapeHtml(o.title)}</a><span class="assign-status-due">${escapeHtml(dueAgo(o))}</span></span>`;
@@ -1155,7 +1155,7 @@
     // which only ever needs the single most-urgent item for the
     // collapsed summary.
     function courseAssignments(courseId) {
-      const overdue = OVERDUE.filter(o => o.courseId === courseId).map(o => ({ ...o, status: 'overdue' }));
+      const overdue = OVERDUE.filter(o => o.courseId === courseId && !o.outside).map(o => ({ ...o, status: 'overdue' }));
       const upcoming = UPCOMING.filter(u => u.courseId === courseId).map(u => ({ ...u, status: 'upcoming' }));
       return overdue.concat(upcoming);
     }
