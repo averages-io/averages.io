@@ -203,18 +203,14 @@ export const THEME_BOOT_JS = STORAGE_RENAME_JS + `(function () {
     // Desktop's clock, once a minute
     setInterval(function () { if (document.documentElement.getAttribute("data-wtheme") === "desktop") desktopBits(document.documentElement); }, 30000);
     // A scrolling box with more below it fades out at the bottom (data-wt-more; the look is in averages-themes.css).
-    // A window (.page > .card) keeps its border: it gets a fade strip that sticks to its bottom edge instead.
-    var MORE = ".page > .card, .page:not(:has(> .card)), .settings-detail-wrap, .settings-sidebar, .msgs-thread-list, .msgs-bubbles, .msgs-search-results, .editor-body";
+    // In a window (.page > .card) it's the window's contents that scroll and fade, so its border stays put.
+    var MORE = ".page > .card > :first-child, .page:not(:has(> .card)), .settings-detail-wrap, .settings-sidebar, .msgs-thread-list, .msgs-bubbles, .msgs-search-results, .editor-body";
     function moreCheck() {
       if (!document.documentElement.hasAttribute("data-wtheme")) return;
       var els = document.querySelectorAll(MORE);
       for (var i = 0; i < els.length; i++) {
         var el = els[i], more = el.scrollHeight - el.scrollTop - el.clientHeight > 4;
         if (more !== el.hasAttribute("data-wt-more")) { if (more) el.setAttribute("data-wt-more", ""); else el.removeAttribute("data-wt-more"); }
-        if (more && el.classList.contains("card") && getComputedStyle(el).display === "block" && !(el.lastElementChild && el.lastElementChild.classList.contains("wt-fade"))) {
-          var old = el.querySelector(":scope > .wt-fade"); if (old) old.remove();
-          var f = document.createElement("div"); f.className = "wt-fade"; f.setAttribute("aria-hidden", "true"); el.appendChild(f);
-        }
       }
     }
     var moreT = 0;

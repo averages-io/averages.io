@@ -1688,8 +1688,14 @@
     });
     var WORK_NOW = arr(b.OVERDUE).concat(arr(b.TODAY), arr(b.UPCOMING)).filter(function (a) { return a.id && C[a.courseId]; });
     var kw = knownWork(WORK_NOW.map(function (a) { return String(a.id); }), now), ntHave = {};
+    // "New assignment" is only for work that's still to do: not past due when it turned up (a list that changed
+    // shape, or a new device, isn't news), and not already graded or excused
+    var doneNow = {};
+    Object.keys(gradebook).forEach(function (c) { arr(obj(gradebook[c]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (g) { if (g && ((g.graded && typeof g.score === 'number') || g.excused)) doneNow[c + ':' + g.id] = true; }); }); });
     WORK_NOW.forEach(function (a) {
       var id = String(a.id), at = kw[id]; if (!at || ntHave[id]) return; ntHave[id] = true;
+      var dueMs = Date.parse(a.dueAt);
+      if ((!isNaN(dueMs) && dueMs < at) || doneNow[a.courseId + ':' + id]) return;
       NT.push({ id: 'a:' + id, kind: 'a', raw: id, ago: Math.max(0, Math.round((now - at) / 60000)), c: a.courseId, k: 'new', ic: 'new', t: a.title || 'Assignment', d: a.due ? 'Due ' + a.due : 'New assignment', unread: true });
     });
     arr(raw.files && raw.files.files).forEach(function (f) {
