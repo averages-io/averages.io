@@ -145,7 +145,7 @@
   /**
    * One status tag. kind: missing | late | today | tomorrow | soon | nodate | turned | graded | excused | disc | note.
    * o: { id (the assignment, for its lean, its corner and "first time"), text (replaces the default words),
-   *      size: 'sm' | 'lg', letter, got, pts (graded), title }
+   *      size: 'sm' | 'lg', letter, got, pts (graded; text replaces the points), title }
    */
   function fsSt(kind, o) {
     o = o || {};
@@ -154,7 +154,7 @@
     var t = o.title ? ' title="' + stEsc(o.title) + '"' : '';
     if (kind === 'graded') {
       var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'f-ga' : g === 'b' ? 'f-gb' : g === 'c' ? 'f-gc' : 'f-gd';
-      var pts = o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
+      var pts = o.text != null ? '<span class="fpt">' + stEsc(o.text) + '</span>' : o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
       return '<span class="fst f-gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg"' + t + '><span class="fgl">' + stEsc(L) + '</span>' + pts + '</span>';
     }
     var stk = kind === 'missing' ? 'f-miss' : kind === 'late' ? 'f-late' : kind === 'today' ? 'f-tdy' : '';
