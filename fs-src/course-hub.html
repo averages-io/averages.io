@@ -6235,7 +6235,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           <div id="awDesc">${awDescHTML(m)}</div>
           ${m.tnote ? `<h4 class="aw-h">${esc(ME.teacher || 'Your teacher')}'s comment</h4><div class="aw-tnote">${ico('msg')}<p>${esc(m.tnote)}</p></div>` : ''}
           ${atts.length ? `<h4 class="aw-h">From ${esc(ME.teacher || 'your teacher')} <span>${plural(atts.length, 'file')}</span></h4>
-          <div class="aw-atts">${atts.map(f => `<div class="aw-att avfi-host"><button class="aw-open" data-mpgo="${f.id}" aria-label="Open ${esc(f.name)}"><span class="aw-thumb" aria-hidden="true">${mpPaper(f)}</span><span class="aw-an">${fileIco(f.name, 24)}<span class="tx"><b>${esc(f.name)}</b><small>${mpKind(f)} · ${esc(f.size)}</small></span></span></button>${FSD.canTurnIn(m) && m.got == null ? awEditBtn(m, f) : ''}</div>`).join('')}</div>` : ''}
+          <div class="aw-atts">${atts.map(f => `<div class="aw-att avfi-host"><button class="aw-open" data-mpgo="${f.id}" aria-label="Open ${esc(f.name)}"><span class="aw-thumb" aria-hidden="true">${mpPaper(f)}</span><span class="aw-an">${fileIco(f.name, 24)}<span class="tx"><b>${esc(f.name)}</b><small>${mpKind(f)} · ${esc(f.size)}</small></span></span></button>${FSD.canTurnIn(m) ? awEditBtn(m, f) : ''}</div>`).join('')}</div>` : ''}
         </section>
         ${work}
       </div></div>`;
@@ -6556,7 +6556,8 @@ window.AveragesHelp = {
   // Edit is offered only in apps the student has connected (Settings › Apps): Google Drive from this browser, Canva from our API
   const EDIT_LINKED = new Set();
   const editApps = f => { const x = extOf(f.name); return [EDIT_DRIVE[x] ? 'drive' : '', EDIT_CANVA.includes(x) ? 'canva' : ''].filter(k => k && EDIT_LINKED.has(k)); };
-  const editRedraw = () => { const m = MATERIALS.find(x => x.id === MP.file) || MATERIALS.find(x => x.id === tiSel); if (m) awAttDraw(m); };
+  // each attachment card redraws its own Edit (its assignment is the file's att)
+  const editRedraw = () => awAttDraw();
   FST.ready().then(() => { if (FST.connected('drive')) { EDIT_LINKED.add('drive'); editRedraw(); } }).catch(() => {});
   FSX.api('/canva/status').then(c => { if (c && c.connected) { EDIT_LINKED.add('canva'); editRedraw(); } }).catch(() => {});
   const EDITS = {}; // assignment id -> its drafts, newest first (Canva's from our API, Google Drive's from this browser)
@@ -6586,7 +6587,7 @@ window.AveragesHelp = {
       <button class="btn sm" data-awdopen="${d.id}">Open</button>${!canTurn ? '' : inTurn(d) ? `<span class="aw-dtag">${ico('ok')}In your turn in</span>` : `<button class="btn sm primary" data-awdturn="${d.id}">${ico('upload')}Turn in</button>`}<button class="ti-x" data-awdrm="${d.id}" aria-label="Remove ${esc(d.name)} from Drafts">${ico('x')}</button></div>`).join('')}</div></div>`;
   }
   function awDraftsDraw() { const box = $('awDrafts'), m = box && MATERIALS.find(x => x.id === box.dataset.aw); if (!m) return; awDraftsLoad(m); box.innerHTML = awDraftsHTML(m); (EDITS[m.id] || []).forEach(d => { d.fresh = false; }); }
-  function awAttDraw(m) { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), old = card.querySelector('.aw-esplit') || card.querySelector('.aw-edit'); if (!f) return; if (old) old.remove(); if (FSD.canTurnIn(m) && m.got == null) card.insertAdjacentHTML('beforeend', awEditBtn(m, f)); }); }
+  function awAttDraw() { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), m = f && MATERIALS.find(x => x.id === f.att), old = card.querySelector('.aw-esplit') || card.querySelector('.aw-edit'); if (!f || !m) return; if (old) old.remove(); if (FSD.canTurnIn(m)) card.insertAdjacentHTML('beforeend', awEditBtn(m, f)); }); }
   function awMakeDraft(m, f, k, extra) {
     (EDITS[m.id] || []).filter(x => (extra && extra.id && x.id === extra.id)).forEach(x => { EDITS[m.id] = EDITS[m.id].filter(y => y !== x); });
     const d = Object.assign({ id: 'd' + Date.now().toString(36), src: k, from: f.id, fromName: f.name, name: baseName(f.name), kind: k === 'canva' ? 'design' : EDIT_DRIVE[extOf(f.name)], when: 'Edited just now', fresh: true }, extra || {});
