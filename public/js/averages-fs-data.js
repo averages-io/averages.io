@@ -96,10 +96,12 @@
     + 'html[data-theme="dark"] .fst.f-stk.f-miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.f-stk.f-late{--fk:#ff9466;--on:#2a0f02}'
     + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.f-stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
     + '.fst.f-gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
-    + '.fst.f-gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.05em;line-height:1;'
+    + '.fst.f-gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;line-height:1;'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 85%,#fff),var(--fk));color:#fff;box-shadow:0 0 0 2px var(--edge),0 4px 10px -5px color-mix(in srgb,var(--fk) 70%,#000);'
     + 'transform:rotate(var(--ft,-4deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1)}'
     + 'html[data-theme="dark"] .fst.f-gr .fgl{color:#0d1117}'
+    // the letter is nudged by its own ink (stInk), so a slanted D or C sits in the middle of its tile in any font
+    + '.fst.f-gr .fgl b{display:block;font:inherit;letter-spacing:-.05em;margin-right:.05em;text-box:trim-both cap alphabetic;transform:translate(var(--gx,0),var(--gy,0))}'
     + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.f-gr .fgl{transform:rotate(0) scale(1.06)}'
     + '.fst.f-gr .fpt{font-size:12px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}.fst.f-gr .fpt i{font-style:normal;color:var(--muted);margin:0 1px}'
     // grades: light mode keeps white letters on darker tiles (B is darkened so white reads on it)
@@ -141,6 +143,32 @@
     }, 1500);
     return true;
   }
+  /**
+   * How far the letter's ink sits from the middle of its box, as a nudge that cancels it (em, cached per letter).
+   * Bold italic capitals lean and sit low in their line, by a different amount in every system font.
+   */
+  var stInkCache = {}, stInkCtx = null;
+  function stInk(L) {
+    if (stInkCache[L]) return stInkCache[L];
+    var out = '';
+    try {
+      if (!stInkCtx) stInkCtx = document.createElement('canvas').getContext('2d');
+      var c = stInkCtx, fam = getComputedStyle(document.documentElement).getPropertyValue('--display').trim() || 'system-ui, sans-serif';
+      c.font = 'italic 900 100px ' + fam;
+      if ('letterSpacing' in c) c.letterSpacing = '-5px';
+      var m = c.measureText(L);
+      if (m.width && m.fontBoundingBoxAscent != null) {
+        var box = m.width + ('letterSpacing' in c ? 5 : 0);   // the trailing -.05em is given back by the margin
+        var dx = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 - box / 2;
+        var dy = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        dx = Math.max(-12, Math.min(12, dx)); dy = Math.max(-12, Math.min(12, dy));
+        // browsers that trim the line to the capitals centre them exactly; the rest get the measured nudge
+        var trims = !!(window.CSS && CSS.supports && CSS.supports('text-box', 'trim-both cap alphabetic'));
+        out = ';--gx:' + (-dx / 100).toFixed(3) + 'em' + (trims ? '' : ';--gy:' + (-dy / 100).toFixed(3) + 'em');
+      }
+    } catch (e) { out = ''; }
+    return (stInkCache[L] = out);
+  }
   var stEsc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   /**
    * One status tag. kind: missing | late | today | tomorrow | soon | nodate | turned | graded | excused | disc | note.
@@ -155,7 +183,7 @@
     if (kind === 'graded') {
       var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'f-ga' : g === 'b' ? 'f-gb' : g === 'c' ? 'f-gc' : 'f-gd';
       var pts = o.text != null ? '<span class="fpt">' + stEsc(o.text) + '</span>' : o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
-      return '<span class="fst f-gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg"' + t + '><span class="fgl">' + stEsc(L) + '</span>' + pts + '</span>';
+      return '<span class="fst f-gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg' + stInk(L) + '"' + t + '><span class="fgl"><b>' + stEsc(L) + '</b></span>' + pts + '</span>';
     }
     var stk = kind === 'missing' ? 'f-miss' : kind === 'late' ? 'f-late' : kind === 'today' ? 'f-tdy' : '';
     if (stk) {

@@ -37,8 +37,7 @@ Everything above is free. Averages Plus is optional, $1.99 a month, and adds:
 - browser notifications for new grades, assignments, due dates, messages and
   announcements;
 - calendar sync, with your due dates in Google Calendar or Apple Calendar;
-- new features about two weeks before everyone else;
-- the iPhone app, when it comes out.
+- new features about two weeks before everyone else.
 
 You can cancel anytime in Settings › Plus.
 
