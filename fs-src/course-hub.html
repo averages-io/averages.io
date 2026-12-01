@@ -3811,7 +3811,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fileMat = (f, unit, desc) => ({ id: 'x' + f.id, kind: 'file', f, c: ME.id, name: withExt(f.name, f.ext), size: sizeOf(f.size), unit, desc: desc || '', when: whenOf(f.at), at: f.at || 0, ago: f.at ? (NOW - f.at) / 6e4 : 1e9,
     isNew: !!f.at && NOW - f.at < 3 * DAYMS && !SEEN_FILES.has(f.id), pages: 1, shape: /\.(xlsx?|csv|pptx?|key|numbers)$/i.test(f.name + '.' + f.ext) ? 'landscape' : 'portrait' });
   // every assignment: the gradebook's (with its category), what's due, turned in or graded (FSD.ASG)
-  const GB = ((FSD.gradebook[ME.id] || {}).categories || []);
+  // the class's work for Materials and Assignments: every grading term's (the Grades tab shows the picked term's, from WORK)
+  const GB = (((FSD.gradebookAll || FSD.gradebook)[ME.id] || {}).categories || []);
   const ASG = FSD.ASG.filter(a => a.c === ME.id), WORK = FSD.WORK.filter(x => x.c === ME.id);
   const catOf = id => { const k = GB.find(g => (g.assignments || []).some(a => String(a.id) === String(id))); return k ? k.name : ''; };
   const DISC_IDS = new Set((Array.isArray(RAWF.items) ? RAWF.items : []).map(it => String(it && it.key || '')).filter(k => k.startsWith('discussion:')).map(k => k.slice(11)));
@@ -4194,10 +4195,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     requestAnimationFrame(step);
   }
   renderWbar(false);
+  // the chart's range: up to 100%. Extra credit (a 200%) sits at the top with its own number, so it doesn't flatten
+  // the rest or run off the chart
   function niceBounds(values) {
+    const top = 100;
     let lo = Math.max(0, Math.floor((Math.min(...values) - 6) / 10) * 10);
-    let hi = Math.min(100, Math.ceil((Math.max(...values) + 6) / 10) * 10);
-    if (hi - lo < 20) hi = Math.min(100, lo + 20);
+    let hi = Math.min(top, Math.ceil((Math.max(...values) + 6) / 10) * 10);
+    if (hi - lo < 20) hi = Math.min(top, lo + 20);
     if (hi - lo < 20) lo = Math.max(0, hi - 20);
     return [lo, hi];
   }
@@ -4216,17 +4220,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const labels = (sameDay && c.names && c.names.length === c.dates.length ? c.names.map(nm) : c.dates).concat(['Proj.']), values = c.points.concat([c.predictedPct]);
     const [lo, hi] = niceBounds(values);
     const W = Math.max(220, Math.round(c.w || 300)), H = 148, L = 40, R = 16, T = 16, B = 24, pw = W - L - R, ph = H - T - B;
-    const x = i => L + (i / (labels.length - 1)) * pw, y = v => T + ph - ((v - lo) / (hi - lo)) * ph;
+    const x = i => L + (i / (labels.length - 1)) * pw, y = v => T + ph - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * ph;
     const pts = c.points.map((v, i) => [x(i), y(v)]), last = pts[pts.length - 1], px = x(labels.length - 1), py = y(c.predictedPct), col = c.color;
     return `<svg class="gchart${c.enter ? ' genter' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(ME.name)} scores trending toward a projected ${c.predictedPct} percent">
       <defs><pattern id="predStripes" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="${col}" fill-opacity="0.08"/><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-opacity="0.35" stroke-width="2"/></pattern></defs>
       ${[lo, Math.round((lo + hi) / 2), hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--inner)" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" font-size="11" font-weight="700" fill="var(--muted)">${v}%</text>`).join('')}
       <rect class="gp-area" x="${last[0]}" y="${T}" width="${px - last[0]}" height="${ph}" fill="url(#predStripes)" stroke="none"/>
       <polyline class="gp-line" pathLength="100" points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      ${c.points.map((v, i) => v > hi && i < c.points.length - 1 ? `<text x="${x(i)}" y="${y(hi) - 6}" text-anchor="middle" font-size="10" font-weight="800" fill="var(--ink-2)">${Math.round(v)}%</text>` : '').join('')}
       <line class="gp-dash" x1="${last[0]}" y1="${last[1]}" x2="${px}" y2="${py}" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/>
       ${pts.slice(0, -1).map(([a, b], i) => `<circle class="gp-pt" style="--d:${Math.round(i / (pts.length - 1) * 720)}ms" cx="${a}" cy="${b}" r="3.5" fill="var(--field)" stroke="${col}" stroke-width="2"/>`).join('')}
       <circle class="gp-pt" style="--d:720ms" cx="${last[0]}" cy="${last[1]}" r="5" fill="${col}" stroke="var(--field)" stroke-width="2"/>
-      <text class="gp-lbl" x="${last[0]}" y="${last[1] + (py > last[1] + 2 ? -11 : 19)}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink-2)">Latest</text>
+      <text class="gp-lbl" x="${last[0]}" y="${last[1] + (py > last[1] + 2 ? -11 : 19)}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink-2)">Latest${c.points[c.points.length - 1] > hi ? ` · ${Math.round(c.points[c.points.length - 1])}%` : ''}</text>
       <circle class="gp-pt" style="--d:960ms" cx="${px}" cy="${py}" r="4.5" fill="var(--field)" stroke="${col}" stroke-width="2"/>
       <text class="gp-lbl" x="${px + 4}" y="${py + (py > last[1] + 2 ? 20 : -11)}" text-anchor="end" font-size="12" font-weight="800" fill="var(--ink)">${c.predictedPct}%</text>
       ${labels.map((l, i) => { const end = i === labels.length - 1; return `<text x="${end ? px + 6 : x(i)}" y="${H - 4}" text-anchor="${end ? 'end' : 'middle'}" font-size="11" font-weight="700" fill="var(--muted)">${esc(l)}</text>`; }).join('')}
@@ -7554,7 +7559,9 @@ window.AveragesHelp = {
 
   { // the header: this class, its teacher, period and classmates
     const meta = document.querySelector('.hub-meta');
-    meta.innerHTML = [ME.teacher ? `<span>${ico('user')}${esc(ME.teacher)}</span>` : '', `<span>${ico('cal')}${ME.hasPeriod ? 'Period ' + ME.period + ' · ' : ''}This term</span>`, ME.code ? `<span>${ico('home')}${esc(ME.code)}</span>` : '', MB_MATES.length ? `<span>${ico('users')}${MB_MATES.length + 1} students</span>` : ''].filter(Boolean).join('');
+    // with more than one grading term, the term's name opens the term menu (FSX.term, averages-fs-data.js)
+    const hubMeta = () => { meta.innerHTML = [ME.teacher ? `<span>${ico('user')}${esc(ME.teacher)}</span>` : '', FSX.term.on() ? FSX.term.chip(ico('cal'), ME.hasPeriod ? 'Period ' + ME.period + ' · ' : '') : `<span>${ico('cal')}${ME.hasPeriod ? 'Period ' + ME.period + ' · ' : ''}This term</span>`, ME.code ? `<span>${ico('home')}${esc(ME.code)}</span>` : '', MB_MATES.length ? `<span>${ico('users')}${MB_MATES.length + 1} students</span>` : ''].filter(Boolean).join(''); };
+    hubMeta(); addEventListener('fs:term', hubMeta);
     document.querySelectorAll('[data-whatif="chem"]').forEach(b => { b.dataset.whatif = ME.id; });
     document.querySelectorAll('.quick [aria-label]').forEach(b => b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^This class\b/, ME.name).replace(/\bthis class\b/, ME.name)));
     document.querySelector('.quick').setAttribute('aria-label', `${ME.name} shortcuts`);
@@ -7574,8 +7581,8 @@ window.AveragesHelp = {
   addEventListener('fs:fresh', e => {
     const ch = (e && e.detail) || {};
     FSX.freshClasses(C);
-    const put = (a, b) => { a.length = 0; a.push(...b); };
-    put(GB, ((FSD.gradebook[ME.id] || {}).categories || []));
+    const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
+    put(GB, (((FSD.gradebookAll || FSD.gradebook)[ME.id] || {}).categories || []));
     put(ASG, FSD.ASG.filter(a => a.c === ME.id)); put(WORK, FSD.WORK.filter(x => x.c === ME.id));
     const FROM_SGY = ['name', 'kind', 'pts', 'dueAt', 'due', 'dueTxt', 'got', 'gradedAt', 'note', 'tnote', 'missing', 'excused', 'cat', 'at', 'ago', 'outside', 'noDrop'];
     MATERIALS.filter(m => m.kind === 'assignment' || m.kind === 'test').forEach(m => {

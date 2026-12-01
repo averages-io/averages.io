@@ -468,6 +468,7 @@
   function freshApply(fresh, raw) { freshQ = { fresh: fresh, raw: raw, snap: freshQ ? freshQ.snap : freshSnap(window.FSD) }; clearTimeout(freshT); freshT = setTimeout(freshTry, 700); }   // after a class grade's roll (560 ms) has finished
   /** The same array or object, refilled with what's new: whatever the page took from it keeps pointing at it. */
   function refill(old, now) {
+    if (old === now) return old;   // the same list or object (the bundle's own): emptying it would empty both
     if (Array.isArray(old) && Array.isArray(now)) { old.length = 0; Array.prototype.push.apply(old, now); return old; }
     if (old && now && typeof old === 'object' && typeof now === 'object' && !Array.isArray(old) && !Array.isArray(now)) { Object.keys(old).forEach(function (k) { delete old[k]; }); Object.assign(old, now); return old; }
     return now;
@@ -1148,14 +1149,125 @@
       return tiMem;
     });
   }
+  // ---------- the grading term menu ----------
+  // With more than one grading term (the bundle's TERMS), Grades, each class's page, Courses and Home show one term at a
+  // time, and the term's name on them opens this menu. Picking one is kept on this device (averages_term) until a
+  // new term starts, and every page then shows that term, redrawn in place (the same 'fs:fresh' a background
+  // update sends, with term: true, and then 'fs:term').
+  var termPop = null;
+  var TERM_CSS = '.fs-term-pop{position:fixed;z-index:96;width:min(340px,calc(100vw - 16px));padding:8px;border-radius:16px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.16));transform-origin:top left}'
+    + '.fs-term-pop.in{animation:fsTermIn .18s cubic-bezier(.2,.8,.2,1) backwards}@keyframes fsTermIn{from{opacity:0;transform:translateY(-6px) scale(.96)}}'
+    + '.fs-term-pop h3{margin:0;padding:4px 8px 8px;font-size:13px;font-weight:800;color:var(--muted,#6b6d80)}'
+    + '.fs-term-pop [role=listbox]{display:grid;gap:2px;max-height:min(360px,60vh);overflow-y:auto;outline:none}'
+    + '.fs-term-pop [role=option]{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 8px;border-radius:10px;cursor:pointer}'
+    + '.fs-term-pop [role=option].on{background:var(--panel,#f1f2f6)}'
+    + '.fs-term-pop .ck{width:20px;height:20px;display:grid;place-items:center;color:var(--ink,#14151f);opacity:0}.fs-term-pop [aria-selected=true] .ck{opacity:1}'
+    + '.fs-term-pop .ck svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}'
+    + '.fs-term-pop .tx{display:grid;min-width:0}.fs-term-pop .tx b{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.fs-term-pop .tx small{font-size:12px;font-weight:700;color:var(--muted,#6b6d80)}.fs-term-pop .tx small em{font-style:normal;color:var(--accent,#e5484d)}'
+    + '.fs-term-pop .g{font-size:13px;font-weight:800;color:var(--ink-2,#44465a);white-space:nowrap}'
+    + '.potato-mode .fs-term-pop.in{animation:none}@media (prefers-reduced-motion:reduce){.fs-term-pop.in{animation:none}}'
+    + '[data-term-open]{cursor:pointer}'
+    + '.fs-term-chip{display:inline-flex;align-items:center;gap:8px;margin:-4px -8px;padding:4px 8px;border-radius:8px;transition:background-color .15s ease,color .15s ease}'
+    + '.fs-term-chip:hover,.fs-term-chip[aria-expanded=true]{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}.fs-term-chip:focus-visible{outline:2px solid var(--focus,#4f7fe0);outline-offset:2px}'
+    + '.fs-term-car{width:14px;height:14px;margin-left:-4px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}';
+  function termCss() { if (document.getElementById('fsTermCss')) return; var st = document.createElement('style'); st.id = 'fsTermCss'; st.textContent = TERM_CSS; document.head.appendChild(st); }
+  function termEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function termOf(id) { var D = window.FSD; return ((D && D.TERMS) || []).filter(function (t) { return t.id === id; })[0] || null; }
+  /** "Sep 1 – Oct 31", from a term's own dates (the days Schoology gives, so read as UTC days). */
+  function termDates(t) {
+    if (!t || !t.start || !t.end) return '';
+    var loc = (window.AvI18n && window.AvI18n.locale) || 'en-US', f = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+    return f(t.start) + ' – ' + f(t.end);
+  }
+  /** Every class's average in one term (the classes graded in it), for the menu: [letter, percent] or null. */
+  function termAvg(id) {
+    var b = (window.FSD && window.FSD.raw && window.FSD.raw.bundle) || {}, v = [];
+    (b.COURSES || []).forEach(function (c) { var t = c && c.terms && c.terms[id]; if (t && !t.none && typeof t.pct === 'number') v.push(t.pct); });
+    if (!v.length) return null;
+    var a = v.reduce(function (x, y) { return x + y; }, 0) / v.length;
+    return [letterOf(a), a.toFixed(1) + '%'];
+  }
+  function termSet(id) {
+    var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length || !termOf(id) || id === D.term) return;
+    lset('averages_term', { who: (D.me && D.me.uid) || '', id: id, now: D.TERM, at: Date.now() });
+    var fresh = window.FSA.adapt(D.raw), was = {};
+    var ids = function (l) { return (l || []).map(function (x) { return String(x.id); }); }, both = function (a, b) { b.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; };
+    (D.CLASSES || []).forEach(function (c) { was[c.id] = c.pct; });
+    var ch = { asg: ids(D.ASG), work: ids(D.WORK), classes: ids(D.CLASSES), updates: [], regraded: [], msgs: [], term: true };
+    Object.keys(fresh).forEach(function (k) { if (k === 'me' || k === 'fmt') return; D[k] = refill(D[k], fresh[k]); });
+    both(ch.asg, ids(D.ASG)); both(ch.work, ids(D.WORK));
+    try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
+    sideFresh(ch.classes, was);
+    try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ }
+  }
+  function termClose(focus) { if (!termPop) return; var p = termPop; termPop = null; p.el.remove(); if (p.from) { p.from.setAttribute('aria-expanded', 'false'); if (focus && p.from.isConnected) p.from.focus({ preventScroll: true }); } }
+  function termOpen(from) {
+    var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
+    if (termPop) { var same = termPop.from === from; termClose(true); if (same) return; }
+    termCss();
+    var L = D.TERMS, cur = Math.max(0, L.map(function (t) { return t.id; }).indexOf(D.term));
+    var ck = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    var el = document.createElement('div');
+    el.className = 'fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Grading term');
+    el.innerHTML = '<h3 id="fsTermT">Grading term</h3><div role="listbox" tabindex="0" aria-labelledby="fsTermT">' + L.map(function (t, i) {
+      var d = termDates(t), g = termAvg(t.id), now = t.id === D.TERM;
+      return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
+        + (d || now ? '<small>' + termEsc(d) + (now ? (d ? ' · ' : '') + '<em>Now</em>' : '') + '</small>' : '') + '</span>' + (g ? '<span class="g">' + g[0] + ' · ' + g[1] + '</span>' : '<span class="g"></span>') + '</div>';
+    }).join('') + '</div>';
+    document.body.appendChild(el);
+    var list = el.querySelector('[role=listbox]'), r = from.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    el.style.top = (r.bottom + 8 + h > innerHeight - 8 && r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + 'px';
+    termPop = { el: el, from: from, i: cur };
+    from.setAttribute('aria-expanded', 'true');
+    var opts = list.querySelectorAll('[role=option]');
+    var move = function (i) { termPop.i = (i + L.length) % L.length; [].forEach.call(opts, function (o, k) { o.classList.toggle('on', k === termPop.i); }); list.setAttribute('aria-activedescendant', 'fsTermO' + termPop.i); opts[termPop.i].scrollIntoView({ block: 'nearest' }); };
+    var pick = function () { var id = L[termPop.i].id; termClose(true); termSet(id); };
+    move(cur); list.focus({ preventScroll: true });
+    list.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'Home' || k === 'End') { e.preventDefault(); move(k === 'Home' ? 0 : L.length - 1); }
+      else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(); }
+      else if (k === 'Escape' || k === 'Tab') { e.preventDefault(); termClose(true); }
+      else return;
+      e.stopPropagation();
+    });
+    list.addEventListener('mousemove', function (e) { var o = e.target.closest('[role=option]'); if (o && termPop && +o.id.slice(7) !== termPop.i) move(+o.id.slice(7)); });
+    list.addEventListener('click', function (e) { var o = e.target.closest('[role=option]'); if (!o) return; move(+o.id.slice(7)); pick(); });
+  }
+  document.addEventListener('pointerdown', function (e) { if (termPop && !e.target.closest('.fs-term-pop') && !e.target.closest('[data-term-open]')) termClose(false); });
+  addEventListener('resize', function () { termClose(false); });
+  // anything marked data-term-open opens the menu (the pages mark their term's name, and Grades its icon)
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || !window.FSD || !window.FSD.term) return; e.preventDefault(); e.stopPropagation(); termOpen(t); }, true);
+  document.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || t.tagName === 'BUTTON' || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); termOpen(t); });
+
   var FSX = window.FSX = {
     API: API,
     turninTimes: turninTimes,
+    /** The grading term menu: term.on() when there's more than one; title() is the shown term's name ('' with one). */
+    term: {
+      on: function () { return !!(window.FSD && window.FSD.term); },
+      id: function () { return (window.FSD && window.FSD.term) || ''; },
+      title: function (id) { var t = termOf(id || (window.FSD && window.FSD.term)); return t ? t.title : ''; },
+      now: function () { var D = window.FSD; return !!(D && D.term && D.term === D.TERM); },
+      dates: function (id) { return termDates(termOf(id || (window.FSD && window.FSD.term))); },
+      set: termSet,
+      open: termOpen,
+      /** The shown term's name as a page header item that opens the menu: icon, then `lead` (already HTML), then the name. */
+      chip: function (icon, lead) {
+        termCss(); var t = termEsc(FSX.term.title());
+        return '<span class="fs-term-chip" data-term-open role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Grading term: ' + t + '">' + (icon || '')
+          + '<span class="t">' + (lead || '') + t + '</span><svg class="fs-term-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></span>';
+      },
+    },
     glow: glow,
     pop: pop,
     /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
     freshClasses: function (map) {
-      var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'dir', 'updated'];
+      var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'dir', 'updated', 'points', 'dates', 'titles'];
       ((window.FSD && window.FSD.CLASSES) || []).forEach(function (f) { var c = map && map[f.id]; if (c && c !== f) KEYS.forEach(function (k) { if (k in f) c[k] = f[k]; }); });
     },
     turninKnown: function (k) { return tiLoad()[k]; },
@@ -1809,11 +1921,47 @@
     if (changed) { var k = Object.keys(v.ids); if (k.length > 600) k.slice(0, k.length - 600).forEach(function (x) { delete v.ids[x]; }); try { localStorage.setItem('averages_known_work', JSON.stringify(v)); } catch (e) { /* full or off */ } }
     return out;
   }
+  // ---------- grading terms (the bundle's TERMS and TERM, from the API's src/terms.ts) ----------
+  // With more than one term, the pages show one at a time: the one picked from the term menu (FSX.term), kept until
+  // a new term starts, else the current one. Notifications keep every term's grades.
+  function termPick(TERMS, TERM, uid) {
+    var s = window.FSX.lget('averages_term'), has = function (id) { return TERMS.some(function (t) { return t.id === id; }); };
+    if (s && s.who === uid && s.now === TERM && has(s.id)) return s.id;
+    return has(TERM) ? TERM : TERMS[0].id;
+  }
+  /** The terms whose work counts in this one (itself and the terms inside it), as { id: true }; null for the whole course. */
+  function termScope(TERMS, id) {
+    if (id === 'final') return null;
+    var out = {}, walk = function (tid) { if (out[tid]) return; out[tid] = true; TERMS.forEach(function (t) { if (t.id === tid) arr(t.kids).forEach(walk); }); };
+    walk(id);
+    return out;
+  }
+  /** The bundle as one term sees it: each class's grade, chart and gradebook, and the recent grades, in that term. */
+  function termView(b, id, TERMS) {
+    var scope = termScope(TERMS, id), ok = function (x) { return !scope || !x || !x.gp || !!scope[x.gp]; };
+    var H = {}, G = {}, hist = obj(b.HISTORY), gb = obj(b.GRADEBOOK);
+    var COURSES = arr(b.COURSES).map(function (c) {
+      var t = c && c.terms && c.terms[id];
+      if (!t) return c;
+      if (t.history) H[String(c.id)] = t.history;
+      return Object.assign({}, c, { grade: t.grade, pct: t.pct, predicted: t.predicted, predictedPct: t.predictedPct, trend: t.trend });
+    });
+    Object.keys(hist).forEach(function (k) { if (!H[k]) H[k] = hist[k]; });
+    Object.keys(gb).forEach(function (k) {
+      var g = gb[k];
+      G[k] = g && Array.isArray(g.categories) ? Object.assign({}, g, { categories: g.categories.map(function (cat) { return Object.assign({}, cat, { assignments: arr(cat && cat.assignments).filter(ok) }); }) }) : g;
+    });
+    return Object.assign({}, b, { COURSES: COURSES, HISTORY: H, GRADEBOOK: G, RECENT_GRADES: arr(b.RECENT_GRADES).filter(ok) });
+  }
   function adapt(raw) {
     var now = Date.now();
     if (window.AvI18n) window.AvI18n.harvest(raw);   // Advanced translation: the school's words on these pages
-    var b = obj(raw.bundle), people = obj(raw.people), me = raw.me || {};
+    var bAll = obj(raw.bundle), people = obj(raw.people), me = raw.me || {};
+    var TERMS = arr(bAll.TERMS).filter(function (t) { return t && t.id; }), TERM = String(bAll.TERM || ''), term = TERMS.length > 1 ? termPick(TERMS, TERM, me.uid) : '';
+    if (!term) TERMS = [];
+    var b = term ? termView(bAll, term, TERMS) : bAll;
     var courses = arr(b.COURSES), history = obj(b.HISTORY), gradebook = obj(b.GRADEBOOK);
+    var gbAll = obj(bAll.GRADEBOOK);   // the work itself (graded or not, missing, due): every term's, whichever term is shown
     var ct = obj(people.courseTeachers), T = obj(people.TEACHERS);
     var teacherOf = function (id) {
       var n = typeof ct[id] === 'string' ? ct[id].trim() : '';
@@ -1823,7 +1971,7 @@
     var updates = raw.updates && Array.isArray(raw.updates.COURSE_UPDATES) ? raw.updates.COURSE_UPDATES : arr(b.COURSE_UPDATES);
     var overdue = arr(b.OVERDUE), upcoming = arr(b.UPCOMING), today = arr(b.TODAY);
     var mates = obj(raw.classmates && raw.classmates.CLASSMATES);
-    var days = gradeHistory(courses);
+    var days = gradeHistory(arr(bAll.COURSES));   // each day's grade: the current term's, whichever one is shown
     var WEEKS = weekStarts(now);
     var seen = window.FSX.seen;
     seen.ages(updates.map(function (u) { return { kind: 'u', raw: u.id, ago: agoMin(u.when) }; }));
@@ -1877,10 +2025,10 @@
 
     // ---------- notifications (the bell): grades, course updates, messages ----------
     var NT = [];
-    var gver = {}; arr(b.RECENT_GRADES).forEach(function (g) { if (g && g.id) gver[String(g.id)] = String(g.pts || (typeof g.pct === 'number' ? g.pct : '')); });
+    var gver = {}; arr(bAll.RECENT_GRADES).forEach(function (g) { if (g && g.id) gver[String(g.id)] = String(g.pts || (typeof g.pct === 'number' ? g.pct : '')); });
     seen.scores(gver);
     var seenG = (seen.read().g || []).map(String);
-    arr(b.RECENT_GRADES).forEach(function (g) {
+    arr(bAll.RECENT_GRADES).forEach(function (g) {
       if (!C[g.courseId] || !g.id) return;
       var p = pts(g.pts), id = String(g.id);
       // seen at another score: the teacher changed the grade
@@ -1904,7 +2052,7 @@
     // "New assignment" is only for work that's still to do: not past due when it turned up (a list that changed
     // shape, or a new device, isn't news), and not already graded or excused
     var doneNow = {};
-    Object.keys(gradebook).forEach(function (c) { arr(obj(gradebook[c]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (g) { if (g && ((g.graded && typeof g.score === 'number') || g.excused)) doneNow[c + ':' + g.id] = true; }); }); });
+    Object.keys(gbAll).forEach(function (c) { arr(obj(gbAll[c]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (g) { if (g && ((g.graded && typeof g.score === 'number') || g.excused)) doneNow[c + ':' + g.id] = true; }); }); });
     WORK_NOW.forEach(function (a) {
       var id = String(a.id), at = kw[id]; if (!at || ntHave[id]) return; ntHave[id] = true;
       var dueMs = Date.parse(a.dueAt);
@@ -1964,7 +2112,7 @@
     var turnins = {};
     arr(raw.submissions && raw.submissions.turnins).forEach(function (x) { if (x && x.course && x.assignment) turnins[x.course + ':' + x.assignment] = { at: +x.at || 0, late: !!x.late }; });
     var gbById = {}, gbCat = {};
-    CLASSES.forEach(function (c) { arr(obj(gradebook[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) { gbById[c.id + ':' + a.id] = a; gbCat[c.id + ':' + a.id] = cat.name || ''; }); }); });
+    CLASSES.forEach(function (c) { arr(obj(gbAll[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) { gbById[c.id + ':' + a.id] = a; gbCat[c.id + ':' + a.id] = cat.name || ''; }); }); });
     var today0 = startOfDay(now);
     var offOf = function (ms) { return ms == null ? null : Math.round((startOfDay(ms) - today0) / DAY); };
     var WORK_ALL = [], seenW = {};
@@ -1997,7 +2145,7 @@
     }
     overdue.concat(upcoming).forEach(function (a) { addWork(a.courseId, a, Date.parse(a.dueAt) || null, a); });
     Object.keys(subs).forEach(function (k) { var p = k.split(':'), f = arr(raw.submissions && raw.submissions.files).filter(function (x) { return x.course === p[0] && x.assignment === p[1]; })[0]; if (f) addWork(p[0], { id: p[1], title: f.assignmentTitle }, null, {}); });
-    CLASSES.forEach(function (c) { arr(obj(gradebook[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) {
+    CLASSES.forEach(function (c) { arr(obj(gbAll[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) {
       if (a.graded && a.gradedAt && now - a.gradedAt < 21 * DAY) addWork(c.id, a, a.due || null, {});
       else if (!a.graded && a.due && a.due > now - 14 * DAY) addWork(c.id, a, a.due, {});
     }); }); });
@@ -2016,8 +2164,9 @@
       counts: counts, WORK: WORK, PENDING: PENDING, CATS: CATS, ASG: WORK_ALL, canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
       raw: raw, now: now, me: { uid: me.uid, name: name, first: name.split(/\s+/)[0] || name, photo: photo, email: me.email || '', provider: me.provider || 'schoology', incognito: !!me.incognito, school: school },
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
-      gradebook: gradebook, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
+      gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
       people: people, NT: NT, NT_SEEN_IDS: NT_SEEN_IDS, generatedAt: b.generatedAt || '',
+      TERMS: TERMS, TERM: TERM, term: term,
       fmt: { dayLabel: dayLabel, shortDate: shortDate, timeOf: timeOf, initials: initials, pts: pts, agoMin: agoMin, subject: subject, startOfDay: startOfDay },
     };
   }

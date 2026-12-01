@@ -3848,7 +3848,15 @@
   const pctOf = w => w.got == null ? 0 : w.got / w.of * 100;
   const GR = { q: '', sort: store.get('fsgrades_sort') || 'period', open: new Set(store.get('fsgrades_open') || []), cats: new Set(store.get('fsgrades_cats') || []), each: false, seen: new Set(store.get('fsgrades_seen') || []) };
   const isNew = w => w.fresh && !GR.seen.has(w.id);
+  // more than one grading term: the icon and the term's name open the term menu (FSX.term, averages-fs-data.js)
+  if (FSX.term.on()) $('grLogo').outerHTML = '<button class="hub-logo gr-logo" id="grLogo" data-term-open aria-haspopup="dialog" aria-expanded="false"></button><span class="hub-tip" aria-hidden="true">Grading term</span>';
   $('grLogo').style.setProperty('--c', '#2f72a8'); $('grLogo').innerHTML = EMOJI_SVG['📊'] || '';
+  const termLabels = () => {
+    if (!FSX.term.on()) return;
+    $('grLogo').setAttribute('aria-label', `Grading term: ${FSX.term.title()}`);
+    $('gsTitle').textContent = `${FSX.term.title()} so far`;
+  };
+  termLabels(); addEventListener('fs:term', termLabels);
   document.querySelector('.hub-h').style.setProperty('--class-c', 'var(--sky)');
 
   document.addEventListener('click', e => { if (e.target.closest('[data-gpascale]') && window.AveragesGPA) window.AveragesGPA.edit(gpaList(), () => { grMeta(); grSum(false); }); });
@@ -3894,7 +3902,8 @@
   function grMeta() {
     const graded = WORK.filter(w => !w.missing).length, miss = WORK.filter(w => w.missing).length, fresh = WORK.filter(isNew).length;
     const m = (icon, html, cls = '') => `<span class="gm${cls}">${ico(icon)}<span class="t">${html}</span></span>`;
-    $('grMeta').innerHTML = m('cal', 'This term') + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> <span data-n="${avg}" data-dp="1">${avg.toFixed(1)}</span>% overall`) + m('binder', `<b data-n="${gpa(false)}" data-dp="2">${gpa(false).toFixed(2)}</b> GPA`)
+    const term = FSX.term.on() ? FSX.term.chip(ico('cal')).replace('class="fs-term-chip"', 'class="gm fs-term-chip"') : m('cal', 'This term');
+    $('grMeta').innerHTML = term + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> <span data-n="${avg}" data-dp="1">${avg.toFixed(1)}</span>% overall`) + m('binder', `<b data-n="${gpa(false)}" data-dp="2">${gpa(false).toFixed(2)}</b> GPA`)
       + m('check', `<b data-n="${graded}" data-dp="0">${graded}</b> graded`) + (fresh ? m('bell', `<b data-n="${fresh}" data-dp="0">${fresh}</b> new grades`) : '');
   }
 
@@ -4205,7 +4214,7 @@
   // a background check brought new grades: the numbers, chart and lists take them where they are (averages-fs-data.js freshTry)
   addEventListener('fs:fresh', () => {
     FSX.freshClasses(C);
-    const put = (a, b) => { a.length = 0; a.push(...b); };
+    const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
     put(AVG_OF, CLASSES.filter(c => !c.none)); avg = avgOf();
     put(EV, evBuild()); put(OVERALL, EV.map(e => e.v)); put(DAYS, daysBuild()); put(DAYV, DAYS.map(d => d.v));
     grMeta(); grSum(false); grList(false); grRecent(); grMoves();

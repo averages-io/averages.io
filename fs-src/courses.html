@@ -3696,14 +3696,14 @@
   document.querySelector('.hub-h').style.setProperty('--class-c', 'var(--sun)');
   // classes with nothing graded yet stay out of the overall average (they'd count as 0%)
   const AVG_OF = CLASSES.filter(c => !c.none);
-  const avg = AVG_OF.length ? AVG_OF.reduce((t, c) => t + c.pct, 0) / AVG_OF.length : 0;
+  let avg = AVG_OF.length ? AVG_OF.reduce((t, c) => t + c.pct, 0) / AVG_OF.length : 0;
   // teacher, period and the section's own name, whichever Schoology gives
   const crSub = c => [c.teacher, c.hasPeriod ? 'Period ' + c.period : '', c.section].filter(Boolean).join(' · ') || c.code || 'Schoology class';
   function crMeta() {
     const due = CLASSES.reduce((t, c) => t + c.due, 0), miss = CLASSES.reduce((t, c) => t + c.missing, 0), up = CLASSES.reduce((t, c) => t + c.updates, 0);
     const m = (icon, html, cls = '') => `<span class="cr-m${cls}">${ico(icon)}<span class="t">${html}</span></span>`;
     const n = (v, dp = 0) => `<span data-n="${v}" data-dp="${dp}">${dp ? v.toFixed(dp) : v}</span>`;
-    $('crMeta').innerHTML = m('cal', 'This term') + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, 1)}% overall`)
+    $('crMeta').innerHTML = (FSX.term.on() ? FSX.term.chip(ico('cal')) : m('cal', 'This term')) + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, 1)}% overall`)
       + m('inbox', `<b>${n(due)}</b> due this week`) + (miss ? m('alert', `<b>${n(miss)}</b> missing`, ' bad') : '') + m('bell', `<b>${n(up)}</b> new updates`);
   }
   // while syncing, each quick number shows its icon with a loading bar in place of the words
@@ -3776,7 +3776,12 @@
   }
   function crFoot() { const n = crList().length; $('crFoot').textContent = `Showing ${n} of ${CLASSES.length} courses${CR.sort !== 'period' ? '' : FSX.courseOrder.get().length ? ', in your order' : ', in period order'}`; }
   // a background check brought new grades: the list takes them where it is (averages-fs-data.js freshTry)
-  addEventListener('fs:fresh', () => { FSX.freshClasses(C); crRender(false); });
+  addEventListener('fs:fresh', () => {
+    FSX.freshClasses(C);
+    // the overall average follows the class grades (a new grade, or another grading term picked)
+    AVG_OF.length = 0; AVG_OF.push(...CLASSES.filter(c => !c.none)); avg = AVG_OF.length ? AVG_OF.reduce((t, c) => t + c.pct, 0) / AVG_OF.length : 0;
+    crMeta(); crRender(false);
+  });
   function crRender(anim) {
     $('crBody').innerHTML = crHTML(); crFoot();
     if (anim && !calm()) [...$('crBody').querySelectorAll('.cr-row, .cc, .cr-empty')].forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
