@@ -3027,9 +3027,21 @@
   .wk-d.past { opacity: .55; }
   .wk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 8px; }
   .wk-dots i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
-  .wk-d.today .wk-dots i { box-shadow: 0 0 0 1.5px var(--ink); }
   /* each dot opens its assignment: a bigger target than it looks, and it grows when pointed at */
-  .wk-dot { display: grid; place-items: center; width: 14px; height: 14px; margin: -3px; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+  .wk-dot { position: relative; display: grid; place-items: center; width: 14px; height: 14px; margin: -3px; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+  /* pointing at a dot names its assignment: a small dark tip over it, the class on the right */
+  .wk-tip { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 30; transform: translate(-50%, 4px); display: flex; align-items: baseline; gap: 16px;
+    padding: 6px 10px; border-radius: 8px; background: #26272d; color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 20px -6px rgba(0, 0, 0, .45);
+    font-size: 13px; font-weight: 600; font-style: normal; letter-spacing: 0; text-transform: none; line-height: 1.3; text-align: left; white-space: nowrap; max-width: 340px; pointer-events: none; opacity: 0; visibility: hidden;
+    transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s; }
+  .wk-tn { overflow: hidden; text-overflow: ellipsis; }
+  .wk-tc { flex: none; font-size: 12px; color: rgba(255, 255, 255, .6); }
+  .wk-dot { font: inherit; }
+  /* the first and last days keep their tips inside the strip */
+  .wk-d:first-child .wk-tip { left: -4px; transform: translate(0, 4px); }
+  .wk-d:last-child .wk-tip { left: auto; right: -4px; transform: translate(0, 4px); }
+  .wk-d:first-child .wk-dot:is(:hover, :focus-visible) .wk-tip, .wk-d:last-child .wk-dot:is(:hover, :focus-visible) .wk-tip { transform: translate(0, 0); }
+  .wk-dot:hover .wk-tip, .wk-dot:focus-visible .wk-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
   .wk-dot i { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
   .wk-dot:hover i, .wk-dot:focus-visible i { transform: scale(1.6); }
   .wk-dot:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
@@ -4322,7 +4334,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function asWeek() {
     const due = ASG.filter(a => a.date != null && a.date >= WEEK[0][1] && a.date <= WEEK[4][1]);
     $('asWeek').innerHTML = `<div class="wk">${WEEK.map(([d, n, dom]) => { const l = due.filter(a => a.date === n), open = l.filter(isTodo).length;
-      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}" title="${esc(l.map(a => a.t).join(', ') || 'Nothing due')}"><small>${n === TODAY ? 'Today' : d}</small><b>${dom}</b><span class="wk-dots">${l.map(a => `<button class="wk-dot" data-wkgo="${a.id}" style="--c:${C[a.c].color}" title="${esc(a.t)} · ${esc(C[a.c].name)}" aria-label="Open ${esc(a.t)}"><i></i></button>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
+      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}"><small>${n === TODAY ? 'Today' : d}</small><b>${dom}</b><span class="wk-dots">${l.map(a => `<button class="wk-dot" data-wkgo="${a.id}" style="--c:${C[a.c].color}" aria-label="Open ${esc(a.t)}, ${esc(C[a.c].name)}"><i></i><span class="wk-tip" aria-hidden="true"><span class="wk-tn">${esc(a.t)}</span><span class="wk-tc">${esc(C[a.c].name)}</span></span></button>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
       + `<p class="wk-note">${ASG.filter(a => isTodo(a) && a.date != null && a.date <= WEEK_END).length} left to do by Friday.</p>`;
   }
   function asByCls() {

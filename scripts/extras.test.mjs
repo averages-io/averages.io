@@ -596,4 +596,14 @@ await test("turned-in work leaves Upcoming and Today and shows as turned in; a t
   assert.equal(d.SUBMITTED.length, 1, "not added twice");
 });
 
+await test("a teacher's Missing mark (Schoology records a 0 with it) keeps the work missing", () => {
+  const d = { OVERDUE: [{ type: "assignment", title: "Overdue worksheet", courseId: "1", id: "12", due: "Sun Nov 8" }],
+    GRADEBOOK: { "1": { categories: [{ assignments: [{ id: "12", graded: true, score: 0, missing: true }] }] } } };
+  assert.equal(extras.submissionsQuery(d), "for=1:12", "still asked about: it isn't a grade");
+  extras.withoutDoneWork(d, { turnins: [], files: [], posted: [] });
+  assert.deepEqual(d.OVERDUE.map((a) => a.id), ["12"]);
+  extras.withoutDoneWork(d, { files: [{ course: "1", assignment: "12", at: 5 }] });
+  assert.deepEqual(d.OVERDUE, [], "turned in with files after the mark: done");
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

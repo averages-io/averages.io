@@ -294,7 +294,7 @@ const workKey = (a: Work) => `${String(a.courseId)}:${String(a.id)}`;
 const isWork = (a: unknown): a is Work => !!a && typeof a === "object";
 const listOf = (v: unknown): Work[] => (Array.isArray(v) ? (v as unknown[]).filter(isWork) : []);
 
-/** The gradebook's word on each assignment: scored, excused, or marked missing by the teacher (and not scored). */
+/** The gradebook's word on each assignment: scored, excused, or marked missing by the teacher. */
 function gradebookMarks(data: Record<string, unknown>): { graded: Set<string>; excused: Set<string>; marked: Set<string> } {
   const graded = new Set<string>(), excused = new Set<string>(), marked = new Set<string>();
   const gb = data.GRADEBOOK && typeof data.GRADEBOOK === "object" ? (data.GRADEBOOK as Record<string, unknown>) : {};
@@ -306,10 +306,11 @@ function gradebookMarks(data: Record<string, unknown>): { graded: Set<string>; e
         if (!a || typeof a !== "object") continue;
         const w = a as { id?: unknown; graded?: unknown; score?: unknown; excused?: unknown; missing?: unknown };
         const k = `${course}:${String(w.id)}`;
-        const scored = !!w.graded && typeof w.score === "number";
+        // a teacher's Missing mark comes with a 0 from Schoology: that's not a grade, the work is still missing
+        const scored = !!w.graded && typeof w.score === "number" && !w.missing;
         if (scored) graded.add(k);
         if (w.excused) excused.add(k);
-        if (w.missing && !scored) marked.add(k);
+        if (w.missing) marked.add(k);
       }
     }
   }
@@ -359,7 +360,7 @@ function dayLabel(ms: number): string {
  * same things:
  *  - done: scored or excused in the gradebook, files turned in, SUBMITTED, or a turn-in without files or a post
  *    in the discussion. A teacher's "missing" mark beats those last two (it still counts as missing).
- *  - OVERDUE loses what's done. UPCOMING and TODAY lose what's turned in or scored, like Schoology's own To Do;
+ *  - OVERDUE loses what's done, and assignments with no dropbox (nothing to turn in). UPCOMING and TODAY lose what's turned in or scored, like Schoology's own To Do;
  *    turned-in work moves to SUBMITTED, so the Assignments page still lists it as turned in.
  * It changes the lists in place: the pages hold these same arrays, so a later call (a gradebook that lands late)
  * reaches them too.
@@ -389,7 +390,10 @@ export function withoutDoneWork<T extends object>(input: T, subs?: DoneWork | nu
     const kept = list.filter((a) => !isWork(a) || keep(a));
     if (kept.length !== list.length) list.splice(0, list.length, ...kept);
   };
-  prune(data.OVERDUE, (a) => !isDone(workKey(a)));
+  // an assignment with no dropbox has nothing to turn in: Schoology's To Do never lists it as overdue, even with the
+  // teacher's Missing mark (the same rule as Fullscreen's addWork). Discussions and outside tools are listed as before.
+  const nothingToTurnIn = (a: Work) => !!a.noDropbox && a.type !== "discussion" && !a.outside;
+  prune(data.OVERDUE, (a) => !isDone(workKey(a)) && !nothingToTurnIn(a));
   const moved: Record<string, unknown>[] = [];
   const ahead = (a: Work) => {
     const k = workKey(a);

@@ -750,7 +750,8 @@
     var out = [], L = function (v) { return Array.isArray(v) ? v : []; };
     var graded = {};
     var gb = (b && b.GRADEBOOK) || {};
-    Object.keys(gb).forEach(function (c) { L(gb[c] && gb[c].categories).forEach(function (cat) { L(cat && cat.assignments).forEach(function (a) { if (a && a.graded && typeof a.score === 'number') graded[c + ':' + a.id] = true; }); }); });
+    // a teacher's Missing mark comes with a 0 from Schoology: that's not a grade, so it's still asked about
+    Object.keys(gb).forEach(function (c) { L(gb[c] && gb[c].categories).forEach(function (cat) { L(cat && cat.assignments).forEach(function (a) { if (a && a.graded && typeof a.score === 'number' && !a.missing) graded[c + ':' + a.id] = true; }); }); });
     var ok = function (a) { return a && !a.outside && !a.noDropbox && a.type !== 'discussion' && a.type !== 'assessment'; };
     var add = function (a) { var k = String(a.courseId) + ':' + String(a.id); if (/^\d+:\d+$/.test(k) && out.indexOf(k) < 0 && !graded[k] && ok(a)) out.push(k); };
     L(b && b.OVERDUE).slice().reverse().forEach(add);   // newest past due first
@@ -762,7 +763,7 @@
   function postedFor(b) {
     var out = [], L = function (v) { return Array.isArray(v) ? v : []; }, graded = {};
     var gb = (b && b.GRADEBOOK) || {};
-    Object.keys(gb).forEach(function (c) { L(gb[c] && gb[c].categories).forEach(function (cat) { L(cat && cat.assignments).forEach(function (a) { if (a && ((a.graded && typeof a.score === 'number') || a.excused)) graded[c + ':' + a.id] = true; }); }); });
+    Object.keys(gb).forEach(function (c) { L(gb[c] && gb[c].categories).forEach(function (cat) { L(cat && cat.assignments).forEach(function (a) { if (a && ((a.graded && typeof a.score === 'number' && !a.missing) || a.excused)) graded[c + ':' + a.id] = true; }); }); });
     L(b && b.OVERDUE).slice().reverse().forEach(function (a) {
       var k = String(a.courseId) + ':' + String(a.id);
       if (a && a.type === 'discussion' && /^\d+:\d+$/.test(k) && out.indexOf(k) < 0 && !graded[k]) out.push(k);
@@ -1790,13 +1791,18 @@
       // Schoology's own To Do counts it. A teacher's "missing" in the gradebook still wins.
       var tin = turnins[key];
       var done = !sub && (!!posted[key] || !!tin);
+      // an assignment with no dropbox has nothing to turn in: Schoology's To Do never lists it as overdue, even with
+      // the teacher's Missing mark, so neither do we (it shows once it has a grade)
+      var noDrop = !!base.noDropbox && type !== 'discussion';
+      if (noDrop && !sub && !done && !(graded && !g.missing) && dueMs != null && dueMs < now) return;
       var st = graded ? 'graded' : sub || done ? 'turned' : dueMs != null && dueMs < now ? (outside ? 'due' : 'missing') : 'due';
-      if (g.missing && !graded && !sub) st = 'missing';
+      // the teacher's Missing mark wins over the 0 Schoology records with it, as on Schoology's own To Do
+      if (g.missing && !sub && !noDrop) st = 'missing';
       WORK_ALL.push({
         id: String(a.id), c: c, t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox,
         dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[new Date(dueMs).getDay()] : '', time: dueMs != null ? (base.time || timeOf(dueMs)) : '',
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
-        marked: !!(g.missing && !graded && !sub),   // the teacher marked it missing (st 'missing' is also work that's only past due)
+        marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)
         turnedAt: sub ? sub.at : tin ? tin.at : 0, turned: sub ? (sub.at ? dayLabel(sub.at, now) : 'earlier') : tin && tin.at ? dayLabel(tin.at, now) : done ? 'earlier' : null, sent: sub ? sub.files : undefined, posted: (done && !tin) || undefined,
         // turned in late: Schoology says so, or it came in after the due date (graded tests taken in class have neither)
         turnedLate: !!((sub && (sub.late || (sub.at && dueMs != null && sub.at > dueMs + 60000))) || (tin && (tin.late || (tin.at && dueMs != null && tin.at > dueMs + 60000)))), cat: gbCat[key] || '',
