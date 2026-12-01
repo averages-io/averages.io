@@ -87,7 +87,7 @@
     + '.fst svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}'
     + '.fst.f-q{--fk:var(--muted);color:var(--ink-2)}.fst.f-q.f-exc{font-style:italic;color:var(--muted)}'
     + '.fst.f-nod{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--muted) 35%,transparent);color:var(--muted)}'
-    + '.fst.f-tom{--fk:var(--today)}.fst.f-ok{--fk:var(--good)}'
+    + '.fst.f-tom{--fk:var(--today)}.fst.f-ok{--fk:var(--good)}.fst.f-tl{--fk:#d9622b}html[data-theme="dark"] .fst.f-tl{--fk:#ff9466}'
     + '.fst.f-stk{position:relative;padding:0 12px 0 10px;font-weight:900;font-style:italic;letter-spacing:-.01em;color:var(--on,#fff);'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 88%,#fff),var(--fk));'
     + 'box-shadow:0 0 0 2.5px var(--edge),0 6px 14px -6px color-mix(in srgb,var(--fk) 70%,#000),0 1px 2px rgba(0,0,0,.18);'
@@ -173,7 +173,7 @@
   }
   var stEsc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   /**
-   * One status tag. kind: missing | late | today | tomorrow | soon | nodate | turned | graded | excused | disc | note.
+   * One status tag. kind: missing | late | today | tomorrow | soon | nodate | turned | turnedlate | graded | excused | disc | note.
    * o: { id (the assignment, for its lean, its corner and "first time"), text (replaces the default words),
    *      size: 'sm' | 'lg', letter, got, pts (graded; text replaces the points), title }
    */
@@ -194,6 +194,7 @@
       return '<span class="fst f-stk ' + stk + sz + (isNew ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg;--fd:' + delay.toFixed(2) + 's"' + t + '>'
         + stSvg(kind === 'today' ? 'clock' : 'alert') + stEsc(o.text || (kind === 'missing' ? 'Missing' : kind === 'late' ? 'Late' : 'Due today')) + '</span>';
     }
+    if (kind === 'turnedlate') return '<span class="fst f-tl' + sz + '"' + t + '>' + stSvg('clock') + stEsc(o.text || 'Turned in late') + '</span>';
     if (kind === 'turned') return '<span class="fst f-ok' + sz + (stIsNew(id && id + ':t') ? ' f-new' : '') + '"' + t + '>' + stSvg('check') + stEsc(o.text || 'Turned in') + '</span>';
     if (kind === 'tomorrow') return '<span class="fst f-tom' + sz + '"' + t + '>' + stSvg('cal') + stEsc(o.text || 'Tomorrow') + '</span>';
     if (kind === 'nodate') return '<span class="fst f-nod' + sz + '"' + t + '>' + stEsc(o.text || 'No due date') + '</span>';

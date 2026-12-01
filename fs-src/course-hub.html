@@ -2205,6 +2205,8 @@
   .aw-fact small { font-size: 12px; font-weight: 700; color: var(--muted); }
   .aw-fact.bad { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
   .aw-fact.ok { background: color-mix(in srgb, var(--good) 12%, var(--panel)); color: var(--good); }
+  .aw-fact.tl { background: color-mix(in srgb, #d9622b 12%, var(--panel)); color: #d9622b; }
+  html[data-theme="dark"] .aw-fact.tl { background: color-mix(in srgb, #ff9466 12%, var(--panel)); color: #ff9466; }
   .aw-fact.ga { color: var(--good); } .aw-fact.gb { color: #7a5400; } .aw-fact.gc { color: var(--bad); }
   .aw-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
   .aw-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -3820,7 +3822,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
-      turned: a && a.turned ? a.turned : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
+      turned: a && a.turned ? a.turned : undefined, turnedAt: a && a.turnedAt ? a.turnedAt : 0, turnedLate: a && a.turned ? !!a.turnedLate : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
       // the teacher excused it (Schoology's exception 1): nothing to do, so never late or missing, and not on Home's lists
       excused: !!g.excused && !graded && !(a && a.turned),
       files: handouts.length ? handouts.map(f => ({ name: withExt(f.name, f.ext), size: sizeOf(f.size), f })) : undefined,
@@ -3877,9 +3879,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // the status, the same as everywhere (FSX.st). size: 'sm' | 'lg' (the assignment's own page header)
   // still to turn in: not turned in, not excused, and not graded (a grade the teacher marked missing still counts)
   const toTurnIn = m => FSD.canTurnIn(m) && !m.turned && !m.excused && (m.got == null || m.missing);
+  // turned in late? true / false, null when it's not known (yet), 'none' when nothing was turned in. From what this page
+  // already has (Schoology's late mark, or a turn-in after the due time), else from FSX.turninTimes (asked as rows show).
+  function lateOf(m) {
+    if (typeof m.turnedLate === 'boolean') return m.turnedLate;
+    const t = FSX.turninKnown(m.c + ':' + m.id);
+    if (!t) return null; if (t.none) return 'none';
+    return !!(t.late || (t.at && m.dueAt && t.at > m.dueAt + 60000));
+  }
+  const turnedTag = (m, size) => lateOf(m) === true ? FSX.st('turnedlate', { size }) : FSX.st('turned', { id: m.id, size });
   const status = (m, size) => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, size, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts }) : FSX.st('note', { size, text: m.got + ' points' }))
     : m.excused ? FSX.st('excused', { size })
-    : m.turned ? FSX.st('turned', { id: m.id, size })
+    : m.turned ? turnedTag(m, size)
     : m.due != null && m.due < 0 ? FSX.st('missing', { id: m.id, size })
     : m.due != null ? (m.due === 0 ? FSX.st('today', { id: m.id, size }) : m.due === 1 ? FSX.st('tomorrow', { size }) : FSX.st('soon', { size, text: 'In ' + m.due + ' days' })) : '';
   // the Materials tab keeps the quieter tags it had (a long list of stickers there was too much); everywhere else uses FSX.st
@@ -5440,6 +5451,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (revs.length && !m.justTurned) {
         const [last, ...older] = revs;
         Object.assign(m, { turned: last.when || 'earlier', sent: sentOf(last), answerSent: text(last), prev: older.reverse().map(v => ({ turned: v.when || 'earlier', sent: sentOf(v), answerSent: text(v) })) });
+        // late: Schoology's own mark on the newest turn-in, or it came in after the due time
+        m.turnedAt = last.created || m.turnedAt || 0; m.turnedLate = !!(last.late || (last.created && m.dueAt && last.created > m.dueAt + 60000));
+        if (MP.file === m.id) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg'); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
       }
       if (ti && !tiSending) tiRender();
       if (MP.file === m.id && $('awDesc')) $('awDesc').innerHTML = awDescHTML(m);
@@ -6621,7 +6635,7 @@ window.AveragesHelp = {
   function awFacts(m) {
     const late = m.due != null && m.due < 0 && !m.turned && !m.excused && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
     const chip = (k, v, cls = '') => `<span class="aw-fact${cls}"><small>${k}</small>${v}</span>`;
-    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip('Turned in', esc(m.turned), ' ok') : ''}</div>`;
+    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip(lateOf(m) === true ? 'Turned in late' : 'Turned in', esc(m.turned), lateOf(m) === true ? ' tl' : ' ok') : ''}</div>`;
   }
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
@@ -6906,8 +6920,15 @@ window.AveragesHelp = {
   }
   function agStatus(m) {
     const st = agState(m);
-    if (st === 'graded') return m.excused && m.got == null ? FSX.st('excused') : FSX.st('turned', { text: 'Graded' });
-    if (st === 'turned') return FSX.st('turned', { id: m.id, text: 'Turned in ' + m.turned });
+    if (st === 'graded') {
+      if (m.excused && m.got == null) return FSX.st('excused');
+      // graded work: on time or late (when it had a dropbox and a due date), else just Graded
+      if (!FSD.canTurnIn(m) || !m.dueAt) return FSX.st('turned', { text: 'Graded' });
+      const l = m.turned ? lateOf(m) : FSX.turninKnown(m.c + ':' + m.id) ? lateOf(m) : null;
+      if (l === null) return `<span class="ag-when" data-agwhen="${m.c}:${m.id}" aria-hidden="true"><span class="skel-bar" style="width:72px;height:12px"></span></span>`;
+      return l === 'none' ? FSX.st('note', { text: 'Not turned in' }) : l ? FSX.st('turnedlate') : FSX.st('turned', { text: 'On time' });
+    }
+    if (st === 'turned') return lateOf(m) === true ? FSX.st('turnedlate', { text: 'Turned in late ' + m.turned }) : FSX.st('turned', { id: m.id, text: 'Turned in ' + m.turned });
     if (st === 'missing') return FSX.st('missing', { id: m.id });
     if (m.disc) return FSX.st('disc');
     if (!FSD.canTurnIn(m)) return FSX.st('note', { icon: 'up', text: 'On Schoology' });
@@ -6937,6 +6958,23 @@ window.AveragesHelp = {
     return groups.filter(([, l]) => l.length).map(([h, l, tab, bad, more]) => `<div class="ag-grp"><div class="ag-gh"><h3${bad ? ' class="bad"' : ''}>${h}</h3>${more || (tab === 'graded' && graded.length > 3) ? `<button data-agtab="${tab}">See all ${agList(tab).length}</button>` : ''}</div>${agTable(l)}</div>`).join('');
   }
   function agHash() { return AG.tab === 'overview' ? '#assignments' : `#assignments/${AG.tab}`; }
+  // graded rows ask Schoology when they were turned in as they come into view (20 at a time), then redraw their status
+  const AGW_Q = new Set(); let agwT = 0, agwBusy = false;
+  const agwIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) { AGW_Q.add(e.target.dataset.agwhen); agwIO.unobserve(e.target); } });
+    clearTimeout(agwT); agwT = setTimeout(agwAsk, 150);
+  }, { rootMargin: '300px 0px' }) : null;
+  function agwAsk() {
+    if (agwBusy) return; const keys = [...AGW_Q].slice(0, 20); if (!keys.length) return;
+    keys.forEach(k => AGW_Q.delete(k)); agwBusy = true;
+    const done = () => {
+      agwBusy = false;
+      keys.forEach(k => { const m = MATERIALS.find(x => x.c + ':' + x.id === k); $('agBody').querySelectorAll(`[data-agwhen="${k}"]`).forEach(el => { el.outerHTML = m && FSX.turninKnown(k) ? agStatus(m) : FSX.st('turned', { text: 'Graded' }); }); });
+      if (AGW_Q.size) agwAsk();
+    };
+    FSX.turninTimes(keys).then(done, done);
+  }
+  new MutationObserver(() => { $('agBody').querySelectorAll('[data-agwhen]').forEach(el => { if (agwIO) agwIO.observe(el); else AGW_Q.add(el.dataset.agwhen); }); if (!agwIO) agwAsk(); }).observe($('agBody'), { childList: true });
   function agRender(anim) {
     $('agTabs').innerHTML = agTabsHTML(); agInkMove(false);
     const had = new Set([...$('agBody').querySelectorAll('.ag-row')].map(r => r.dataset.agopen));
