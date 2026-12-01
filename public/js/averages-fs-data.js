@@ -91,14 +91,16 @@
     + '.fst.f-stk{position:relative;padding:0 12px 0 10px;font-weight:900;font-style:italic;letter-spacing:-.01em;color:var(--on,#fff);'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 88%,#fff),var(--fk));'
     + 'box-shadow:0 0 0 2.5px var(--edge),0 6px 14px -6px color-mix(in srgb,var(--fk) 70%,#000),0 1px 2px rgba(0,0,0,.18);'
-    + 'transform:rotate(var(--ft,-3deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}'
+    + 'transform:rotate(var(--ft,-3deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease;will-change:transform;backface-visibility:hidden}'
+    // will-change keeps each sticker drawn once on its own layer: without it, the browser redraws it sharp and snapped
+    // to the pixel grid the moment a hover tilt ends, so it jumped and looked bolder for a frame
     + '.fst.f-stk.f-miss{--fk:#e5484d}.fst.f-stk.f-late{--fk:#f2774b}.fst.f-stk.f-tdy{--fk:#ffc53d;--on:#2b1d00}'
     + 'html[data-theme="dark"] .fst.f-stk.f-miss{--fk:#ff6b6b;--on:#2a0606}html[data-theme="dark"] .fst.f-stk.f-late{--fk:#ff9466;--on:#2a0f02}'
     + ':is(a,button,[role="row"],[role="link"],[role="button"],tr,li,.arow,.as-row,.mp-row,.ag-row,.ti-row,.up-ln,.gd-row,.gw):hover .fst.f-stk{transform:rotate(0) translateY(-1px) scale(1.05)}'
     + '.fst.f-gr{gap:8px;height:28px;padding:0 11px 0 0;margin-left:4px;background:color-mix(in srgb,var(--fk) 13%,transparent)}'
     + '.fst.f-gr .fgl{display:grid;place-items:center;min-width:40px;height:36px;margin:-4px 0 -4px -4px;padding:0 6px;border-radius:10px;font-size:26px;font-weight:900;font-style:italic;line-height:1;'
     + 'background:linear-gradient(180deg,color-mix(in srgb,var(--fk) 85%,#fff),var(--fk));color:#fff;box-shadow:0 0 0 2px var(--edge),0 4px 10px -5px color-mix(in srgb,var(--fk) 70%,#000);'
-    + 'transform:rotate(var(--ft,-4deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1)}'
+    + 'transform:rotate(var(--ft,-4deg));transition:transform .3s cubic-bezier(.34,1.56,.64,1);will-change:transform;backface-visibility:hidden}'
     + 'html[data-theme="dark"] .fst.f-gr .fgl{color:#0d1117}'
     // the letter is nudged by its own ink (stInk), so a slanted D or C sits in the middle of its tile in any font
     + '.fst.f-gr .fgl b{display:block;font:inherit;letter-spacing:-.05em;margin-right:.05em;text-box:trim-both cap alphabetic;transform:translate(var(--gx,0),var(--gy,0))}'
