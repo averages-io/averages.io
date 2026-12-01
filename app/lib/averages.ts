@@ -604,7 +604,7 @@ function apiAsk(ms: number) {
 /**
  * What the student already turned in or posted in, for the past-due work Windowed lists (see submissionsQuery in
  * ./extras): GET /data/submissions, kept for as long as the extras are. Null when there's nothing to ask, it fails
- * or it takes longer than 3 seconds (the page then shows the bundle's list, as before).
+ * or it takes longer than 8 seconds, as long as Fullscreen waits for it (the page then shows the bundle's list).
  */
 export async function loadDoneWork(query: string, who = ""): Promise<DoneWork | null> {
   if (!query) return null;
@@ -616,7 +616,7 @@ export async function loadDoneWork(query: string, who = ""): Promise<DoneWork | 
     /* storage off or a bad copy: ask again */
   }
   try {
-    const res = await apiAsk(3000)(`/data/submissions?${query}`);
+    const res = await apiAsk(8000)(`/data/submissions?${query}`);
     if (!res.ok) return null;
     const data = (await res.json()) as DoneWork;
     if (!data || typeof data !== "object") return null;

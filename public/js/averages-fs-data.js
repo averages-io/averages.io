@@ -797,8 +797,9 @@
     }
     if (page === 'messages' || page === 'home' || page === 'contacts') x.messages = ['/messages', 'messages', later]; // Home: after the bundle, which has just read the inbox
     if (page === 'files' || page === 'home' || page === 'course-hub' || page === 'assignments') x.files = ['/data/files', 'fs_files', page === 'files' ? '' : later || '@after']; // assignments: Contains attachment
-    // what's been turned in (files), so finished work isn't called missing
-    if (page === 'assignments' || page === 'home' || page === 'course-hub' || page === 'files' || page === 'calendar') x.submissions = page === 'files' ? ['/data/submissions', 'fs_submissions'] : ['@for'];
+    // what's been turned in (files), so finished work isn't called missing. Every page asks: the sidebar's
+    // to-do count and each class's missing count show on all of them.
+    x.submissions = page === 'files' ? ['/data/submissions', 'fs_submissions'] : ['@for'];
     if (page === 'contacts' || page === 'course-hub' || page === 'messages') x.classmates = ['/data/classmates', 'fs_classmates'];
     if (page === 'course-hub' && courseQ) { var h = hubPlan(courseQ); Object.keys(h).forEach(function (k) { x[k] = h[k]; }); }
     return x;

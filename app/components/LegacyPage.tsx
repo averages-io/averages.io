@@ -282,10 +282,17 @@ export default function LegacyPage({
       extrasRef.current = extras;
       const lateMap = (pageId && LATE_EXTRAS[pageId]) || {};
       const mustWait = extras ? extras.requests.map((r) => r.name).filter((name) => !(name in lateMap)) : [];
-      const [bundle] = await Promise.all([
-        requiresAuth ? loadBundle() : Promise.resolve(null),
+      const bundleP = requiresAuth ? loadBundle() : Promise.resolve(null);
+      // What's really missing: the work the student already turned in or posted in comes off the lists (pages that
+      // list work only; the same ask Fullscreen makes). Asked as soon as the bundle is in, alongside the extras.
+      const wantsDone = session.mode === "live" && !!pageId && DONE_PAGES.has(pageId);
+      const doneP = bundleP.then((b) => (wantsDone && b && typeof b === "object" ? loadDoneWork(submissionsQuery(b), session.uid ?? "") : null)).catch(() => null);
+      const [bundle, , done] = await Promise.all([
+        bundleP,
         extras ? waitForExtras(extras, mustWait) : Promise.resolve(),
+        doneP,
       ]);
+      doneRef.current = done;
       if (cancelled) return;
       // Late cards: whatever hasn't answered yet by the time the page draws.
       lateRef.current = extras ? extras.requests.map((r) => r.name).filter((name) => name in lateMap && !(name in extras.answers)) : [];
@@ -307,12 +314,6 @@ export default function LegacyPage({
         return;
       }
 
-      // What's really missing: the past-due work the student already turned in or posted in comes off the list
-      // (pages that list past-due work only; the same ask Fullscreen makes)
-      if (bundle && session.mode === "live" && pageId && DONE_PAGES.has(pageId)) {
-        doneRef.current = await loadDoneWork(submissionsQuery(bundle), session.uid ?? "");
-        if (cancelled) return;
-      }
       (window as any).__AVERAGES__ = {
         mode: session.mode,
         // Extras land as fields of the same data object (EVENTS, CONTACTS,
