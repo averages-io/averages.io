@@ -413,27 +413,38 @@
       try { gradesMoved(window.FSD, fresh); } catch (e) { /* the numbers stay as they were */ }
       window.FSD.generatedAt = (got[0] && got[0].generatedAt) || new Date().toISOString(); syncShow();
       window.dispatchEvent(new CustomEvent('fs:synced'));
-      window.FSD.NT.forEach(function (it) { have[it.id] = true; });
+      window.FSD.NT.forEach(function (it, i) { have[it.id] = i + 1; });
       // Only what's really new: not already in the list, and not already seen (read in Schoology, seen on this device or
       // another one, or over 15 days old: fresh.NT_SEEN_IDS), the same rule as the late lists (mergeLater). Seen ones
       // used to come in as new, so the bell said 10 until a manual sync rebuilt the list.
       var seenIds = {}; (fresh.NT_SEEN_IDS || []).forEach(function (id) { seenIds[id] = true; });
-      var added = fresh.NT.filter(function (it) { return !have[it.id] && !seenIds[it.id]; });
+      // Something already in the list is new again when a grade comes back at another score (a regrade), or a
+      // conversation has a new reply (newer than before, or unread again in Schoology). It replaces the old entry,
+      // and its rev gives it a popup of its own (notePop's key).
+      var score = function (it) { return it.got + '/' + it.of; };
+      var again = function (o, it) { return it.kind === 'g' ? !seenIds[it.id] && score(o) !== score(it) : it.kind === 'm' ? it.ago + 1 < o.ago || (it.unread && !o.unread) : false; };
+      var added = fresh.NT.filter(function (it) { var o = have[it.id] && window.FSD.NT[have[it.id] - 1]; return o ? again(o, it) : !seenIds[it.id]; });
       if (!added.length) return;
-      window.FSX.seen.ages(added); added.forEach(function (it) { window.FSD.NT.push(it); });
+      added.forEach(function (it) { if (!have[it.id]) return; it.rev = Date.now(); if (it.kind === 'm') window.FSX.seen.unmark('m', it.raw); });
+      window.FSX.seen.ages(added); added.forEach(function (it) { if (have[it.id]) window.FSD.NT[have[it.id] - 1] = it; else window.FSD.NT.push(it); });
       window.dispatchEvent(new CustomEvent('fs:notis', { detail: { added: added } }));
+      // What's open on screen right now (FSX.looking, set by the page: an assignment, a conversation, a class's posts):
+      // its card still pops up, but it isn't left unread in the bell, since the student is looking right at it.
+      var look = window.FSX.looking;
+      if (look && document.visibilityState === 'visible') added.forEach(function (it) { try { if (look(it)) window.FSX.seen.mark(it.kind, it.raw); } catch (e) { /* stays unread */ } });
       });
     }).catch(function () { /* try again next time */ }).then(function () { notisBusy = false; });
   }
   // A background check that brought something new updates the page where it is, with no reload: the data the page
   // holds is refilled in place (the same arrays and objects, so the page's own lists see it), each page redraws the
   // parts that changed (its 'fs:fresh' listener), and the rows that changed light up for a moment. It waits while
-  // the student is busy: typing, a popup or menu open, text selected, or a new-notification card still showing.
+  // the student is busy: typing, a popup or menu open, or text selected. Not for the new-notification card: it sits in
+  // the corner, and what it's about should change on the page while it shows.
   function pageBusy() {
     var a = document.activeElement;
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (a.value || a.isContentEditable || a.tagName === 'SELECT')) return true;
     // only popups that are showing: some pages keep theirs in the page, hidden, until they open
-    var open = [].some.call(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"], .avn-note'), function (el) { return el.getClientRects().length > 0 && !el.closest('[hidden]') && getComputedStyle(el).visibility !== 'hidden'; });
+    var open = [].some.call(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]'), function (el) { return el.getClientRects().length > 0 && !el.closest('[hidden]') && getComputedStyle(el).visibility !== 'hidden'; });
     if (open) return true;
     var sel = window.getSelection && window.getSelection(); if (sel && String(sel).trim()) return true;
     return false;
@@ -589,7 +600,7 @@
     N.notify(items.filter(function (it) { return it.unread && !FSX.seen.has(it.kind, it.raw); }).map(function (it) {
       var cls = cname(it.c), from = String(it.d || '').split(' · ')[0], msg = String(it.t || '').split(': ');
       return {
-        key: it.kind + ':' + it.raw,
+        key: it.kind + ':' + it.raw + (it.rev ? '@' + it.rev : ''),
         icon: it.k === 'graded' ? 'grade' : it.k === 'msg' ? 'message' : it.k === 'new' ? (it.kind === 'a' ? 'new' : 'material') : 'update',
         title: it.k === 'new' ? (it.kind === 'a' ? 'New assignment' : 'New file') + (cls ? ' in ' + cls : '') : it.k === 'graded' ? (it.changed ? 'Grade changed' : 'New grade') + (cls ? ' in ' + cls : '') : it.k === 'msg' ? 'Message from ' + (msg.length > 1 ? msg[0] : 'your teacher') : (from || 'Your teacher') + (cls ? ' posted in ' + cls : ' posted an update'),
         body: it.k === 'new' ? it.t : it.k === 'graded' ? (it.t || 'Assignment') + (it.got != null && it.of ? ': ' + it.got + ' / ' + it.of : '') : it.k === 'msg' ? (msg.length > 1 ? msg.slice(1).join(': ') : it.t) : it.t,

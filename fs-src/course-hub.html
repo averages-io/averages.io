@@ -7614,6 +7614,15 @@ window.AveragesHelp = {
       } else mpRender(false);
     }
   });
+  // what's on screen, for the bell (averages-fs-data.js): news about it pops up but isn't left unread. The open
+  // assignment's grade or the open item itself, a new file in the open item, and new posts while on this class's Updates.
+  FSX.looking = it => {
+    if (it.c && String(it.c) !== String(ME.id)) return false;
+    if (it.kind === 'u') return HUB_TAB === 'updates';
+    const open = HUB_TAB === 'materials' && MP.file ? String(MP.file) : ''; if (!open) return false;
+    if (it.kind === 'g' || it.kind === 'a') return String(it.aid || it.raw) === open;
+    return it.kind === 'f' && (String(it.raw) === open || String(it.mat || '') === open);
+  };
   applyCourseLook(); upCounts(); renderPins(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderComing(); renderGraded(); renderUpdates(); setGView(GVIEW, true); ntInit(); mpStats(); agCounts();
   if (location.hash.startsWith('#materials') || location.hash.startsWith('#assignments') || location.hash.startsWith('#grades') || location.hash.startsWith('#updates') || location.hash.startsWith('#members')) mpFromHash();
   renderFilters(); renderList();

@@ -4775,6 +4775,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // A background check brought new messages (averages-fs-data.js freshTry): new conversations slide into the list,
   // ones with something new move up to where they now belong and light up, and in the open conversation the new
   // messages rise in at the bottom.
+  // the open conversation, for the bell (averages-fs-data.js): a new message in it pops up but isn't left unread
+  FSX.looking = it => it.kind === 'm' && !!MS.open && MS.open !== 'new' && tsOf(MS.open).some(t => String(t.id) === String(it.raw));
   addEventListener('fs:fresh', e => {
     const ids = ((e && e.detail) || {}).msgs || []; if (!ids.length) return;
     const raw = FSD.raw.messages || {}; if (!Array.isArray(raw.CONVERSATIONS)) return;
@@ -4787,7 +4789,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const t = TH.find(x => x.id === id);
       if (!t) { TH.push(Object.assign(thOf(c), { fresh: true })); added.push(id); return; }
       t.at0 = c.at || t.at0; t.sgyUnread = !!c.unread;
-      t.unread = MS.open === id ? false : !!c.unread && (MU.has(id) || !FSX.seen.has('m', id));
+      t.unread = tsOf(MS.open).includes(t) ? false : !!c.unread && (MU.has(id) || !FSX.seen.has('m', id));
       moved.push(id);
       if (t.loaded) { t.loaded = false; reload.push(t); }
       else t.msgs = [M(t.with.includes(String(c.personId)) ? String(c.personId) : t.with[0], c.preview || '', new Date(c.at || Date.now()))];
