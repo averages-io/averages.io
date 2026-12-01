@@ -396,7 +396,7 @@
       // nothing new from Schoology (or only the files): no rebuilding, the page just says it checked
       if (!b && !u && !(fl && Array.isArray(fl.files))) { window.FSD.generatedAt = new Date().toISOString(); syncShow(); return; }
       b = b || window.FSD.raw.bundle;
-      if (got[0]) sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), bundle: b }));
+      if (got[0]) sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b }));
       if (u) sset('averages_extras_updates', JSON.stringify({ at: Date.now(), who: me.uid, data: u }));
       if (fl && Array.isArray(fl.files)) { filesAt = Date.now(); sset('averages_extras_fs_files', JSON.stringify({ at: Date.now(), who: me.uid, data: fl })); }
       var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl;
@@ -677,7 +677,8 @@
     var raw = sget(key); if (!raw) return undefined;
     try {
       var p = JSON.parse(raw);
-      if (Date.now() - p.at < FIVE_MIN && p.at <= Date.now() && (who === undefined || p.who === who)) return p[field];
+      // kept for a different time zone (Settings changed it): ask again, so dates and times follow it
+      if (Date.now() - p.at < FIVE_MIN && p.at <= Date.now() && (who === undefined || p.who === who) && (p.z === undefined || p.z === zone())) return p[field];
     } catch (e) { /* unreadable */ }
     sdel(key); return undefined;
   }
@@ -717,7 +718,7 @@
     if (hit) return Promise.resolve(hit);
     var tz = zone();
     return getJSON('/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : '')).then(function (b) {
-      sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), bundle: b }));
+      sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b }));
       return b;
     });
   }
@@ -725,7 +726,7 @@
     var hit = cacheRead('averages_extras_' + key, 'data', who), tr = window.AvI18n;
     if (hit !== undefined) { if (tr) tr.harvest(hit); return Promise.resolve(hit); }
     return getJSON(path).then(function (d) {
-      sset('averages_extras_' + key, JSON.stringify({ at: Date.now(), who: who, data: d }));
+      sset('averages_extras_' + key, JSON.stringify({ at: Date.now(), z: zone(), who: who, data: d }));
       if (tr) tr.harvest(d);
       return d;
     });
@@ -1081,7 +1082,7 @@
       var who = window.FSD.me.uid;
       fetch(API + '/data/classmates', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !d.CLASSMATES) return;
-        sset('averages_extras_fs_classmates', JSON.stringify({ at: Date.now(), who: who, data: d }));
+        sset('averages_extras_fs_classmates', JSON.stringify({ at: Date.now(), z: zone(), who: who, data: d }));
         window.dispatchEvent(new CustomEvent('fs:people'));
       }).catch(function () { /* search still finds your teachers */ });
     },
@@ -1336,7 +1337,7 @@
         P[key] = getJSON(path).then(function (d) { store(d); var same = norm(d) === norm(old[key]); if (!same) { S.changed = true; (S.which = S.which || []).push(key); try { sset('averages_fs_sync_changed', key); } catch (e) {} } return same; },
           function (err) { if (err && err.signedOut) { window.location.replace('/'); return new Promise(function () {}); } S.failed = true; return true; });
       };
-      ask('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : ''), function (b) { sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), bundle: b })); if (window.FSD) window.FSD.generatedAt = (b && b.generatedAt) || new Date().toISOString(); notisAt = Date.now(); });
+      ask('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : ''), function (b) { sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b })); if (window.FSD) window.FSD.generatedAt = (b && b.generatedAt) || new Date().toISOString(); notisAt = Date.now(); });
       Object.keys(plan).forEach(function (k) {
         var path = plan[k][0], key = plan[k][1];
         if (path === '@for') { var q = subsQuery(old.bundle); if (!q) return; path = '/data/submissions?' + q; key = 'fs_subs_' + q.length + '_' + q.slice(-24); }
@@ -1547,16 +1548,22 @@
   var DAY = 86400000;
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   (function () { var N = window.AvI18n && window.AvI18n.names(); if (N) { WD = N.wd; MON = N.mon3; } })();   // the student's language (averages-i18n.js)
-  function startOfDay(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  // dates and times in the time zone picked in Settings (averages-tz.js), else this device's
+  function W(ms) { return window.averagesWallClock ? window.averagesWallClock(ms) : new Date(ms); }
+  function startOfDay(t) { var d = W(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function dayLabel(ms, now) {
-    var diff = Math.round((startOfDay(ms) - startOfDay(now)) / DAY), d = new Date(ms);
+    var diff = Math.round((startOfDay(ms) - startOfDay(now)) / DAY), d = W(ms);
     if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday';
     if (diff > 1 && diff < 7) return WD[d.getDay()];
     return shortDate(ms);
   }
   // in the student's language when it isn't English (averages-i18n.js)
-  function shortDate(ms) { var L = window.AvI18n && window.AvI18n.shortDate(ms); if (L) return L; var d = new Date(ms); return MON[d.getMonth()] + ' ' + d.getDate(); }
-  function timeOf(ms) { var L = window.AvI18n && window.AvI18n.timeOf(ms); if (L) return L; return new Date(ms).toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' }); }
+  function shortDate(ms) { var L = window.AvI18n && window.AvI18n.shortDate(ms); if (L) return L; var d = W(ms); return MON[d.getMonth()] + ' ' + d.getDate(); }
+  function timeOf(ms) {
+    var L = window.AvI18n && window.AvI18n.timeOf(ms); if (L) return L;
+    var o = { hour: 'numeric', minute: '2-digit' }, z = window.averagesManualTimeZone && window.averagesManualTimeZone(); if (z) o.timeZone = z;
+    return new Date(ms).toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), o);
+  }
   function initials(n) { return String(n || '').replace(/^(Dr|Mr|Mrs|Ms|Mx|Sra|Sr|Srta|Prof)\.?\s+/i, '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '?'; }
   /** "45/50" -> [45, 50]. */
   function pts(s) { var m = String(s || '').match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/); return m ? [Number(m[1]), Number(m[2])] : [null, null]; }
@@ -1591,7 +1598,7 @@
   }
   /** Monday of this week and the 7 before it, oldest first: [ms, "Aug 24"]. */
   function weekStarts(now) {
-    var d = new Date(now), back = (d.getDay() + 6) % 7, mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), out = [];
+    var d = W(now), back = (d.getDay() + 6) % 7, mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), out = [];
     for (var i = 7; i >= 0; i--) { var w = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7); out.push([w.getTime(), MON[w.getMonth()] + ' ' + w.getDate()]); }
     return out;
   }
@@ -1845,7 +1852,7 @@
       if (g.missing && !sub && !noDrop) st = 'missing';
       WORK_ALL.push({
         id: String(a.id), c: c, t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox,
-        dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[new Date(dueMs).getDay()] : '', time: dueMs != null ? (base.time || timeOf(dueMs)) : '',
+        dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[W(dueMs).getDay()] : '', time: dueMs != null ? timeOf(dueMs) : '',   // shown in the picked zone, not the label the API made
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
         marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)
         turnedAt: sub ? sub.at : tin ? tin.at : 0, turned: sub ? (sub.at ? dayLabel(sub.at, now) : 'earlier') : tin && tin.at ? dayLabel(tin.at, now) : done ? 'earlier' : null, sent: sub ? sub.files : undefined, posted: (done && !tin) || undefined,

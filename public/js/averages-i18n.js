@@ -365,7 +365,9 @@
   var dateFmt = null;
   function shortDate(ms) {
     if (lang === 'en') return null;
-    try { dateFmt = dateFmt || new Intl.DateTimeFormat(LOCALE[lang], { month: 'short', day: 'numeric' }); return dateFmt.format(new Date(ms)); } catch (e) { return null; }
+    // in the time zone picked in Settings (averages-tz.js), else this device's
+    var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined;
+    try { if (!dateFmt || dateFmt.z !== z) { dateFmt = new Intl.DateTimeFormat(LOCALE[lang], { month: 'short', day: 'numeric', timeZone: z }); dateFmt.z = z; } return dateFmt.format(new Date(ms)); } catch (e) { return null; }
   }
 
   /* Month and weekday names in the student's language, or null in English. */
@@ -407,7 +409,7 @@
       return within(get, 4000).then(function () { setTimeout(function () { location.reload(); }, 300); });
     },
     items: items, harvest: harvest, shortDate: shortDate, names: names,
-    timeOf: function (ms) { if (lang === 'en') return null; try { return new Date(ms).toLocaleTimeString(LOCALE[lang], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return null; } },
+    timeOf: function (ms) { if (lang === 'en') return null; try { var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined; return new Date(ms).toLocaleTimeString(LOCALE[lang], { hour: 'numeric', minute: '2-digit', timeZone: z }); } catch (e) { return null; } },
     // Advanced translation
     trOn: function () { return TR_ON; },
     setItems: function (on) {
