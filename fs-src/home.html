@@ -2441,7 +2441,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // The student's classes (averages-fs-data.js), in Home's shape: short name, teacher, the period (shown where the design
   // had a room), points graded so far and still to come (from the gradebook), the last three scores, the projected
   // grade and the scores it comes from.
-  const CLASSES = FSD.CLASSES.map((x, i) => {
+  const homeClass = (x, i) => {
     const gb = (FSD.gradebook[x.id] || {}).categories || [];
     let pts = 0, rem = 0, left = false;
     gb.forEach(k => (k.assignments || []).forEach(a => { if (a.graded && typeof a.score === 'number') pts += a.points || 0; else if (a.due && a.due > Date.now() && a.points > 0) { rem += a.points; left = true; } }));
@@ -2449,12 +2449,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const points = x.points.length ? x.points : [x.pct];
     return { id: x.id, short: x.short, name: x.name, teacher: x.teacher || 'Your teacher', teacherIds: x.teacherIds, teachers: x.teachers || [], pct: x.pct, none: !!x.none, c: i + 1, pts, rem: left && pts ? rem : null,
       room: x.hasPeriod ? 'Period ' + x.period : (x.code || 'Schoology class'), recent, predictedPct: x.predictedPct, points, dates: x.dates.length ? x.dates : ['Now'], names: (x.titles || []).map(t => Array.isArray(t) ? t[0] : t), updated: x.updated || '' };
-  });
+  };
+  const CLASSES = FSD.CLASSES.map(homeClass);
   // The projection starts from the most recent graded assignment, so its direction is latest score to projected grade
   // (a point or more either way), not the oldest score on the chart to the newest.
   // the arrow compares the prediction with the grade now (it used to compare with the last single score, so a higher
   // prediction could show a down arrow)
-  CLASSES.forEach(c => { const d = c.predictedPct - c.pct; c.trend = d >= 0.5 ? 'up' : d <= -0.5 ? 'down' : 'flat'; });
+  const homeTrend = c => { const d = c.predictedPct - c.pct; c.trend = d >= 0.5 ? 'up' : d <= -0.5 ? 'down' : 'flat'; };
+  CLASSES.forEach(homeTrend);
   // Each class's grading categories, from its gradebook: name, weight %, your % (null: nothing graded yet), points so far.
   const CATS = FSD.CATS;
   CLASSES.forEach(c => { const s = courseSubject(c.name); c.emoji = s[1]; c.color = s[2]; });
@@ -2791,6 +2793,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function renderRecent() {}
   function renderMissing() {}
   // Grades: the live Home's table (course, grade, predicted, updated)
+  // a background check brought new grades, work or posts: Home takes them where it is (averages-fs-data.js freshTry)
+  addEventListener('fs:fresh', () => {
+    FSD.CLASSES.forEach((x, i) => { const c = C[x.id]; if (!c) return; const look = { emoji: c.emoji, color: c.color }; Object.assign(c, homeClass(x, i), look); homeTrend(c); });
+    const put = (a, b) => { a.length = 0; a.push(...b); };
+    DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
+    put(DONE, FSD.ASG.filter(a => a.st === 'turned').map(a => Object.assign(toDue(a), { turned: a.turned })));
+    put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: w.fresh, comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
+    build_FEED();
+    renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts();
+  });
   function renderClasses() {
     $('gradesRows').innerHTML = sortedClasses().map(c => `<a class="gt-row" href="#" role="listitem" data-open="class:${c.id}">
         <span class="gt-c">${badge(c)}<span class="tx"><b>${esc(c.name)}</b><small>${esc([/^Period /.test(c.room || '') ? c.room : '', c.teacher].filter(Boolean).join(' · '))}</small></span></span>
@@ -4537,6 +4549,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const calm = () => document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Home's assignments in the shape the popup reads (the course hub's materials); state like what you sent lives on these
   const TI_BY = {};
+  addEventListener('fs:fresh', () => { Object.keys(TI_BY).forEach(k => { delete TI_BY[k]; }); });   // new statuses: Turn in's items are made again
   const tiItem = d => {
     const it = TI_BY[d.id] || (TI_BY[d.id] = { id: d.id, kind: d.canTurnIn ? 'assignment' : 'test', c: d.c, name: d.t, desc: d.desc || '', pts: d.pts || 0, ago: 0, turned: d.turned || null, sent: d.a && d.a.sent ? d.a.sent.slice() : undefined });
     Object.assign(it, { due: d.k === 'late' ? -1 : daysOut(d), dueTxt: d.date ? `${d.k === 'today' ? 'today' : `${d.day}, ${d.date}`} · ${d.time}` : '', d });

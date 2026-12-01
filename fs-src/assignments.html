@@ -4394,6 +4394,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // every class's work by due date (Schoology has no single assignments page)
   $('asSgy').addEventListener('click', () => FSX.newTab(FSX.schoology(AS.c ? '/course/' + encodeURIComponent(AS.c) + '/materials' : '/calendar')));
   function asRender(anim) { asMeta(); asTypes(); asCls(); asList(anim); asWeek(); asByCls(); }
+  // a background check brought new statuses or grades: the list takes them where it is (averages-fs-data.js freshTry)
+  addEventListener('fs:fresh', () => {
+    FSX.freshClasses(C);
+    const had = Object.fromEntries(ASG.map(a => [a.id, a]));
+    ASG.length = 0; FSD.ASG.forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
+    asRender(false);
+  });
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
     if (!on.offsetWidth) { group.classList.remove('ready'); return; }
@@ -4468,6 +4475,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // ---------- Quick turn in (the course hub's popup, with every class's assignments) ----------
   const tiPopup = (() => {
   const TI_BY = {};
+  addEventListener('fs:fresh', () => { Object.keys(TI_BY).forEach(k => { delete TI_BY[k]; }); });   // new statuses: Turn in's items are made again
   const tiItem = a => {
     const it = TI_BY[a.id] || (TI_BY[a.id] = { id: a.id, kind: canTurnIn(a) ? 'assignment' : 'test', c: a.c, name: a.t, desc: a.desc || '', pts: a.pts, ago: 0,
       turned: a.st === 'turned' || a.st === 'graded' ? a.turned || 'earlier' : null, sent: a.sent ? a.sent.slice() : undefined, got: a.st === 'graded' ? a.got : undefined });

@@ -4838,6 +4838,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     calUp: () => [1, 2, 3, 4].map(() => `<div class="cu-row" data-skel>${bar('36px', 36, '11px')}<span class="tx">${bar('60%', 13)}<span style="display:block;margin-top:8px">${bar('40%', 10)}</span></span>${bar('40px', 12)}</div>`).join(''),
     calOff: () => [1, 2, 3].map(() => `<div class="cu-row" data-skel>${bar('36px', 36, '11px')}<span class="tx">${bar('50%', 13)}<span style="display:block;margin-top:8px">${bar('35%', 10)}</span></span></div>`).join(''),
   };
+  // a background check brought new statuses, grades or due dates: the calendar takes them where it is (averages-fs-data.js freshTry)
+  addEventListener('fs:fresh', () => {
+    FSX.freshClasses(C);
+    FSD.ASG.filter(a => a.dueAt && C[a.c]).forEach(a => {
+      const was = EV.find(e => e.id === 'a' + a.id), now = { t: a.t, date: key(new Date(a.dueAt)), time: a.time, pts: a.pts, st: a.st, got: a.got, turned: a.turned };
+      if (was) Object.assign(was, now);
+      else E('a' + a.id, a.c, a.t, a.kind === 'test' ? 'test' : 'assignment', now.date, a.time, 'schoology', { aid: a.id, pts: a.pts, st: a.st, desc: '', got: a.got, turned: a.turned, paper: !FSD.canTurnIn(a), disc: a.disc, outside: a.outside });
+    });
+    calBody(false); calUp(); calOff();
+  });
   const PARTS = [['calBody', () => calBody(false), '.cm-d, .cw-col, .cy-m, .cs-day, .cal-none'], ['calUp', calUp, '.cu-row, .cu-none'], ['calOff', calOff, '.cu-row']];
   const lockOf = id => id === 'calBody' ? [$('calBar'), $('calBody')] : [$(id)];
   function land(id, render, sel) {

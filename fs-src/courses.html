@@ -3775,6 +3775,8 @@
     return `<div class="cr-box"><div class="cr-grid" role="table" aria-label="Courses"><div class="cr-head" role="row">${sortBtn('name', 'Course')}${sortBtn('grade', 'Grade')}<span class="cr-c-tr">Trend</span><span class="cr-c-due">${sortBtn('due', 'Due soon')}</span><span class="cr-c-up">Updates</span><span></span></div>${list.map(row).join('')}</div></div>`;
   }
   function crFoot() { const n = crList().length; $('crFoot').textContent = `Showing ${n} of ${CLASSES.length} courses${CR.sort !== 'period' ? '' : FSX.courseOrder.get().length ? ', in your order' : ', in period order'}`; }
+  // a background check brought new grades: the list takes them where it is (averages-fs-data.js freshTry)
+  addEventListener('fs:fresh', () => { FSX.freshClasses(C); crRender(false); });
   function crRender(anim) {
     $('crBody').innerHTML = crHTML(); crFoot();
     if (anim && !calm()) [...$('crBody').querySelectorAll('.cr-row, .cc, .cr-empty')].forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));

@@ -7062,9 +7062,10 @@ window.AveragesHelp = {
   // Comments are classmates' questions; teacher and classmate text always goes through esc().
   const UP_PEOPLE = { ME: 'You' };
   const UP_KIND = { photo: ['📷', 'Photos'], file: ['📚', 'New material'], due: ['📝', 'Reminder'], poll: ['📊', 'Poll'], grades: ['📈', 'Grades are in'], note: ['📰', 'Announcement'], pin: ['🧪', 'Welcome'] };
-  const UPD = FSD.updates.filter(u => u && u.courseId === ME.id && u.id).map(u => { const at = Number(u.at) || 0, o = at ? offOf(at) : null;
+  const updBuild = () => FSD.updates.filter(u => u && u.courseId === ME.id && u.id).map(u => { const at = Number(u.at) || 0, o = at ? offOf(at) : null;
     return { id: String(u.id), kind: 'note', from: u.from || ME.teacher || 'Your teacher', day: o === 0 ? 'Today' : o === -1 ? 'Yesterday' : 'Earlier', at: at ? (o === 0 || o === -1 ? FSD.fmt.timeOf(at) : `${FSD.fmt.shortDate(at)} · ${FSD.fmt.timeOf(at)}`) : (u.when || ''), t: at, body: String(u.body || ''), fresh: !!u.unread, comments: [] }; })
-    .sort((a, b) => b.t - a.t);;
+    .sort((a, b) => b.t - a.t);
+  const UPD = updBuild();
   const UP = { type: 'all', seen: new Set(store.get('fshub_up_seen') || []), open: new Set(), votes: store.get('fshub_up_votes') || {} };
   const upNew = u => u.fresh && !UP.seen.has(u.id) && !FSX.seen.has('u', u.id);
   const UP_TYPES = [['all', 'All'], ['new', 'New']];
@@ -7561,6 +7562,39 @@ window.AveragesHelp = {
       const to = e.target.closest('[data-hubmsgto]'); if (to) { e.preventDefault(); FSX.go('messages', { to: to.dataset.hubmsgto, name: to.dataset.name || '' }); return; }
       if (e.target.closest('[data-hubmsg]')) { e.preventDefault(); FSX.go('messages', { compose: ME.id }); } });
   }
+  // A background check brought new grades, statuses or posts (averages-fs-data.js freshTry): every list on the page takes
+  // them where it is. What this page learned on its own stays: descriptions, turn-ins loaded from Schoology, and work
+  // just turned in here that Schoology hasn't caught up on.
+  addEventListener('fs:fresh', () => {
+    FSX.freshClasses(C);
+    const put = (a, b) => { a.length = 0; a.push(...b); };
+    put(GB, ((FSD.gradebook[ME.id] || {}).categories || []));
+    put(ASG, FSD.ASG.filter(a => a.c === ME.id)); put(WORK, FSD.WORK.filter(x => x.c === ME.id));
+    const FROM_SGY = ['name', 'kind', 'pts', 'dueAt', 'due', 'dueTxt', 'got', 'gradedAt', 'note', 'tnote', 'missing', 'excused', 'cat', 'at', 'ago', 'outside', 'noDrop'];
+    MATERIALS.filter(m => m.kind === 'assignment' || m.kind === 'test').forEach(m => {
+      const n = asgMat(m.id, m.name, m.unit, m.disc);
+      FROM_SGY.forEach(k => { m[k] = n[k]; });
+      if (n.turned && !m.justTurned) { m.turned = n.turned; m.turnedAt = n.turnedAt || m.turnedAt; m.turnedLate = n.turnedLate; if (n.sent && !m.sent) m.sent = n.sent; }
+    });
+    [...new Set(ASG.map(a => a.id).concat(GB.flatMap(k => (k.assignments || []).map(a => String(a.id)))))].filter(id => !MATERIALS.some(m => m.id === id)).forEach(id => MATERIALS.push(asgMat(id, '', unitOfKey('assignment:' + id))));
+    put(CATS, (FSD.CATS[ME.id] || []).map(([n, wt, pc]) => [n, wt, pc]));
+    put(GRADED, WORK.filter(x => !x.missing).slice(0, 6).map(x => ({ id: String(x.id), on: x.on, note: x.note, fresh: !!x.fresh })));
+    put(UPD, updBuild());
+    // the overview
+    renderGraded(); renderPins(); renderList(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderWbar(false); renderComing(); renderUpdates(); upCounts(); agCounts();
+    // the tab that's open
+    if (HUB_TAB === 'assignments') agRender(false);
+    else if (HUB_TAB === 'grades') gdRender(false);
+    else if (HUB_TAB === 'updates') upFeed(false);
+    else if (HUB_TAB === 'materials') {
+      const m = MP.file && MATERIALS.find(x => x.id === MP.file);
+      if (m && (m.kind === 'assignment' || m.kind === 'test')) {   // an assignment's page: its status and facts, and Turn in's box
+        const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg');
+        const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m);
+        if (ti && !tiSending) tiRender();
+      } else mpRender(false);
+    }
+  });
   applyCourseLook(); upCounts(); renderPins(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderComing(); renderGraded(); renderUpdates(); setGView(GVIEW, true); ntInit(); mpStats(); agCounts();
   if (location.hash.startsWith('#materials') || location.hash.startsWith('#assignments') || location.hash.startsWith('#grades') || location.hash.startsWith('#updates') || location.hash.startsWith('#members')) mpFromHash();
   renderFilters(); renderList();

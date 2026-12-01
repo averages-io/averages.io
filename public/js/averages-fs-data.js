@@ -400,9 +400,12 @@
       if (u) sset('averages_extras_updates', JSON.stringify({ at: Date.now(), who: me.uid, data: u }));
       if (fl && Array.isArray(fl.files)) { filesAt = Date.now(); sset('averages_extras_fs_files', JSON.stringify({ at: Date.now(), who: me.uid, data: fl })); }
       var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl;
+      // the bundle changed: what's been turned in is asked again too (statuses come from it), on pages that use it
+      var sq = got[0] && ('submissions' in window.FSD.raw) && page !== 'files' ? subsQuery(b) : '';
+      return (sq ? getJSON('/data/submissions?' + sq).then(function (d) { raw.submissions = d; }, function () {}) : Promise.resolve()).then(function () {
       var fresh = window.FSA.adapt(raw), have = {};
-      // grades, work or posts changed: the page redraws with them (a quiet reload, below) so statuses and scores aren't stale
-      if (got[0] || u) pageRefreshSoon();
+      // grades, work or posts changed: the page updates in place (freshApply, below) so statuses and scores aren't stale
+      if (got[0] || u || sq) freshApply(fresh, raw);
       try { gradesMoved(window.FSD, fresh); } catch (e) { /* the numbers stay as they were */ }
       window.FSD.generatedAt = (got[0] && got[0].generatedAt) || new Date().toISOString(); syncShow();
       window.dispatchEvent(new CustomEvent('fs:synced'));
@@ -415,12 +418,13 @@
       if (!added.length) return;
       window.FSX.seen.ages(added); added.forEach(function (it) { window.FSD.NT.push(it); });
       window.dispatchEvent(new CustomEvent('fs:notis', { detail: { added: added } }));
+      });
     }).catch(function () { /* try again next time */ }).then(function () { notisBusy = false; });
   }
-  // A background check that brought something new reloads the page from what it just saved, so what's on screen
-  // matches (a status, a score, a new post), the same as Sync does. It waits while the student is busy: typing, a
-  // popup or menu open, or a new-notification card still showing. The scroll position comes back after the reload.
-  var refreshWanted = 0;
+  // A background check that brought something new updates the page where it is, with no reload: the data the page
+  // holds is refilled in place (the same arrays and objects, so the page's own lists see it), each page redraws the
+  // parts that changed (its 'fs:fresh' listener), and the rows that changed light up for a moment. It waits while
+  // the student is busy: typing, a popup or menu open, text selected, or a new-notification card still showing.
   function pageBusy() {
     var a = document.activeElement;
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (a.value || a.isContentEditable || a.tagName === 'SELECT')) return true;
@@ -430,27 +434,58 @@
     var sel = window.getSelection && window.getSelection(); if (sel && String(sel).trim()) return true;
     return false;
   }
-  function pageRefreshSoon() { if (!refreshWanted) refreshWanted = Date.now(); setTimeout(pageRefreshTry, 6000); }
-  function pageRefreshTry() {
-    if (!refreshWanted) return;
-    if (document.visibilityState === 'visible' && pageBusy()) { setTimeout(pageRefreshTry, 5000); return; }
-    refreshWanted = 0;
-    // what the page asked for besides the bundle (a class's gradebook, turned-in work) is asked again too
-    try { for (var i = SS.length - 1; i >= 0; i--) { var k = SS.key(i); if (k && /^averages_extras_(gradebook_|fs_subs_|submissions)/.test(k)) SS.removeItem(k); } } catch (e) { /* off */ }
-    var sc = document.getElementById('scroller');
-    sset('averages_fs_keep_scroll', JSON.stringify({ at: location.pathname + location.search + location.hash, y: sc ? sc.scrollTop : 0, w: window.scrollY || 0 }));
-    window.location.reload();
+  var freshQ = null, freshT = 0;
+  var sigA = function (a) { return [a.st, a.got, a.turned, a.marked, a.turnedLate, a.dueAt, a.t].join('|'); }, sigW = function (w) { return [w.got, w.missing, w.of].join('|'); };
+  /** What the page shows now, to tell what changed: taken when the check comes back (the bell's own update moves the class grades right after). */
+  function freshSnap(D) {
+    var o = { a: {}, w: {}, c: {}, u: {} };
+    (D.ASG || []).forEach(function (a) { o.a[a.c + ':' + a.id] = sigA(a); });
+    (D.WORK || []).forEach(function (w) { o.w[w.c + ':' + w.id] = sigW(w); });
+    (D.CLASSES || []).forEach(function (c) { o.c[c.id] = c.pct; });
+    (D.updates || []).forEach(function (u) { o.u[u.id] = 1; });
+    return o;
   }
-  window.addEventListener('fs:ready', function () {
-    var k = sget('averages_fs_keep_scroll'); if (!k) return; sdel('averages_fs_keep_scroll');
-    try { k = JSON.parse(k); } catch (e) { return; }
-    if (!k || k.at !== location.pathname + location.search + location.hash) return;
-    // again and again for 3 seconds while the page fills in and settles (it can move itself as it lands), until the
-    // student scrolls or clicks
-    var mine = true, stop = function () { mine = false; };
-    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (e) { window.addEventListener(e, stop, { once: true, capture: true }); });
-    [150, 500, 900, 1400, 2000, 3000].forEach(function (t) { setTimeout(function () { if (!mine) return; var sc = document.getElementById('scroller'); if (sc && k.y) sc.scrollTop = k.y; if (k.w) window.scrollTo(0, k.w); }, t); });
-  });
+  function freshApply(fresh, raw) { freshQ = { fresh: fresh, raw: raw, snap: freshQ ? freshQ.snap : freshSnap(window.FSD) }; clearTimeout(freshT); freshT = setTimeout(freshTry, 400); }
+  /** The same array or object, refilled with what's new: whatever the page took from it keeps pointing at it. */
+  function refill(old, now) {
+    if (Array.isArray(old) && Array.isArray(now)) { old.length = 0; Array.prototype.push.apply(old, now); return old; }
+    if (old && now && typeof old === 'object' && typeof now === 'object' && !Array.isArray(old) && !Array.isArray(now)) { Object.keys(old).forEach(function (k) { delete old[k]; }); Object.assign(old, now); return old; }
+    return now;
+  }
+  function freshTry() {
+    if (!freshQ || !window.FSD) return;
+    if (document.visibilityState === 'visible' && pageBusy()) { clearTimeout(freshT); freshT = setTimeout(freshTry, 3000); return; }
+    var q = freshQ, D = window.FSD, F = q.fresh; freshQ = null;
+    var oldA = q.snap.a, oldW = q.snap.w, oldC = q.snap.c, oldU = q.snap.u;
+    Object.keys(F).forEach(function (k) { if (k === 'me' || k === 'fmt') return; D[k] = refill(D[k], F[k]); });
+    D.raw = q.raw;
+    var ch = { asg: [], work: [], classes: [], updates: [] };
+    (D.ASG || []).forEach(function (a) { if (oldA[a.c + ':' + a.id] !== sigA(a)) ch.asg.push(String(a.id)); });
+    (D.WORK || []).forEach(function (w) { if (oldW[w.c + ':' + w.id] !== sigW(w)) ch.work.push(String(w.id)); });
+    (D.CLASSES || []).forEach(function (c) { if (oldC[c.id] !== c.pct) ch.classes.push(String(c.id)); });
+    (D.updates || []).forEach(function (u) { if (!oldU[u.id]) ch.updates.push(String(u.id)); });
+    if (!ch.asg.length && !ch.work.length && !ch.classes.length && !ch.updates.length) return;
+    try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
+    requestAnimationFrame(function () { requestAnimationFrame(function () { freshFlash(ch); }); });
+  }
+  // the rows that changed glow once (each page's rows carry their assignment, class or post in a data- attribute)
+  var FLASH_SEL = { asg: ['data-asgo', 'data-agopen', 'data-matgo', 'data-mpopen', 'data-gw', 'data-rgw', 'data-gdopen', 'data-ti', 'data-due'], work: ['data-gw', 'data-rgw', 'data-gdopen', 'data-matgo', 'data-agopen', 'data-asgo'], classes: ['data-gc', 'data-cropen', 'data-c'], updates: ['data-upid', 'data-up', 'data-feed'] };
+  var FLASH_OPEN = { asg: 'due:', work: 'graded:', classes: 'class:', updates: 'update:' };   // Home's rows: data-open="<what>:<id>"
+  function freshFlash(ch) {
+    if (document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var done = [];
+    Object.keys(FLASH_SEL).forEach(function (kind) {
+      (ch[kind] || []).forEach(function (id) {
+        var esc = String(id).replace(/["\\]/g, '');
+        FLASH_SEL[kind].forEach(function (attr) {
+          [].forEach.call(document.querySelectorAll('[' + attr + '="' + esc + '"], [data-open="' + FLASH_OPEN[kind] + esc + '"]'), function (el) {
+            if (done.indexOf(el) >= 0 || !el.getClientRects().length || !el.animate) return; done.push(el);
+            el.animate([{ boxShadow: 'inset 0 0 0 2px color-mix(in srgb, var(--accent, #e5484d) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent, #e5484d) 14%, transparent)' }, { boxShadow: 'inset 0 0 0 2px transparent, 0 0 0 4px transparent' }], { duration: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+          });
+        });
+      });
+    });
+  }
   // the "Synced … ago" button on every page: after each refresh, and once a minute so its minutes count up
   function syncShow() {
     var l = document.getElementById('syncLabel'), b = document.getElementById('refresh'); if (!l || !window.FSX || !window.FSX.synced) return;
@@ -1063,6 +1098,11 @@
   var FSX = window.FSX = {
     API: API,
     turninTimes: turninTimes,
+    /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
+    freshClasses: function (map) {
+      var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'dir', 'updated'];
+      ((window.FSD && window.FSD.CLASSES) || []).forEach(function (f) { var c = map && map[f.id]; if (c && c !== f) KEYS.forEach(function (k) { if (k in f) c[k] = f[k]; }); });
+    },
     turninKnown: function (k) { return tiLoad()[k]; },
     page: page,
     course: courseQ,

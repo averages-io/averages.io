@@ -3797,13 +3797,14 @@
   const WEEKS = FSD.WEEKS;   // the last 8 weeks (each class's trend has a grade for each, worked out from its gradebook)
   // classes with nothing graded yet stay out of the overall average (they'd count as 0%)
   const AVG_OF = CLASSES.filter(c => !c.none);
-  const avg = AVG_OF.length ? AVG_OF.reduce((t, c) => t + c.pct, 0) / AVG_OF.length : 0;
+  const avgOf = () => AVG_OF.length ? AVG_OF.reduce((t, c) => t + c.pct, 0) / AVG_OF.length : 0;
+  let avg = avgOf();
   // The overall chart, one point per graded assignment (it was one per week, so a week with grades in
   // every class was a single point and the line looked flat). Every class's grades are replayed in the order they
   // were graded, and after each one the overall grade is the average of every class's grade at that moment. A class
   // counts at its first grade from the start (so its first grade isn't read as the overall jumping), a class with a
   // grade but no gradebook to replay stays at that grade, and the line ends at the overall grade shown above it.
-  const EV = (() => {
+  const evBuild = () => {
     const S = AVG_OF.map(c => c.steps && c.steps.length ? c.steps : null), at = (i, k) => S[i][k].at || 0;
     const held = AVG_OF.map((c, i) => S[i] ? S[i][0].v : c.pct), pos = AVG_OF.map(() => 0), out = [];
     for (;;) {
@@ -3815,12 +3816,13 @@
     }
     if (out.length) out[out.length - 1].v = avg;
     return out;
-  })();
+  };
+  const EV = evBuild();
   const OVERALL = EV.map(e => e.v);
   // The chart: one point per day, each the overall grade at the
   // end of that day, after all of its grades. A grade with no date stays with the day before it. The class pages keep
   // their per-assignment charts; "over the last 2 grades" above still counts grades.
-  const DAYS = (() => {
+  const daysBuild = () => {
     const out = [];
     EV.forEach(e => {
       const at = e.x.at || 0, key = at ? new Date(at).toDateString() : (out.length ? out[out.length - 1].key : 'x');
@@ -3829,7 +3831,8 @@
       else out.push({ key, on: e.on, t: at ? new Date(at).setHours(0, 0, 0, 0) : 0, v: e.v, each: e.each, grades: [e] });
     });
     return out;
-  })();
+  };
+  const DAYS = daysBuild();
   const DAYV = DAYS.map(d => d.v);
   const GPTS = { 'A+': 4, A: 4, 'A-': 3.7, 'B+': 3.3, B: 3, 'B-': 2.7, 'C+': 2.3, C: 2, 'C-': 1.7, 'D+': 1.3, D: 1, 'D-': .7, F: 0 };
   // the student's GPA scale and class levels (Edit scale, public/js/averages-gpa.js), the usual 4.0 scale without it
@@ -4199,6 +4202,14 @@
   }
   let loading = false, spin = null;
   $('syncLabel').textContent = FSX.synced(); $('refresh').setAttribute('aria-label', 'Refresh your grades. ' + FSX.synced() + '.');
+  // a background check brought new grades: the numbers, chart and lists take them where they are (averages-fs-data.js freshTry)
+  addEventListener('fs:fresh', () => {
+    FSX.freshClasses(C);
+    const put = (a, b) => { a.length = 0; a.push(...b); };
+    put(AVG_OF, CLASSES.filter(c => !c.none)); avg = avgOf();
+    put(EV, evBuild()); put(OVERALL, EV.map(e => e.v)); put(DAYS, daysBuild()); put(DAYV, DAYS.map(d => d.v));
+    grMeta(); grSum(false); grList(false); grRecent(); grMoves();
+  });
   function syncRun(first) {
     if (loading) return; loading = true;
     const S = FSX.sync(first);
