@@ -4203,9 +4203,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   // the projected grade: same numbers and chart as the predicted-grade popup on Home
   // the projected grade (Schoology's numbers and the bundle's projection), and the last few graded assignments behind it
-  const PROJ = { predictedPct: Math.round((ME.predictedPct || ME.pct) * 10) / 10, items: WORK.filter(x => !x.missing && x.of > 0 && typeof x.got === 'number').slice(0, 5).reverse()
-    .map(x => ({ t: x.n, got: x.got, of: x.of, date: x.at ? FSD.fmt.shortDate(x.at) : '' })) };
-  PROJ.points = PROJ.items.map(a => Math.round(a.got / a.of * 100)); PROJ.dates = PROJ.items.map(a => a.date); PROJ.names = PROJ.items.map(a => a.t);
+  const PROJ = {};
+  // the projected grade and the scores it comes from (made again when new grades come in: fs:fresh below)
+  const projBuild = () => {
+    PROJ.predictedPct = Math.round((ME.predictedPct || ME.pct) * 10) / 10;
+    PROJ.items = WORK.filter(x => !x.missing && x.of > 0 && typeof x.got === 'number').slice(0, 5).reverse().map(x => ({ t: x.n, got: x.got, of: x.of, date: x.at ? FSD.fmt.shortDate(x.at) : '' }));
+    PROJ.points = PROJ.items.map(a => Math.round(a.got / a.of * 100)); PROJ.dates = PROJ.items.map(a => a.date); PROJ.names = PROJ.items.map(a => a.t);
+  };
+  projBuild();
   function gradeChart(c) {
     const sameDay = new Set(c.dates).size < c.dates.length, nm = t => { const w = String(t || '').split(/[:\-–]/)[0].trim(); return w.length > 7 ? w.slice(0, 6).trim() + '…' : w; };
     const labels = (sameDay && c.names && c.names.length === c.dates.length ? c.names.map(nm) : c.dates).concat(['Proj.']), values = c.points.concat([c.predictedPct]);
@@ -6743,9 +6748,10 @@ window.AveragesHelp = {
   }
   // The chart is the class grade after each graded assignment, not week by week: each point is where that
   // assignment took your overall grade (averages-fs-data.js gradeSteps). Labels: the graded date and the assignment.
-  const GD_STEPS = ((FSD.C && FSD.C[ME.id]) || ME).steps || [];
-  const GD_WEEKS = GD_STEPS.map(x => x.at ? FSD.fmt.shortDate(x.at) : '');
-  const GD_TREND = GD_STEPS.map(x => x.v);
+  const GD_STEPS = [], GD_WEEKS = [], GD_TREND = [];
+  // the class grade after each assignment, for the Grades tab's chart (made again when new grades come in)
+  const gdSteps = () => { const st = ((FSD.C && FSD.C[ME.id]) || ME).steps || []; [GD_STEPS, GD_WEEKS, GD_TREND].forEach(a => { a.length = 0; }); st.forEach(x => { GD_STEPS.push(x); GD_WEEKS.push(x.at ? FSD.fmt.shortDate(x.at) : ''); GD_TREND.push(x.v); }); };
+  gdSteps();
   const GD_CAT = m => m.cat || '';
   const GD_ICON = new Proxy({}, { get: (_, n) => catIcon(String(n)) });   // each category's emoji, from its name
   const GD = { type: 'all' };
@@ -7565,7 +7571,8 @@ window.AveragesHelp = {
   // A background check brought new grades, statuses or posts (averages-fs-data.js freshTry): every list on the page takes
   // them where it is. What this page learned on its own stays: descriptions, turn-ins loaded from Schoology, and work
   // just turned in here that Schoology hasn't caught up on.
-  addEventListener('fs:fresh', () => {
+  addEventListener('fs:fresh', e => {
+    const ch = (e && e.detail) || {};
     FSX.freshClasses(C);
     const put = (a, b) => { a.length = 0; a.push(...b); };
     put(GB, ((FSD.gradebook[ME.id] || {}).categories || []));
@@ -7580,18 +7587,30 @@ window.AveragesHelp = {
     put(CATS, (FSD.CATS[ME.id] || []).map(([n, wt, pc]) => [n, wt, pc]));
     put(GRADED, WORK.filter(x => !x.missing).slice(0, 6).map(x => ({ id: String(x.id), on: x.on, note: x.note, fresh: !!x.fresh })));
     put(UPD, updBuild());
+    projBuild(); gdSteps();
     // the overview
-    renderGraded(); renderPins(); renderList(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderWbar(false); renderComing(); renderUpdates(); upCounts(); agCounts();
+    renderGraded(); renderPins(); renderList(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderWbar(false); renderComing(); renderUpdates(); upCounts(); agCounts(); renderSide();
+    if (GVIEW === 'proj') renderProj(false);
     // the tab that's open
     if (HUB_TAB === 'assignments') agRender(false);
     else if (HUB_TAB === 'grades') gdRender(false);
     else if (HUB_TAB === 'updates') upFeed(false);
     else if (HUB_TAB === 'materials') {
       const m = MP.file && MATERIALS.find(x => x.id === MP.file);
-      if (m && (m.kind === 'assignment' || m.kind === 'test')) {   // an assignment's page: its status and facts, and Turn in's box
-        const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg');
-        const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m);
-        if (ti && !tiSending) tiRender();
+      if (m && (m.kind === 'assignment' || m.kind === 'test')) {
+        // an assignment's page: drawn again with what changed, unless work is being added to its Turn in (then only
+        // its status and facts, so nothing picked is lost)
+        if (!tiSending && !(DRAFT[m.id] && DRAFT[m.id].length)) { const y = $('scroller').scrollTop; mpRender(false); $('scroller').scrollTop = y; }
+        else {
+          const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg');
+          const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m);
+          if (ti && !tiSending) tiRender();
+        }
+        // this assignment changed: its status and facts light up, and a changed score pops in again
+        if ((ch.asg || []).concat(ch.work || []).includes(String(m.id))) requestAnimationFrame(() => {
+          FSX.glow(document.querySelector('#mpBox .mp-vstatus .fst')); FSX.glow(document.querySelector('#mpBox .aw-facts'));
+          if ((ch.regraded || []).includes(String(m.id))) { const g = document.querySelector('#mpBox .mp-vstatus .fst.f-gr'); if (g) FSX.pop(g); }
+        });
       } else mpRender(false);
     }
   });

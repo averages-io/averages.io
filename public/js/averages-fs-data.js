@@ -438,14 +438,14 @@
   var sigA = function (a) { return [a.st, a.got, a.turned, a.marked, a.turnedLate, a.dueAt, a.t].join('|'); }, sigW = function (w) { return [w.got, w.missing, w.of].join('|'); };
   /** What the page shows now, to tell what changed: taken when the check comes back (the bell's own update moves the class grades right after). */
   function freshSnap(D) {
-    var o = { a: {}, w: {}, c: {}, u: {} };
+    var o = { a: {}, w: {}, g: {}, c: {}, u: {} };
     (D.ASG || []).forEach(function (a) { o.a[a.c + ':' + a.id] = sigA(a); });
-    (D.WORK || []).forEach(function (w) { o.w[w.c + ':' + w.id] = sigW(w); });
+    (D.WORK || []).forEach(function (w) { o.w[w.c + ':' + w.id] = sigW(w); if (typeof w.got === 'number' && !w.missing) o.g[w.c + ':' + w.id] = w.got + '/' + w.of; });
     (D.CLASSES || []).forEach(function (c) { o.c[c.id] = c.pct; });
     (D.updates || []).forEach(function (u) { o.u[u.id] = 1; });
     return o;
   }
-  function freshApply(fresh, raw) { freshQ = { fresh: fresh, raw: raw, snap: freshQ ? freshQ.snap : freshSnap(window.FSD) }; clearTimeout(freshT); freshT = setTimeout(freshTry, 400); }
+  function freshApply(fresh, raw) { freshQ = { fresh: fresh, raw: raw, snap: freshQ ? freshQ.snap : freshSnap(window.FSD) }; clearTimeout(freshT); freshT = setTimeout(freshTry, 700); }   // after a class grade's roll (560 ms) has finished
   /** The same array or object, refilled with what's new: whatever the page took from it keeps pointing at it. */
   function refill(old, now) {
     if (Array.isArray(old) && Array.isArray(now)) { old.length = 0; Array.prototype.push.apply(old, now); return old; }
@@ -459,17 +459,47 @@
     var oldA = q.snap.a, oldW = q.snap.w, oldC = q.snap.c, oldU = q.snap.u;
     Object.keys(F).forEach(function (k) { if (k === 'me' || k === 'fmt') return; D[k] = refill(D[k], F[k]); });
     D.raw = q.raw;
-    var ch = { asg: [], work: [], classes: [], updates: [] };
+    var ch = { asg: [], work: [], classes: [], updates: [], regraded: [] };
+    // a score that changed on work that was already graded: its grade sticker pops again (a first grade drops in on its own)
+    (D.WORK || []).forEach(function (w) { var was = q.snap.g[w.c + ':' + w.id]; if (was && typeof w.got === 'number' && !w.missing && was !== w.got + '/' + w.of) ch.regraded.push(String(w.id)); });
     (D.ASG || []).forEach(function (a) { if (oldA[a.c + ':' + a.id] !== sigA(a)) ch.asg.push(String(a.id)); });
     (D.WORK || []).forEach(function (w) { if (oldW[w.c + ':' + w.id] !== sigW(w)) ch.work.push(String(w.id)); });
     (D.CLASSES || []).forEach(function (c) { if (oldC[c.id] !== c.pct) ch.classes.push(String(c.id)); });
     (D.updates || []).forEach(function (u) { if (!oldU[u.id]) ch.updates.push(String(u.id)); });
     if (!ch.asg.length && !ch.work.length && !ch.classes.length && !ch.updates.length) return;
     try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
+    sideFresh(ch.classes, q.snap.c);
     requestAnimationFrame(function () { requestAnimationFrame(function () { freshFlash(ch); }); });
   }
   // the rows that changed glow once (each page's rows carry their assignment, class or post in a data- attribute)
   var FLASH_SEL = { asg: ['data-asgo', 'data-agopen', 'data-matgo', 'data-mpopen', 'data-gw', 'data-rgw', 'data-gdopen', 'data-ti', 'data-due'], work: ['data-gw', 'data-rgw', 'data-gdopen', 'data-matgo', 'data-agopen', 'data-asgo'], classes: ['data-gc', 'data-cropen', 'data-c'], updates: ['data-upid', 'data-up', 'data-feed'] };
+  /** The sidebar's classes (every page draws them once): a class whose grade moved shows the new letter and percent. */
+  function sideFresh(ids, was) {
+    (ids || []).forEach(function (id) {
+      var c = window.FSD.C && window.FSD.C[id]; if (!c || c.none) return;
+      [].forEach.call(document.querySelectorAll('#sideClasses a'), function (a) {
+        if ((a.getAttribute('data-go') || a.getAttribute('href') || '').indexOf('course=' + encodeURIComponent(id)) < 0) return;
+        var L = letterOf(c.pct), P = c.pct.toFixed(1) + '%', g = a.querySelector('.g'), sm = g && g.querySelector('small');
+        a.title = a.title.replace(/ · [^·]*$/, ' · ' + L + ' ' + P);
+        if (!g || !sm) return;
+        if (g.firstChild && g.firstChild.nodeType === 3) g.firstChild.nodeValue = L;
+        g.classList.remove('ga', 'gb', 'gc', 'gd'); g.classList.add(c.pct >= 90 ? 'ga' : c.pct >= 80 ? 'gb' : c.pct >= 70 ? 'gc' : 'gd');
+        if (window.AveragesLive && window.AveragesLive.roll && was && was[id] != null) window.AveragesLive.roll(sm, sm.textContent, P, c.pct > was[id]);
+        if (sm.textContent !== P && !sm.querySelector('.av-roll')) sm.textContent = P;
+      });
+    });
+  }
+  /** One soft outline that fades: something on the page just changed. */
+  function glow(el) {
+    if (!el || !el.animate || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate([{ boxShadow: 'inset 0 0 0 2px color-mix(in srgb, var(--accent, #e5484d) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent, #e5484d) 14%, transparent)' }, { boxShadow: 'inset 0 0 0 2px transparent, 0 0 0 4px transparent' }], { duration: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+  }
+  /** A grade sticker drops in again, the way a first grade does (fstDrop): its score changed. */
+  function pop(st) {
+    var t = st && (st.querySelector('.fgl') || st);
+    if (!t || !t.animate || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    t.animate([{ transform: 'translateY(-8px) rotate(-16deg) scale(.5)', opacity: 0 }, { opacity: 1, offset: .6 }, {}], { duration: 550, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
+  }
   var FLASH_OPEN = { asg: 'due:', work: 'graded:', classes: 'class:', updates: 'update:' };   // Home's rows: data-open="<what>:<id>"
   function freshFlash(ch) {
     if (document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -480,7 +510,8 @@
         FLASH_SEL[kind].forEach(function (attr) {
           [].forEach.call(document.querySelectorAll('[' + attr + '="' + esc + '"], [data-open="' + FLASH_OPEN[kind] + esc + '"]'), function (el) {
             if (done.indexOf(el) >= 0 || !el.getClientRects().length || !el.animate) return; done.push(el);
-            el.animate([{ boxShadow: 'inset 0 0 0 2px color-mix(in srgb, var(--accent, #e5484d) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent, #e5484d) 14%, transparent)' }, { boxShadow: 'inset 0 0 0 2px transparent, 0 0 0 4px transparent' }], { duration: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+            glow(el);
+            if (ch.regraded.indexOf(String(id)) >= 0) [].forEach.call(el.querySelectorAll('.fst.f-gr'), pop);
           });
         });
       });
@@ -1098,6 +1129,8 @@
   var FSX = window.FSX = {
     API: API,
     turninTimes: turninTimes,
+    glow: glow,
+    pop: pop,
     /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
     freshClasses: function (map) {
       var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'dir', 'updated'];
