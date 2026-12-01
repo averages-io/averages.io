@@ -390,22 +390,26 @@
     var me = window.FSD.me || {}; if (!me.uid) return;
     notisBusy = true; notisAt = Date.now();
     var tz = zone(), withFiles = Date.now() - filesAt >= FILES_EVERY || !(window.FSD.raw && window.FSD.raw.files);
+    // Messages and Home show the conversations themselves: those pages ask for the inbox too, so new messages come in
+    var withMsgs = (page === 'messages' || page === 'home') && window.FSD.raw && ('messages' in window.FSD.raw);
     Promise.all([getFresh('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : '')), getFresh('updates', '/data/updates').catch(function () { return null; }),
-      withFiles ? getJSON('/data/files').catch(function () { return null; }) : null]).then(function (got) {
-      var b = got[0], u = got[1], fl = got[2];
+      withFiles ? getJSON('/data/files').catch(function () { return null; }) : null, withMsgs ? getJSON('/messages').catch(function () { return null; }) : null]).then(function (got) {
+      var b = got[0], u = got[1], fl = got[2], ms = got[3] && Array.isArray(got[3].CONVERSATIONS) && convSig(got[3]) !== convSig(window.FSD.raw.messages) ? got[3] : null;
+      if (ms) sset('averages_extras_messages', JSON.stringify({ at: Date.now(), z: zone(), who: me.uid, data: ms }));
+      if (!b && !u && ms && !(fl && Array.isArray(fl.files))) { window.FSD.generatedAt = new Date().toISOString(); syncShow(); freshApply(window.FSA.adapt(Object.assign({}, window.FSD.raw, { messages: ms })), Object.assign({}, window.FSD.raw, { messages: ms })); return; }
       // nothing new from Schoology (or only the files): no rebuilding, the page just says it checked
       if (!b && !u && !(fl && Array.isArray(fl.files))) { window.FSD.generatedAt = new Date().toISOString(); syncShow(); return; }
       b = b || window.FSD.raw.bundle;
       if (got[0]) sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b }));
       if (u) sset('averages_extras_updates', JSON.stringify({ at: Date.now(), who: me.uid, data: u }));
       if (fl && Array.isArray(fl.files)) { filesAt = Date.now(); sset('averages_extras_fs_files', JSON.stringify({ at: Date.now(), who: me.uid, data: fl })); }
-      var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl;
+      var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl; if (ms) raw.messages = ms;
       // the bundle changed: what's been turned in is asked again too (statuses come from it), on pages that use it
       var sq = got[0] && ('submissions' in window.FSD.raw) && page !== 'files' ? subsQuery(b) : '';
       return (sq ? getJSON('/data/submissions?' + sq).then(function (d) { raw.submissions = d; }, function () {}) : Promise.resolve()).then(function () {
       var fresh = window.FSA.adapt(raw), have = {};
       // grades, work or posts changed: the page updates in place (freshApply, below) so statuses and scores aren't stale
-      if (got[0] || u || sq) freshApply(fresh, raw);
+      if (got[0] || u || sq || ms) freshApply(fresh, raw);
       try { gradesMoved(window.FSD, fresh); } catch (e) { /* the numbers stay as they were */ }
       window.FSD.generatedAt = (got[0] && got[0].generatedAt) || new Date().toISOString(); syncShow();
       window.dispatchEvent(new CustomEvent('fs:synced'));
@@ -435,10 +439,13 @@
     return false;
   }
   var freshQ = null, freshT = 0;
+  /** Each conversation's newest message (when, and who's unread), to tell a new message from none: { id: 'at|unread' }. */
+  function convMap(m) { var o = {}; ((m && m.CONVERSATIONS) || []).forEach(function (t) { if (t && t.id) o[t.id] = (t.at || 0) + '|' + (t.unread ? 1 : 0) + '|' + (t.preview || ''); }); return o; }
+  function convSig(m) { var o = convMap(m); return Object.keys(o).sort().map(function (k) { return k + ':' + o[k]; }).join(','); }
   var sigA = function (a) { return [a.st, a.got, a.turned, a.marked, a.turnedLate, a.dueAt, a.t].join('|'); }, sigW = function (w) { return [w.got, w.missing, w.of].join('|'); };
   /** What the page shows now, to tell what changed: taken when the check comes back (the bell's own update moves the class grades right after). */
   function freshSnap(D) {
-    var o = { a: {}, w: {}, g: {}, c: {}, u: {} };
+    var o = { a: {}, w: {}, g: {}, c: {}, u: {}, m: convMap(D.raw && D.raw.messages) };
     (D.ASG || []).forEach(function (a) { o.a[a.c + ':' + a.id] = sigA(a); });
     (D.WORK || []).forEach(function (w) { o.w[w.c + ':' + w.id] = sigW(w); if (typeof w.got === 'number' && !w.missing) o.g[w.c + ':' + w.id] = w.got + '/' + w.of; });
     (D.CLASSES || []).forEach(function (c) { o.c[c.id] = c.pct; });
@@ -459,14 +466,16 @@
     var oldA = q.snap.a, oldW = q.snap.w, oldC = q.snap.c, oldU = q.snap.u;
     Object.keys(F).forEach(function (k) { if (k === 'me' || k === 'fmt') return; D[k] = refill(D[k], F[k]); });
     D.raw = q.raw;
-    var ch = { asg: [], work: [], classes: [], updates: [], regraded: [] };
+    var ch = { asg: [], work: [], classes: [], updates: [], regraded: [], msgs: [] };
+    // conversations that are new, or have something new in them
+    var nowM = convMap(q.raw && q.raw.messages); Object.keys(nowM).forEach(function (id) { if (q.snap.m[id] !== nowM[id]) ch.msgs.push(id); });
     // a score that changed on work that was already graded: its grade sticker pops again (a first grade drops in on its own)
     (D.WORK || []).forEach(function (w) { var was = q.snap.g[w.c + ':' + w.id]; if (was && typeof w.got === 'number' && !w.missing && was !== w.got + '/' + w.of) ch.regraded.push(String(w.id)); });
     (D.ASG || []).forEach(function (a) { if (oldA[a.c + ':' + a.id] !== sigA(a)) ch.asg.push(String(a.id)); });
     (D.WORK || []).forEach(function (w) { if (oldW[w.c + ':' + w.id] !== sigW(w)) ch.work.push(String(w.id)); });
     (D.CLASSES || []).forEach(function (c) { if (oldC[c.id] !== c.pct) ch.classes.push(String(c.id)); });
     (D.updates || []).forEach(function (u) { if (!oldU[u.id]) ch.updates.push(String(u.id)); });
-    if (!ch.asg.length && !ch.work.length && !ch.classes.length && !ch.updates.length) return;
+    if (!ch.asg.length && !ch.work.length && !ch.classes.length && !ch.updates.length && !ch.msgs.length) return;
     try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
     sideFresh(ch.classes, q.snap.c);
     requestAnimationFrame(function () { requestAnimationFrame(function () { freshFlash(ch); }); });
