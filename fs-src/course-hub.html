@@ -2219,6 +2219,10 @@
   /* Edit in Canva / Google Drive: makes your own copy to work on, which waits in Drafts */
   .aw-edit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--field); font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; transition: background-color .15s ease; }
   .aw-edit:hover { background: var(--panel); }
+  /* the app picked in Settings first, with the others one tap away */
+  .aw-esplit { display: flex; gap: 4px; }
+  .aw-esplit > .aw-edit:first-child { flex: 1; min-width: 0; }
+  .aw-esplit > .aw-emore { width: 32px; flex: none; padding: 0; }
   .aw-edit .ti-mark { width: 16px; height: 16px; }
   .aw-edit > svg.i { width: 14px; height: 14px; color: var(--muted); }
   .aw-edit[aria-busy="true"] { color: var(--muted); cursor: default; }
@@ -6113,6 +6117,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const MP_IMG = /^(png|jpe?g|gif|webp)$/i, MP_VIEW = /^(pdf|png|jpe?g|gif|webp|txt|mp3|m4a|wav|mp4|webm|mov)$/i;
   const mpX = m => (mpExt(m) || '').toLowerCase();
   function mpPaper(m) {
+    if (!FSX.prev.on()) return `<span class="mp-ti">${fileIco(m.name, 40)}</span>`;   // Settings › File previews off: icons only
     if (MP_IMG.test(mpX(m)) && m.f) return `<span class="mp-ti"><img src="${esc(FSX.fileUrl(m.f, true))}" alt="" loading="lazy"></span>`;
     // a PDF's first page, drawn when it comes into view (FSX.prev.thumbs); its icon until then
     if (mpX(m) === 'pdf' && m.f) return `<span class="mp-ti" data-pthumb="${esc(FSX.fileUrl(m.f, true))}">${fileIco(m.name, 40)}</span>`;
@@ -6564,6 +6569,9 @@ window.AveragesHelp = {
   function awEditBtn(m, f) {
     const apps = editApps(f); if (!apps.length) return '';
     if (apps.length === 1) { const k = apps[0], d = draftOf(m, f, k); return `<button class="aw-edit" data-awedit="${k}" data-awfile="${f.id}">${srcMark(k)}<span>${d ? 'Open your draft' : `Edit in ${SOURCES[k].name}`}</span></button>`; }
+    // Settings › Open Word, PowerPoint and Excel files in: that app first (Canva unless another is picked), the rest in the menu
+    const pref = (() => { try { const v = localStorage.getItem('averages_default_editor'); return v === 'gdrive' ? 'drive' : v === 'onedrive' ? 'onedrive' : 'canva'; } catch (_) { return 'canva'; } })();
+    if (apps.includes(pref)) { const d = draftOf(m, f, pref); return `<div class="aw-esplit"><button class="aw-edit" data-awedit="${pref}" data-awfile="${f.id}">${srcMark(pref)}<span>${d ? 'Open your draft' : `Edit in ${SOURCES[pref].name}`}</span></button><button class="aw-edit aw-emore" data-awemenu="${f.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Edit in another app" title="Edit in another app">${ico('down')}</button></div>`; }
     return `<button class="aw-edit" data-awemenu="${f.id}" aria-haspopup="menu" aria-expanded="false"><span>Edit in</span>${apps.map(srcMark).join('')}${ico('down')}</button>`;
   }
   function awDraftsHTML(m) {
@@ -6573,7 +6581,7 @@ window.AveragesHelp = {
       <button class="btn sm" data-awdopen="${d.id}">Open</button>${!canTurn ? '' : inTurn(d) ? `<span class="aw-dtag">${ico('ok')}In your turn in</span>` : `<button class="btn sm primary" data-awdturn="${d.id}">${ico('upload')}Turn in</button>`}<button class="ti-x" data-awdrm="${d.id}" aria-label="Remove ${esc(d.name)} from Drafts">${ico('x')}</button></div>`).join('')}</div></div>`;
   }
   function awDraftsDraw() { const box = $('awDrafts'), m = box && MATERIALS.find(x => x.id === box.dataset.aw); if (!m) return; awDraftsLoad(m); box.innerHTML = awDraftsHTML(m); (EDITS[m.id] || []).forEach(d => { d.fresh = false; }); }
-  function awAttDraw(m) { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), old = card.querySelector('.aw-edit'); if (!f || !old) return; old.outerHTML = awEditBtn(m, f); }); }
+  function awAttDraw(m) { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), old = card.querySelector('.aw-esplit') || card.querySelector('.aw-edit'); if (!f || !old) return; old.outerHTML = awEditBtn(m, f); }); }
   function awMakeDraft(m, f, k, extra) {
     (EDITS[m.id] || []).filter(x => (extra && extra.id && x.id === extra.id)).forEach(x => { EDITS[m.id] = EDITS[m.id].filter(y => y !== x); });
     const d = Object.assign({ id: 'd' + Date.now().toString(36), src: k, from: f.id, fromName: f.name, name: baseName(f.name), kind: k === 'canva' ? 'design' : EDIT_DRIVE[extOf(f.name)], when: 'Edited just now', fresh: true }, extra || {});

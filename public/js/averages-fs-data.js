@@ -1442,7 +1442,10 @@
         return fetch(url, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('http_' + r.status); return r.text(); }).then(function (t) { return t.length > 200000 ? t.slice(0, 200000) + '\n…' : t; });
       },
       /** Small first-page pictures for [data-pthumb="<url>"] boxes as they come into view, two at a time. */
+      /** Settings › File previews (filePreviews, on unless turned off): small pictures of files in lists and tiles. */
+      on: function () { return (lget('averages_settings_options') || {}).filePreviews !== false; },
       thumbs: function (root) {
+        if (!FSX.prev.on()) return;   // File previews off: the icons stay
         var els = (root || document).querySelectorAll('[data-pthumb]:not([data-pthumbed])'); if (!els.length) return;
         var draw = function (el) {
           el.setAttribute('data-pthumbed', '1');

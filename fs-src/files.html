@@ -3437,7 +3437,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
       <div class="quick-btns">
         <button class="ibtn hide-sm" data-toast="the Grades page" aria-label="Grades" data-tip="Grades"><svg class="i"><use href="#i-chart"/></svg></button>
         <button class="ibtn hide-sm" data-toast="the Calendar" aria-label="Calendar" data-tip="Calendar"><svg class="i"><use href="#i-cal"/></svg></button>
-        <button class="ibtn" data-toast="your files in Schoology, in a new tab" aria-label="Open your files in Schoology" data-tip="Open in Schoology"><svg class="i"><use href="#i-up"/></svg></button>
+        <button class="ibtn" id="flSgy" aria-label="Open your files in Schoology" data-tip="Open in Schoology"><svg class="i"><use href="#i-up"/></svg></button>
       </div>
     </div>
     <button class="me" id="meBtn" data-pop="me" aria-haspopup="dialog" aria-expanded="false" aria-label="Profile and settings"><span class="av" data-av></span><span class="gear" aria-hidden="true"><svg class="i"><use href="#i-gear-fill"/></svg></span></button>
@@ -4398,6 +4398,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const WHENS = [['day', 'Today', 1440], ['week', 'This week', 10080], ['month', 'This month', 43200]];
   const SORTS = [['edited', 'Last changed'], ['name', 'Name'], ['size', 'Size']];
   const FL = { naming: false, q: '', place: 'all', type: '', when: '', sort: store.get('fsfiles_sort') || 'edited', view: store.get('fsfiles_view') || 'grid', seen: new Set(store.get('fsfiles_seen') || []) };
+  // Open in Schoology: the class you're in (a class, or one of its teacher's folders), its materials; otherwise your
+  // course list, since Schoology keeps files in each course
+  $('flSgy').addEventListener('click', () => {
+    const c = FL.place.startsWith('c:') ? FL.place.slice(2) : FL.place.startsWith('t:') ? ((tFolder(FL.place.slice(2)) || [])[1] || '') : '';
+    FSX.newTab(FSX.schoology(c ? '/course/' + encodeURIComponent(c) + '/materials' : '/courses'));
+  });
   const isNew = f => f.isNew && !FL.seen.has(f.id);
   // a preview link that has run out (Google's and Canva's expire): drop it, the drawn preview under it shows
   document.addEventListener('error', e => { const t = e.target; if (!t || t.tagName !== 'IMG' || !t.hasAttribute('data-thumb-fallback')) return;
@@ -4418,14 +4424,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // a Word, PowerPoint or Excel file Schoology made a PDF copy of (the API says preview: true): drawn and shown from that copy
   // Settings › Appearance › Office files as PDFs (officePdfPreviews, on unless turned off): off keeps the drawn stand-in, and opening one goes to the original
   const OFFICE_PDF = (() => { try { return (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).officePdfPreviews !== false; } catch (_) { return true; } })();
+  // Settings › File previews: off keeps the drawn stand-in on every tile (no pictures of the files themselves)
+  const PREVIEWS = FSX.prev.on();
   const officePdf = f => OFFICE_PDF && (f.src === 'class' || f.src === 'turned') && f.raw && f.raw.preview === true && !/\.pdf$/i.test(f.name);
   const viewHref = f => f.src === 'turned' ? `${FSX.apiBase}/data/submission-file?section=${encodeURIComponent(f.raw.course)}&assignment=${encodeURIComponent(f.raw.assignment)}&revision=${encodeURIComponent(f.raw.revision)}&file=${encodeURIComponent(f.raw.id)}&view=1` : FSX.fileUrl(f.raw, true);
   const pdfCopyHref = f => viewHref(f).replace(/&view=1$/, '') + '&as=pdf';
   function thumb(f) {
-    if ((classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" data-pthumb="${esc(classPdf(f) ? viewHref(f) : pdfCopyHref(f))}"></span>`; }
-    if (f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned')) return `<img class="fl-img" src="${esc(viewHref(f))}" alt="" loading="lazy">`;
+    if (PREVIEWS && (classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" data-pthumb="${esc(classPdf(f) ? viewHref(f) : pdfCopyHref(f))}"></span>`; }
+    if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned')) return `<img class="fl-img" src="${esc(viewHref(f))}" alt="" loading="lazy">`;
     // Google Drive and Canva send their own preview picture; the drawn one stays under it in case the link has run out
-    if (f.item && f.item.thumb && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg" src="${esc(thumbAt(f.item.thumb, 480))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-thumb-fallback>`; }
+    if (PREVIEWS && f.item && f.item.thumb && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg" src="${esc(thumbAt(f.item.thumb, 480))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-thumb-fallback>`; }
     const c = C[f.c].color, h = hashOf(f.name), w = i => 34 + ((h >> (i * 3)) % 5) * 7, line = (x, y, l, o = .14) => `<rect x="${x}" y="${y}" width="${l}" height="4" rx="2" fill="#1f2230" opacity="${o}"/>`;
     const shadow = 'filter="drop-shadow(0 2px 3px rgba(20,21,31,.14))"';
     if (f.kind === 'doc') {

@@ -3332,7 +3332,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
       <div class="quick-btns">
         <button class="ibtn hide-sm" data-toast="the Grades page" aria-label="Grades" data-tip="Grades"><svg class="i"><use href="#i-chart"/></svg></button>
         <button class="ibtn hide-sm" data-toast="the Calendar" aria-label="Calendar" data-tip="Calendar"><svg class="i"><use href="#i-cal"/></svg></button>
-        <button class="ibtn" data-toast="your assignments in Schoology, in a new tab" aria-label="Open your assignments in Schoology" data-tip="Open in Schoology"><svg class="i"><use href="#i-up"/></svg></button>
+        <button class="ibtn" id="asSgy" aria-label="Open your assignments in Schoology" data-tip="Open in Schoology"><svg class="i"><use href="#i-up"/></svg></button>
       </div>
     </div>
     <button class="me" id="meBtn" data-pop="me" aria-haspopup="dialog" aria-expanded="false" aria-label="Profile and settings"><span class="av" data-av></span><span class="gear" aria-hidden="true"><svg class="i"><use href="#i-gear-fill"/></svg></span></button>
@@ -4390,6 +4390,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       { const tx = w / 2 - ink.cx * size, ty = h / 2 - ink.mid * size, nd = window.FSX && FSX.inkNudge ? FSX.inkNudge(t, c.font, tx, ty, w, h, dpr) : [0, 0]; c.fillText(t, tx + nd[0], ty + nd[1]); }
     });
   }
+  // Open in Schoology: the picked class's materials (its assignments are there), else Schoology's calendar, which lists
+  // every class's work by due date (Schoology has no single assignments page)
+  $('asSgy').addEventListener('click', () => FSX.newTab(FSX.schoology(AS.c ? '/course/' + encodeURIComponent(AS.c) + '/materials' : '/calendar')));
   function asRender(anim) { asMeta(); asTypes(); asCls(); asList(anim); asWeek(); asByCls(); }
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
