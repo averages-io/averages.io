@@ -3244,16 +3244,21 @@
   .ms-send:disabled { background: var(--inner); color: var(--muted); cursor: default; }
   .ms-send svg.i { display: block; width: 20px; height: 20px; }
   .ms-hint { margin: 0 20px 0; font-size: 12px; font-weight: 700; color: var(--muted); flex: none; }
-  .ms-pick { display: flex; align-items: center; gap: 8px; padding: 0 16px 0; flex: none; font-size: 13px; font-weight: 700; color: var(--muted); flex-wrap: wrap; }
-  /* which subject your reply goes in: the same dark sliding pill as the list's views, so it's easy to see */
-  .ms-pick { gap: 8px; color: var(--ink-2); font-weight: 800; }
-  .ms-pick .mp-types { background: var(--field); max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 0 0 2px var(--inner); }
-  .ms-pick .mp-types button { height: 30px; font-size: 13px; padding: 0 12px; }
-  .ms-pick .mp-pill { height: 30px; background: var(--ink); box-shadow: none; transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), width .32s cubic-bezier(.3, 1.3, .5, 1); }
-  .ms-pick .mp-types button[aria-pressed="true"] { color: #ffffff; }
-  .ms-pick .mp-types:not(.ready) button[aria-pressed="true"] { background: var(--ink); }
-  .potato-mode .ms-pick .mp-pill { transition: none; }
-  @media (prefers-reduced-motion: reduce) { .ms-pick .mp-pill { transition: none; } }
+  /* Send, with more than one subject open: which conversation the message goes in (rinOpen) */
+  .ms-rin { position: fixed; z-index: 85; width: min(380px, calc(100vw - 16px)); padding: 8px; border-radius: 16px; background: var(--field); box-shadow: var(--pop-shadow); transform-origin: bottom right; }
+  .ms-rin.in { animation: msTbIn .18s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .ms-rin h3 { margin: 0; padding: 4px 8px 8px; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .ms-rin [role="listbox"] { display: grid; gap: 2px; max-height: min(320px, 50vh); overflow-y: auto; outline: none; }
+  .ms-rin [role="option"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 40px; padding: 4px 12px; border-radius: 10px; text-align: left; cursor: pointer; }
+  .ms-rin [role="option"] b { font-size: 14px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ms-rin [role="option"] small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ms-rin [role="option"]:hover { background: var(--panel); }
+  .ms-rin [role="option"][aria-selected="true"] { background: var(--ink); }
+  .ms-rin [role="option"][aria-selected="true"] b, .ms-rin [role="option"][aria-selected="true"] small { color: var(--field); }
+  .ms-rin p { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 8px 8px 4px; border-top: 2px solid var(--panel); font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ms-rin p kbd { line-height: 20px; padding: 0 6px; }
+  .potato-mode .ms-rin.in { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .ms-rin.in { animation: none; } }
 
   /* a new message: who it's to, then the subject (Schoology needs one) */
   .ms-to { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 2px solid color-mix(in srgb, var(--field) 50%, var(--panel)); position: relative; flex: none; }
@@ -4829,14 +4834,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     } else { t = TH.find(x => x.id === MS.open); if (!t) { MS.open = null; msThread(); return; } msgs = t.msgs; }
     const isGroup = t.with.length > 1;
     const note = isGroup ? `<p class="ms-note">${ico('users')}<span>Replies go to everyone in this conversation${t.group ? `, all ${t.count} people in ${esc(t.group)}` : ''}.</span></p>` : '';
-    // more than one subject with this person: you pick which one your reply goes in (Schoology keeps them apart)
+    // more than one subject with this person: Send asks which one the reply goes in (rinOpen; Schoology keeps them apart)
     const reply = ts && ts.length > 1 ? (MS.subjFor[MS.open] || t.id) : t.id;
-    const pick = ts && ts.length > 1 ? `<div class="ms-pick"><span>Reply in</span><div class="mp-types" id="msSubj" role="group" aria-label="Reply in"><span class="mp-pill" aria-hidden="true"></span>${ts.map(x => `<button data-mssubj="${x.id}" aria-pressed="${x.id === reply}">${esc(x.subject)}</button>`).join('')}</div></div>` : '';
     const ro = readOnly(t);
     box.innerHTML = topHTML(t, subOf(t)) + (showSubj ? `<div class="ms-subj">${ico('msg')}<span>All subjects <small>· ${ts.length}</small></span></div>` : `<div class="ms-subj">${ico('msg')}<span>${esc(t.subject)}</span></div>`)
-      + `<div class="ms-feed" id="msFeed" role="log" aria-label="Messages" aria-live="polite">${feedHTML(msgs, showSubj, isGroup)}</div>` + (ro ? `<div class="ms-ro"><p class="ms-note">${ico('info')}<span>Your school turned off messaging other students, so you can't reply here. You can still read this conversation.</span></p></div>` : composerHTML(isGroup ? 'Reply to everyone' : `Message ${title(t).replace(/^(Dr|Mr|Ms|Mrs)\.\s+/, '$1. ')}`, note + pick + (t.loaded ? '' : `<p class="ms-note">${ico('clock')}<span>${t.failed ? 'Couldn\'t load the whole conversation. Refresh to try again.' : 'Loading the whole conversation…'}</span></p>`), allTeachers(t.with)));
+      + `<div class="ms-feed" id="msFeed" role="log" aria-label="Messages" aria-live="polite">${feedHTML(msgs, showSubj, isGroup)}</div>` + (ro ? `<div class="ms-ro"><p class="ms-note">${ico('info')}<span>Your school turned off messaging other students, so you can't reply here. You can still read this conversation.</span></p></div>` : composerHTML(isGroup ? 'Reply to everyone' : `Message ${title(t).replace(/^(Dr|Mr|Ms|Mrs)\.\s+/, '$1. ')}`, note + (t.loaded ? '' : `<p class="ms-note">${ico('clock')}<span>${t.failed ? 'Couldn\'t load the whole conversation. Refresh to try again.' : 'Loading the whole conversation…'}</span></p>`), allTeachers(t.with)));
     box.dataset.reply = reply;
-    if (pick) requestAnimationFrame(() => mpPill($('msSubj'), false));
     const feed = $('msFeed'); feed.scrollTop = feedTop != null ? feedTop : feed.scrollHeight;
     wireComposer();
     fcReal(); lpReal();
@@ -5447,7 +5450,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.target.closest('[data-msnew]')) { composeOpen(); return; }
     if (e.target.closest('[data-mswho]')) { infoOpen(); return; }
     const mo = e.target.closest('[data-msmore]'); if (mo) { if (menu && menu.from === mo) { menuClose(true); return; } const r = mo.getBoundingClientRect(); menuOpen(MS.open, r.right - 190, r.bottom + 4, mo); return; }
-    const sb = e.target.closest('[data-mssubj]'); if (sb) { MS.subjFor[MS.open] = sb.dataset.mssubj; $('msThread').dataset.reply = sb.dataset.mssubj; $('msSubj').querySelectorAll('[data-mssubj]').forEach(b => b.setAttribute('aria-pressed', b === sb)); mpPill($('msSubj'), true); const ta = $('msText'); if (ta) ta.focus({ preventScroll: true }); return; }
     if (e.target.closest('[data-mssgy]')) { sgyOpen(false); return; }
     if (e.target.closest('[data-msdiscard]')) { MS.compose = null; MS.open = null; msRows(); msThread(); toast('Threw away the new message.'); return; }
     const to = e.target.closest('[data-msto]'); if (to) { addTo(to.dataset.msto); return; }
@@ -5461,14 +5463,49 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const ua = e.target.closest('[data-msunatt]'); if (ua) { pendOf().splice(+ua.dataset.msunatt, 1); $('msAtts').innerHTML = attsHTML(); $('msText').dispatchEvent(new Event('input')); $('msText').focus({ preventScroll: true }); return; }
     if (e.target.closest('#msSend')) {
       if (MS.open === 'new') { composeSend(); return; }
-      const ta = $('msText'), links = linksOf().splice(0), text = [ta.value.trim(), ...links].filter(Boolean).join('\n'), files = $('msClip') ? pendOf().splice(0) : []; if (!text && !files.length) return;
-      const t = TH.find(x => x.id === $('msThread').dataset.reply); if (!t) return;
-      if (files.some(a => a.state === 'failed')) { pendOf().push(...files); $('msAtts').innerHTML = attsHTML(); toast('A file didn\'t upload. Remove it or pick it again.'); return; }
-      MS.drafts[MS.open] = ''; sendIn(t, text, { files });
-      $('msAtts').innerHTML = '';
-      const f = $('msFeed'); if (f) f.scrollTop = f.scrollHeight; const nt = $('msText'); if (nt) nt.focus({ preventScroll: true });
+      if (!$('msText').value.trim() && !linksOf().length && !($('msClip') && pendOf().length)) return;
+      if ($('msClip') && pendOf().some(a => a.state === 'failed')) { toast('A file didn\'t upload. Remove it or pick it again.'); return; }
+      // more than one subject with this person: first, which conversation it goes in
+      if (tsOf(MS.open).length > 1) { rinOpen(); return; }
+      replySend();
     }
   });
+  function replySend() {
+    const ta = $('msText'), links = linksOf().splice(0), text = [ta.value.trim(), ...links].filter(Boolean).join('\n'), files = $('msClip') ? pendOf().splice(0) : []; if (!text && !files.length) return;
+    const t = TH.find(x => x.id === $('msThread').dataset.reply); if (!t) return;
+    MS.drafts[MS.open] = ''; sendIn(t, text, { files });
+    $('msAtts').innerHTML = '';
+    const f = $('msFeed'); if (f) f.scrollTop = f.scrollHeight; const nt = $('msText'); if (nt) nt.focus({ preventScroll: true });
+  }
+  // Which conversation a reply goes in, when there's more than one subject with this person: a list above Send,
+  // newest first, starting on the one picked last time. Up and down move, Enter sends, Esc goes back to typing.
+  let rin = null;
+  function rinClose(focus) { if (!rin) return; const el = rin.el; rin = null; el.remove(); const s = $('msSend'); if (s) s.setAttribute('aria-expanded', 'false'); if (focus) { const ta = $('msText'); if (ta) ta.focus({ preventScroll: true }); } }
+  function rinOpen() {
+    rinClose(); const ts = tsOf(MS.open).slice().sort((a, b) => last(b).when - last(a).when), send = $('msSend'); if (!send || ts.length < 2) return;
+    const was = MS.subjFor[MS.open], at = Math.max(0, ts.findIndex(x => x.id === was));
+    document.body.insertAdjacentHTML('beforeend', `<div class="ms-rin${calm() ? '' : ' in'}"><h3 id="msRinT">Send in which conversation?</h3>
+      <div role="listbox" id="msRinL" tabindex="0" aria-labelledby="msRinT">${ts.map((x, i) => `<div role="option" id="msRin${i}" data-rin="${esc(x.id)}" aria-selected="${i === at}"><b>${esc(x.subject || 'No subject')}</b><small>${esc(ago(last(x).when))}</small></div>`).join('')}</div>
+      <p><span><kbd>↑</kbd> <kbd>↓</kbd> to pick</span><span><kbd>Enter</kbd> to send</span><span><kbd>Esc</kbd> to keep writing</span></p></div>`);
+    const el = document.body.lastElementChild, list = el.querySelector('[role="listbox"]'), r = send.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.right - el.offsetWidth, innerWidth - el.offsetWidth - 8)) + 'px';
+    el.style.top = Math.max(8, r.top - el.offsetHeight - 8) + 'px';
+    rin = { el, list, ts, i: at }; send.setAttribute('aria-expanded', 'true');
+    const pick = i => { rin.i = (i + ts.length) % ts.length; list.querySelectorAll('[role="option"]').forEach((o, k) => o.setAttribute('aria-selected', k === rin.i)); list.setAttribute('aria-activedescendant', 'msRin' + rin.i); list.children[rin.i].scrollIntoView({ block: 'nearest' }); };
+    const go = () => { const id = ts[rin.i].id; MS.subjFor[MS.open] = id; $('msThread').dataset.reply = id; rinClose(false); replySend(); };
+    pick(at); list.focus({ preventScroll: true });
+    list.addEventListener('keydown', e => {
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key)) e.stopPropagation();
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pick(rin.i + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); pick(e.key === 'Home' ? 0 : ts.length - 1); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); rinClose(true); }
+    });
+    list.addEventListener('mousemove', e => { const o = e.target.closest('[data-rin]'); if (o && +o.id.slice(6) !== rin.i) pick(+o.id.slice(6)); });
+    list.addEventListener('click', e => { const o = e.target.closest('[data-rin]'); if (!o) return; pick(+o.id.slice(6)); go(); });
+  }
+  document.addEventListener('pointerdown', e => { if (rin && !e.target.closest('.ms-rin') && !e.target.closest('#msSend')) rinClose(false); });
+  addEventListener('resize', () => rinClose(false));
   document.addEventListener('pointerdown', e => { if (document.querySelector('.ms-find') && !e.target.closest('#msTo')) findHide(); });
   $('msView').addEventListener('click', e => { const b = e.target.closest('[data-msview]'); if (!b || b.dataset.msview === MS.view) return; MS.view = b.dataset.msview;
     $('msView').querySelectorAll('[data-msview]').forEach(x => x.setAttribute('aria-pressed', x === b)); mpPill($('msView'), true);
@@ -5492,7 +5529,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if ($('msFind').value) { $('msFind').value = ''; MS.q = ''; msSearchMode(); if (MS.open && MS.open !== 'new') msThread(true); $('msFind').focus(); }
     else { MS.sfocus = false; $('msFind').blur(); msSearchMode(); } });
   $('msNew').addEventListener('click', () => composeOpen());
-  addEventListener('resize', () => { mpPill($('msView'), false); mpPill($('msCats'), false); const s = $('msSubj'); if (s) mpPill(s, false); });
+  addEventListener('resize', () => { mpPill($('msView'), false); mpPill($('msCats'), false); });
 
   // ---------- refresh: the list and the open conversation are their own requests ----------
   const bar = (w, h = 10, r) => `<span class="skel-bar" style="width:${w};height:${h}px${r ? ';border-radius:' + r : ''}"></span>`;

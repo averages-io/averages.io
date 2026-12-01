@@ -327,9 +327,11 @@
       new MutationObserver(function () { if ([].some.call(cls.children, function (x) { return x.tagName === 'A'; })) decorateClasses(cls); }).observe(cls, { childList: true });
     }
     // whether the pointer is over the sidebar, kept by hand: :hover can already be gone by the time the page is left
-    // (a click that starts the next page), and the next page should open with the sidebar still out
+    // (a click that starts the next page), and the next page should open with the sidebar still out. A mouse that
+    // leaves after the click (while the next page loads) forgets the click too, so the next page opens it closed
+    // instead of out and then closing again.
     side.addEventListener('pointerenter', function () { side.dataset.in = '1'; });
-    side.addEventListener('pointerleave', function () { delete side.dataset.in; });
+    side.addEventListener('pointerleave', function (e) { delete side.dataset.in; if (e.pointerType !== 'touch') delete side.dataset.hit; });
     side.addEventListener('pointerdown', function () { side.dataset.hit = String(Date.now()); }, true);
     // the list fades out at an edge while there's more to scroll that way
     var edges = function () { sc.classList.toggle('side-up', sc.scrollTop > 1); sc.classList.toggle('side-more', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2); };
