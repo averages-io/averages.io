@@ -6728,7 +6728,7 @@ window.AveragesHelp = {
       cat: x.cat || (m && m.cat) || '', note: x.note, fresh: !!x.fresh && !gdSeen(x.id), missing: !!x.missing, m }; });
     // then what's worth points but not graded yet (soonest due first), shown with a dash for its score
     const pend = (FSD.PENDING || []).filter(x => x.c === ME.id).map(x => { const m = MATERIALS.find(y => y.id === String(x.id)); return { id: String(x.id), name: x.n, got: null, pts: x.of, on: '', at: 0, due: x.due || 0,
-      cat: x.cat || (m && m.cat) || '', note: '', fresh: false, missing: false, pending: true, turned: !!(m && m.turned), m }; });
+      cat: x.cat || (m && m.cat) || '', note: '', fresh: false, missing: false, pending: true, m }; });
     return out.filter(x => x.missing).concat(pend, out.filter(x => !x.missing).sort((a, b) => b.at - a.at));
   }
   const gdPct = x => x.pts ? x.got / x.pts * 100 : 0;
@@ -6774,10 +6774,10 @@ window.AveragesHelp = {
       + `<div class="gd-total"><span>Your grade</span>${ME.none ? '<b class="g-na">N/A</b>' : `<b class="${gcls(ME.pct)}">${letter(ME.pct)} · ${ME.pct.toFixed(1)}%</b>`}</div>`;
   }
   function gdPendRow(x) {
-    const d = x.due ? FSD.fmt.shortDate(x.due) : '', sub = x.turned ? 'turned in · not graded yet' : d ? (x.due < Date.now() ? `was due ${d} · not graded yet` : `due ${d}`) : 'not graded yet';
+    const d = x.due ? FSD.fmt.shortDate(x.due) : '', sub = d ? (x.due < Date.now() ? `was due ${d} · not graded yet` : `due ${d}`) : 'not graded yet';
     return `<div class="gd-row pend" data-gdopen="${x.id}" tabindex="0" role="button">
         <span class="gd-ic">${EMOJI_SVG[GD_ICON[x.cat]]}</span><span class="gd-nt"><b><span class="gd-n">${esc(x.name)}</span></b><small>${[esc(x.cat), esc(sub)].filter(Boolean).join(' · ')}</small></span>
-        <span class="gd-s">${x.turned ? FSX.st('turned', { size: 'sm' }) : `${x.pts} points`}</span><span class="gd-pc" aria-label="Not graded yet">–</span></div>`;
+        <span class="gd-s">${x.pts} points</span><span class="gd-pc" aria-label="Not graded yet">–</span></div>`;
   }
   function gdWork() {
     const it = gdItems().filter(x => GD.type === 'all' || x.cat === GD.type);

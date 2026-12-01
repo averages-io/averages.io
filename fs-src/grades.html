@@ -3794,7 +3794,6 @@
   const CATS = FSD.CATS;   // [name, weight %, your % (null: nothing graded yet), points so far], from the gradebook
   const WORK = FSD.WORK;   // every graded (or missing) piece of work, newest first: { c, n, got, of, on, ago, fresh, note, missing, id }
   const PENDING = FSD.PENDING || [];   // work worth points that isn't graded yet, soonest due first: { c, n, of, due, id, cat, pending }
-  const turnedIn = id => (FSD.ASG || []).some(a => a.id === id && a.st === 'turned');
   const WEEKS = FSD.WEEKS;   // the last 8 weeks (each class's trend has a grade for each, worked out from its gradebook)
   // classes with nothing graded yet stay out of the overall average (they'd count as 0%)
   const AVG_OF = CLASSES.filter(c => !c.none);
@@ -4023,10 +4022,10 @@
   }
   function workRow(w) {
     if (w.pending) {
-      const t = turnedIn(w.id), d = w.due ? FSD.fmt.shortDate(w.due) : '';
-      const sub = t ? 'Turned in · not graded yet' : d ? (w.due < Date.now() ? `Was due ${d} · not graded yet` : `Due ${d}`) : 'Not graded yet';
+      const d = w.due ? FSD.fmt.shortDate(w.due) : '';
+      const sub = d ? (w.due < Date.now() ? `Was due ${d} · not graded yet` : `Due ${d}`) : 'Not graded yet';
       return `<div class="gw pend" data-gw="${w.id}" role="row"><span class="gw-t"><b>${esc(w.n)}</b></span>
-      <span class="s">${t ? FSX.st('turned', { size: 'sm' }) : `<span class="gw-pts">${w.of} points</span>`}</span><span class="pc" aria-label="Not graded yet">–</span><small class="gw-sub">${esc(sub)}</small></div>`;
+      <span class="s"><span class="gw-pts">${w.of} points</span></span><span class="pc" aria-label="Not graded yet">–</span><small class="gw-sub">${esc(sub)}</small></div>`;
     }
     const scored = typeof w.got === 'number' && w.of > 0;
     const sub = [w.on, w.missing ? (scored ? `Scored ${w.got} / ${w.of}` : 'No score yet') : '', w.note].filter(Boolean).map(esc).join(' · ');
