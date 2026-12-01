@@ -3812,10 +3812,20 @@
     if (CR.view === v) return; CR.view = v; store.set('fscourses_view', v);
     $('crView').querySelectorAll('[data-crview]').forEach(b => b.setAttribute('aria-pressed', b.dataset.crview === v)); crPill(true); crRender(true);
   }
-  // starring: the star springs up with a little twist
-  function starPop(btn) {
-    if (!btn || calm()) return;
-    const sv = btn.querySelector('svg'); if (sv.animate) sv.animate([{ transform: 'scale(.5) rotate(-30deg)' }, { transform: 'scale(1.35) rotate(12deg)', offset: .55 }, { transform: 'scale(.95) rotate(-4deg)', offset: .8 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
+  // starring: the star fills in as it lifts with a small twist, then settles. It starts from the hover tilt when the
+  // pointer was on it, so nothing jumps. Unstarring just eases the tilt back.
+  const TILT = 'rotate(-14deg) scale(1.12)';
+  function starPop(btn, on, tilted) {
+    if (!btn || calm() || document.body.classList.contains('potato-mode')) return;
+    const sv = btn.querySelector('svg'); if (!sv.animate) return;
+    const start = tilted ? TILT : 'none';
+    if (!on) { if (tilted) sv.animate([{ transform: start }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .7, .3, 1)' }); return; }
+    sv.animate([
+      { transform: start, fill: 'transparent', easing: 'cubic-bezier(.2, .7, .3, 1)' },
+      { transform: 'scale(1.22) rotate(-10deg)', offset: .4, easing: 'cubic-bezier(.4, 0, .3, 1)' },
+      { transform: 'scale(.97) rotate(2deg)', offset: .72, easing: 'ease-out' },
+      { transform: 'none' }
+    ], { duration: 680 });
   }
   // after you star or unstar, the star stays put while the pointer is still on it; point at it again to see it tilt
   function holdStar(b) {
@@ -3827,9 +3837,10 @@
   }
   function setStar(id, on) {
     on ? CR.star.add(id) : CR.star.delete(id); store.set('fscourses_star', [...CR.star]);
+    const ob = $('crBody').querySelector(`[data-crstar="${id}"]`), tilted = !!(ob && ob.matches(':hover') && !ob.classList.contains('held') && matchMedia('(hover: hover)').matches);
     const y = $('scroller').scrollTop; crRender(false); $('scroller').scrollTop = y;
     const nb = $('crBody').querySelector(`[data-crstar="${id}"]`);
-    if (on) starPop(nb);
+    starPop(nb, on, tilted);
     holdStar(nb);
     toast(on ? `Starred ${C[id].name}. Starred courses show first on Home.` : `Unstarred ${C[id].name}.`);
   }
