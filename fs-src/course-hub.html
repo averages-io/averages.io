@@ -6553,7 +6553,12 @@ window.AveragesHelp = {
   const EDIT_CANVA = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'gif', 'heic'];
   const EDIT_DRIVE = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' };
   const extOf = n => (String(n).match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
-  const editApps = f => { const x = extOf(f.name); return [EDIT_DRIVE[x] ? 'drive' : '', EDIT_CANVA.includes(x) ? 'canva' : ''].filter(Boolean); };
+  // Edit is offered only in apps the student has connected (Settings › Apps): Google Drive from this browser, Canva from our API
+  const EDIT_LINKED = new Set();
+  const editApps = f => { const x = extOf(f.name); return [EDIT_DRIVE[x] ? 'drive' : '', EDIT_CANVA.includes(x) ? 'canva' : ''].filter(k => k && EDIT_LINKED.has(k)); };
+  const editRedraw = () => { const m = MATERIALS.find(x => x.id === MP.file) || MATERIALS.find(x => x.id === tiSel); if (m) awAttDraw(m); };
+  FST.ready().then(() => { if (FST.connected('drive')) { EDIT_LINKED.add('drive'); editRedraw(); } }).catch(() => {});
+  FSX.api('/canva/status').then(c => { if (c && c.connected) { EDIT_LINKED.add('canva'); editRedraw(); } }).catch(() => {});
   const EDITS = {}; // assignment id -> its drafts, newest first (Canva's from our API, Google Drive's from this browser)
   const GKIND = { gdoc: 'application/vnd.google-apps.document', gsheet: 'application/vnd.google-apps.spreadsheet', gslides: 'application/vnd.google-apps.presentation' };
   const agoTxt = t => { if (!t) return 'Edited earlier'; const d = Math.round((NOW - t) / DAYMS); return d <= 0 ? 'Edited today' : d === 1 ? 'Edited yesterday' : d < 7 ? `Edited ${d} days ago` : `Edited ${FSD.fmt.shortDate(t)}`; };
@@ -6581,7 +6586,7 @@ window.AveragesHelp = {
       <button class="btn sm" data-awdopen="${d.id}">Open</button>${!canTurn ? '' : inTurn(d) ? `<span class="aw-dtag">${ico('ok')}In your turn in</span>` : `<button class="btn sm primary" data-awdturn="${d.id}">${ico('upload')}Turn in</button>`}<button class="ti-x" data-awdrm="${d.id}" aria-label="Remove ${esc(d.name)} from Drafts">${ico('x')}</button></div>`).join('')}</div></div>`;
   }
   function awDraftsDraw() { const box = $('awDrafts'), m = box && MATERIALS.find(x => x.id === box.dataset.aw); if (!m) return; awDraftsLoad(m); box.innerHTML = awDraftsHTML(m); (EDITS[m.id] || []).forEach(d => { d.fresh = false; }); }
-  function awAttDraw(m) { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), old = card.querySelector('.aw-esplit') || card.querySelector('.aw-edit'); if (!f || !old) return; old.outerHTML = awEditBtn(m, f); }); }
+  function awAttDraw(m) { document.querySelectorAll('.aw-att').forEach(card => { const b = card.querySelector('[data-mpgo]'), f = b && mpGet(b.dataset.mpgo), old = card.querySelector('.aw-esplit') || card.querySelector('.aw-edit'); if (!f) return; if (old) old.remove(); if (FSD.canTurnIn(m) && m.got == null) card.insertAdjacentHTML('beforeend', awEditBtn(m, f)); }); }
   function awMakeDraft(m, f, k, extra) {
     (EDITS[m.id] || []).filter(x => (extra && extra.id && x.id === extra.id)).forEach(x => { EDITS[m.id] = EDITS[m.id].filter(y => y !== x); });
     const d = Object.assign({ id: 'd' + Date.now().toString(36), src: k, from: f.id, fromName: f.name, name: baseName(f.name), kind: k === 'canva' ? 'design' : EDIT_DRIVE[extOf(f.name)], when: 'Edited just now', fresh: true }, extra || {});
