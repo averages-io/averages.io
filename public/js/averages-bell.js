@@ -15,8 +15,19 @@
   const Seen = {
     has(kind, id) {
       if (id == null || id === '') return false;
-      const list = readSeen()[kind];
-      return Array.isArray(list) && list.includes(String(id));
+      const list = readSeen()[kind], s = String(id);
+      if (!Array.isArray(list)) return false;
+      if (list.includes(s)) return true;
+      // a grade asked about by its plain id counts as seen at any score ("id@18/20" is how the bell keeps them)
+      return kind === 'g' && !s.includes('@') && list.some((x) => String(x).startsWith(s + '@'));
+    },
+    /** A grade, seen at this score: a regrade (a new score) makes it new again. Old plain marks still count. */
+    gradeSeen(id, score) {
+      const list = (readSeen().g || []).map(String), s = String(id);
+      if (!score) return list.includes(s) || list.some((x) => x.startsWith(s + '@'));
+      if (list.includes(s + '@' + score)) return true;
+      if (list.some((x) => x.startsWith(s + '@'))) return false;
+      return list.includes(s);
     },
     markMany(kind, ids) {
       const v = readSeen();
@@ -24,7 +35,11 @@
       let changed = false;
       (ids || []).forEach((id) => {
         const s = id == null ? '' : String(id);
-        if (s && !list.includes(s)) { list.push(s); changed = true; }
+        if (s && !list.includes(s)) {
+          // a grade keeps only its newest score's mark
+          if (kind === 'g' && s.includes('@')) { const base = s.slice(0, s.indexOf('@') + 1); for (let i = list.length - 1; i >= 0; i--) if (list[i].startsWith(base)) list.splice(i, 1); }
+          list.push(s); changed = true;
+        }
       });
       if (!changed) return;
       v[kind] = list.slice(-SEEN_CAP);
@@ -169,11 +184,13 @@
         key: 'g', title: 'New grades', tab: 'Grades', all: { label: 'See all grades', href: '/grades' },
         items: grades.slice(0, CAP).map((r) => {
           const c = course(r.courseId);
-          const id = r.id != null && r.id !== '' ? String(r.id) : '';
+          const raw = r.id != null && r.id !== '' ? String(r.id) : '';
           const pct = typeof r.pct === 'number' && isFinite(r.pct) ? r.pct + '%' : '';
+          // keyed by its score too, so a changed grade comes back as new
+          const score = String(r.pts || (typeof r.pct === 'number' ? r.pct : '') || ''), id = raw && score ? raw + '@' + score : raw;
           return {
             kind: 'g', id,
-            unread: !!r.isNew && !Seen.has('g', id),
+            unread: !!r.isNew && !Seen.gradeSeen(raw, score),
             mark: String(r.letter || '').slice(0, 2) || initial(c ? c.name : 'G'), color: (c && c.color) || '#6b6d82',
             title: r.title || 'Assignment', sub: c ? c.name : '', when: r.when, label: 'Grade',
             score: pct || r.letter || '',

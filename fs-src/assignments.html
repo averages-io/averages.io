@@ -3009,6 +3009,12 @@
   .as-st.gr b { font-size: 14px; }
   .as-st.fstw { height: auto; padding: 0; background: none; border-radius: 0; }   /* holds an FSX.st tag: only its place in the row */
   .as-act { justify-self: end; }
+  /* graded work: whether it was turned in on time */
+  .as-when { display: inline-flex; align-items: center; gap: 6px; height: 34px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .as-when svg.i { width: 16px; height: 16px; }
+  .as-when.ok { color: var(--good); }
+  .as-when.late { color: color-mix(in srgb, var(--bad) 65%, var(--warn)); }
+  .as-when.none { color: var(--muted); font-weight: 700; }
   .as-act .btn { height: 34px; }
   .as-act .btn:not(.primary) { background: var(--panel); }
   .as-act .btn:not(.primary):hover { background: var(--inner); }
@@ -4260,9 +4266,37 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else { const d = a.date - TODAY; t = d === 1 ? FSX.st('tomorrow') : FSX.st('soon', { text: `In ${d} days` }); }
     return `<span class="as-st fstw">${t}</span>`;
   }
+  // graded work says whether it was turned in on time. Schoology knows from each turn-in, asked for as the rows come
+  // into view (20 at a time) and kept for this tab. Work with no dropbox or no due date has nothing to say.
+  const whenKey = a => a.c + ':' + a.id;
+  const canWhen = a => a.st === 'graded' && canTurnIn(a) && a.dueAt != null;
+  function whenHTML(a, t) {
+    if (!t && a.turnedAt) t = { at: a.turnedAt, late: a.turnedLate };
+    if (!t) return `<span class="as-when wait" data-aswhen="${whenKey(a)}" aria-hidden="true"><span class="skel-bar" style="width:64px;height:12px"></span></span>`;
+    if (t.none) return '<span class="as-when none">Not turned in</span>';
+    const late = !!(t.late || (t.at && t.at > a.dueAt + 60000));
+    return `<span class="as-when ${late ? 'late' : 'ok'}">${ico(late ? 'clock' : 'ok')}${late ? 'Late' : 'On time'}</span>`;
+  }
+  const WHEN_Q = new Set(); let whenT = 0, whenBusy = false;
+  const whenIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) { WHEN_Q.add(e.target.dataset.aswhen); whenIO.unobserve(e.target); } });
+    clearTimeout(whenT); whenT = setTimeout(whenAsk, 150);
+  }, { rootMargin: '300px 0px' }) : null;
+  function whenAsk() {
+    if (whenBusy) return; const keys = [...WHEN_Q].slice(0, 20); if (!keys.length) return;
+    keys.forEach(k => WHEN_Q.delete(k)); whenBusy = true;
+    const done = m => { whenBusy = false; keys.forEach(k => whenPut(k, m && m[k])); if (WHEN_Q.size) whenAsk(); };
+    FSX.turninTimes(keys).then(done, () => done(null));
+  }
+  // an answer (or none: Schoology didn't say) takes the placeholder's place
+  function whenPut(k, t) {
+    const a = ASG.find(x => whenKey(x) === k);
+    document.querySelectorAll(`[data-aswhen="${k}"]`).forEach(el => { el.outerHTML = a && t ? whenHTML(a, t) : ''; });
+  }
+  function whenWatch() { document.querySelectorAll('[data-aswhen]').forEach(el => { if (whenIO) whenIO.observe(el); else WHEN_Q.add(el.dataset.aswhen); }); if (!whenIO) whenAsk(); }
   function actHTML(a) {
     // the red button is only for what's late or due today; the rest stay quiet
-    if (a.st === 'graded') return `<button class="btn sm" data-go="${FSX.hubUrl(a.c, 'grades', { a: a.id })}" aria-label="See your grade on ${esc(a.t)}">${ico('chart')}<span class="l">See grade</span></button>`;
+    if (a.st === 'graded') return canWhen(a) ? whenHTML(a, FSX.turninKnown(whenKey(a))) : '';
     if (a.st === 'turned') return `<button class="btn sm" data-asturnin="${a.id}" aria-label="See what you turned in for ${esc(a.t)}">${ico('ok')}<span class="l">View</span></button>`;
     if (!canTurnIn(a)) return `<button class="btn sm" data-go="${FSX.hubUrl(a.c, 'assignments', { a: a.id })}" aria-label="Open ${esc(a.t)}">${ico('up')}<span class="l">${a.disc ? 'Reply' : a.kind === 'test' ? 'Open test' : 'Open'}</span></button>`;
     return `<button class="btn sm${a.st === 'missing' || a.date === TODAY ? ' primary' : ''}" data-asturnin="${a.id}" aria-label="Turn in ${esc(a.t)}">${ico('upload')}<span class="l">Turn in</span></button>`;
@@ -4291,6 +4325,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         return `<div class="as-grp"><div class="as-gh"><h3${k === 'missing' ? ' class="bad"' : ''}>${label}</h3><span>${l.length}${sub ? ' · ' + sub : ''}</span></div><div class="as-box">${l.map(rowHTML).join('')}</div></div>`; }).join('');
     }
     if (anim && !calm()) $('asList').querySelectorAll('.as-gh, .as-row, .as-none').forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i * 25, 300), easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+    whenWatch();
   }
   function asTypes() {
     const base = ASG.filter(a => (!AS.c || a.c === AS.c) && (!AS.att || hasAtt(a)));

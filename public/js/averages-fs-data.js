@@ -479,7 +479,7 @@
       return {
         key: it.kind + ':' + it.raw,
         icon: it.k === 'graded' ? 'grade' : it.k === 'msg' ? 'message' : it.k === 'new' ? (it.kind === 'a' ? 'new' : 'material') : 'update',
-        title: it.k === 'new' ? (it.kind === 'a' ? 'New assignment' : 'New file') + (cls ? ' in ' + cls : '') : it.k === 'graded' ? (cls ? 'New grade in ' + cls : 'New grade') : it.k === 'msg' ? 'Message from ' + (msg.length > 1 ? msg[0] : 'your teacher') : (from || 'Your teacher') + (cls ? ' posted in ' + cls : ' posted an update'),
+        title: it.k === 'new' ? (it.kind === 'a' ? 'New assignment' : 'New file') + (cls ? ' in ' + cls : '') : it.k === 'graded' ? (it.changed ? 'Grade changed' : 'New grade') + (cls ? ' in ' + cls : '') : it.k === 'msg' ? 'Message from ' + (msg.length > 1 ? msg[0] : 'your teacher') : (from || 'Your teacher') + (cls ? ' posted in ' + cls : ' posted an update'),
         body: it.k === 'new' ? it.t : it.k === 'graded' ? (it.t || 'Assignment') + (it.got != null && it.of ? ': ' + it.got + ' / ' + it.of : '') : it.k === 'msg' ? (msg.length > 1 ? msg.slice(1).join(': ') : it.t) : it.t,
         onClick: function () {
           FSX.seen.mark(it.kind, it.raw);
@@ -909,7 +909,14 @@
   }
   /* Seen ids are kept for 15 days (the API's sync.ts SEEN_DAYS): averages_seen_at holds the day each
      was marked seen. Anything posted more than 15 days ago counts as seen anyway (FSX.seen.has), so older ids go. */
-  var SEEN_DAYS = 15, seenAge = {};
+  var SEEN_DAYS = 15, seenAge = {}, GVER = {};
+  // A grade's seen mark carries its score ("id@18/20"), so a regrade (same assignment, a new score) is new again.
+  // A plain id is a mark from before scores were kept: it still counts as seen, unless a scored mark replaced it.
+  function seenKey(kind, id) { var s = String(id == null ? '' : id); return kind === 'g' && GVER[s] ? s + '@' + GVER[s] : s; }
+  function gradeSeen(l, s) {
+    if (GVER[s]) { if (l.indexOf(s + '@' + GVER[s]) >= 0) return true; if (l.some(function (x) { return x.indexOf(s + '@') === 0; })) return false; }
+    return l.indexOf(s) >= 0;
+  }
   function today() { return Math.floor(Date.now() / 86400000); }
   function seenAtRead() { var v = lget('averages_seen_at'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   function seenTrim() {
@@ -998,8 +1005,27 @@
     host = String(host).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     return /^[a-z0-9.-]+\.schoology\.com$/i.test(host) ? host : 'app.schoology.com';
   }
+  // When each piece of graded work was turned in, and whether Schoology called it late: { 'course:assignment': { at, late } },
+  // or { none: true } when nothing was turned in. It can't change once it's graded, so it's kept for this tab; asked 20 at a time.
+  var TI_KEY = 'averages_turnin_times', tiMem = null;
+  function tiLoad() { if (!tiMem) { try { tiMem = JSON.parse(sget(TI_KEY) || 'null') || {}; } catch (e) { tiMem = {}; } } return tiMem; }
+  function turninTimes(keys) {
+    tiLoad();
+    var ask = keys.filter(function (k) { return /^\d{1,24}:\d{1,24}$/.test(k) && !(k in tiMem); }).slice(0, 20);
+    if (!ask.length) return Promise.resolve(tiMem);
+    return getJSON('/data/submissions?for=' + encodeURIComponent(ask.join(','))).then(function (d) {
+      var got = {};
+      (Array.isArray(d && d.turnins) ? d.turnins : []).forEach(function (x) { if (x && x.course && x.assignment) got[x.course + ':' + x.assignment] = { at: +x.at || 0, late: !!x.late }; });
+      // a partial answer (Schoology didn't say for some) leaves those to ask again next time
+      ask.forEach(function (k) { if (got[k]) tiMem[k] = got[k]; else if (!(d && d.partial)) tiMem[k] = { none: true }; });
+      sset(TI_KEY, JSON.stringify(tiMem));
+      return tiMem;
+    });
+  }
   var FSX = window.FSX = {
     API: API,
+    turninTimes: turninTimes,
+    turninKnown: function (k) { return tiLoad()[k]; },
     page: page,
     course: courseQ,
     q: Q,
@@ -1349,19 +1375,27 @@
       has: function (kind, id) {
         var t = seenAge[kind + ':' + id];
         if (t && Date.now() - t > SEEN_DAYS * 86400000) return true;   // over 15 days old: not new on any device
-        var l = FSX.seen.read()[kind]; return Array.isArray(l) && l.indexOf(String(id)) >= 0;
+        var l = FSX.seen.read()[kind]; if (!Array.isArray(l)) return false; l = l.map(String);
+        return kind === 'g' ? gradeSeen(l, String(id)) : l.indexOf(String(id)) >= 0;
       },
+      /** Each recent grade's score (id: '18/20'), so a changed grade is new again (seenKey). */
+      scores: function (m) { Object.keys(m || {}).forEach(function (k) { if (m[k]) GVER[k] = m[k]; }); },
       /** When each notification's item was posted (from its "ago"), for has()'s 15-day rule. */
       ages: function (items) { var n = Date.now(); (items || []).forEach(function (it) { if (it && it.kind && it.raw != null && typeof it.ago === 'number' && it.ago < 99999) seenAge[it.kind + ':' + it.raw] = n - it.ago * 60000; }); },
       mark: function (kind, ids) {
         var v = FSX.seen.read(), l = Array.isArray(v[kind]) ? v[kind].map(String) : [];
         var at = seenAtRead(), d = today(); at[kind] = at[kind] && typeof at[kind] === 'object' ? at[kind] : {};
-        [].concat(ids).forEach(function (id) { var s = String(id == null ? '' : id); if (s && l.indexOf(s) < 0) { l.push(s); at[kind][s] = d; } });
+        [].concat(ids).forEach(function (id) {
+          var s = seenKey(kind, id); if (!s || l.indexOf(s) >= 0) return;
+          if (kind === 'g' && s.indexOf('@') > 0) { var base = s.slice(0, s.indexOf('@') + 1); l = l.filter(function (x) { return x.indexOf(base) !== 0; }); }   // only the newest score's mark
+          l.push(s); at[kind][s] = d;
+        });
         v[kind] = l.slice(-300); lset('averages_seen', v); lset('averages_seen_at', at);
         seenPush(); try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (e) { /* fine */ }
       },
       unmark: function (kind, ids) {
         var v = FSX.seen.read(), drop = [].concat(ids).map(String), l = Array.isArray(v[kind]) ? v[kind].map(String) : [];
+        if (kind === 'g') drop = drop.concat(drop.map(function (s) { return seenKey(kind, s); }));
         v[kind] = l.filter(function (id) { return drop.indexOf(id) < 0; }); lset('averages_seen', v);
         var at = seenAtRead(); if (at[kind]) { drop.forEach(function (id) { delete at[kind][id]; }); lset('averages_seen_at', at); }
         seenPush(); try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (e) { /* fine */ }
@@ -1701,10 +1735,15 @@
 
     // ---------- notifications (the bell): grades, course updates, messages ----------
     var NT = [];
+    var gver = {}; arr(b.RECENT_GRADES).forEach(function (g) { if (g && g.id) gver[String(g.id)] = String(g.pts || (typeof g.pct === 'number' ? g.pct : '')); });
+    seen.scores(gver);
+    var seenG = (seen.read().g || []).map(String);
     arr(b.RECENT_GRADES).forEach(function (g) {
       if (!C[g.courseId] || !g.id) return;
-      var p = pts(g.pts);
-      NT.push({ id: 'g:' + g.id, kind: 'g', raw: g.id, ago: agoMin(g.when), c: g.courseId, k: 'graded', t: g.title || 'Assignment', got: p[0] != null ? p[0] : g.pct, of: p[1] != null ? p[1] : 100, d: 'Graded ' + (g.when || ''), unread: !!g.isNew, aid: g.id });
+      var p = pts(g.pts), id = String(g.id);
+      // seen at another score: the teacher changed the grade
+      var changed = !seen.has('g', id) && seenG.some(function (x) { return x.indexOf(id + '@') === 0; });
+      NT.push({ id: 'g:' + g.id, kind: 'g', raw: g.id, ago: agoMin(g.when), c: g.courseId, k: 'graded', t: g.title || 'Assignment', got: p[0] != null ? p[0] : g.pct, of: p[1] != null ? p[1] : 100, d: (changed ? 'Grade changed ' : 'Graded ') + (g.when || ''), changed: changed, unread: !!g.isNew, aid: g.id });
     });
     updates.forEach(function (u) {
       if (!C[u.courseId] || !u.id) return;
