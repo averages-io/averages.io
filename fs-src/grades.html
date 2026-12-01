@@ -3005,7 +3005,9 @@
   .gcls:not(.open) .gc-body { display: none; }
   .gc-h { margin: 8px 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   /* each grading category opens to its own graded work, like the gradebook in Schoology */
-  .gcat + .gcat { border-top: 2px solid var(--panel); }
+  /* 12px of room on each side, so the row's rounded hover isn't cut off while the category grows or shrinks */
+  .gcat { margin: 0 -12px; padding: 0 12px; }
+  .gcat + .gcat { padding-top: 2px; background: linear-gradient(var(--panel), var(--panel)) 12px 0 / calc(100% - 24px) 2px no-repeat; }
   .gcat-row { width: calc(100% + 24px); display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 12px; margin: 0 -12px; border-radius: 10px; text-align: left; }
   .gcat-row:hover { background: var(--panel); }
   .gcat-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
@@ -3015,7 +3017,7 @@
   .gcat-row b { font-size: 14px; font-weight: 800; min-width: 0; }
   .gcat-row b small { color: var(--muted); font-weight: 700; margin-left: 8px; }
   .gcat-row b small .bad { color: var(--bad); }
-  .gcat-row .pc { font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
+  .gcat-row .pc { grid-column: 3; grid-row: 1; display: block; font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
   .gcat-row .pc.none { color: var(--muted); font-weight: 800; }
   .gcat .bar { grid-column: 2 / -1; height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
   .gcat .bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); transform-origin: left; }
@@ -3036,6 +3038,9 @@
   .gw .gw-t { grid-column: 1; grid-row: 1; } .gw .s { grid-column: 2; } .gw .pc { grid-column: 3; grid-row: 1 / 3; } .gw .gw-sub { grid-row: 2; }
   .gw .pc { font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
   .gw.miss .pc, .gw.miss .s { color: var(--bad); }
+  /* worth points but not graded yet: a dash where the score goes */
+  .gw.pend .pc { color: var(--muted); }
+  .gw.pend .s .gw-pts { color: var(--muted); font-weight: 700; }
   .gw .newtag { flex: none; }
   .gc-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .gc-acts .btn { background: var(--panel); }
@@ -3785,9 +3790,11 @@
 
   // ---------- Grades ----------
   // How each class is weighted (name, weight %, your %), and every graded assignment, newest first.
-  // A missing assignment counts as a zero until it's turned in.
+  // Work the teacher marked missing shows the score Schoology has for it (often 0, not always), or none yet.
   const CATS = FSD.CATS;   // [name, weight %, your % (null: nothing graded yet), points so far], from the gradebook
   const WORK = FSD.WORK;   // every graded (or missing) piece of work, newest first: { c, n, got, of, on, ago, fresh, note, missing, id }
+  const PENDING = FSD.PENDING || [];   // work worth points that isn't graded yet, soonest due first: { c, n, of, due, id, cat, pending }
+  const turnedIn = id => (FSD.ASG || []).some(a => a.id === id && a.st === 'turned');
   const WEEKS = FSD.WEEKS;   // the last 8 weeks (each class's trend has a grade for each, worked out from its gradebook)
   // classes with nothing graded yet stay out of the overall average (they'd count as 0%)
   const AVG_OF = CLASSES.filter(c => !c.none);
@@ -4007,7 +4014,7 @@
   // the class grade after each graded assignment, the same line as its Grades chart; week by week until two are graded
   const spark = c => { const t = c.steps && c.steps.length >= 2 ? c.steps.map(x => x.v) : c.trend, mid = (Math.min(...t) + Math.max(...t)) / 2, span = Math.max(8, Math.max(...t) - Math.min(...t) + 1.2), lo = mid - span / 2, hi = mid + span / 2, /* at least 8 points tall, so small moves look small */ w = 110, h = 30, x = i => (i / (t.length - 1)) * w, y = v => h - ((v - lo) / (hi - lo)) * h; const line = 'M' + t.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('L');
     return `<svg class="gc-sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L${w},${h}L0,${h}Z" fill="${c.color}" fill-opacity=".12"/><path d="${line}" fill="none" stroke="${c.color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`; };
-  const workOf = (id, q) => WORK.filter(w => w.c === id && (!q || w.n.toLowerCase().includes(q)));
+  const workOf = (id, q) => WORK.concat(PENDING).filter(w => w.c === id && (!q || w.n.toLowerCase().includes(q)));
   function classesShown() {
     const q = GR.q.toLowerCase();
     let list = CLASSES.filter(c => !q || (c.name + ' ' + c.teacher).toLowerCase().includes(q) || workOf(c.id, q).length);
@@ -4015,31 +4022,38 @@
     return list.sort((a, b) => key(a) - key(b) || a.period - b.period);
   }
   function workRow(w) {
-    const sub = [w.on, w.missing ? 'Counts as 0 until you turn it in' : w.note].filter(Boolean).map(esc).join(' · ');
+    if (w.pending) {
+      const t = turnedIn(w.id), d = w.due ? FSD.fmt.shortDate(w.due) : '';
+      const sub = t ? 'Turned in · not graded yet' : d ? (w.due < Date.now() ? `Was due ${d} · not graded yet` : `Due ${d}`) : 'Not graded yet';
+      return `<div class="gw pend" data-gw="${w.id}" role="row"><span class="gw-t"><b>${esc(w.n)}</b></span>
+      <span class="s">${t ? FSX.st('turned', { size: 'sm' }) : `<span class="gw-pts">${w.of} points</span>`}</span><span class="pc" aria-label="Not graded yet">–</span><small class="gw-sub">${esc(sub)}</small></div>`;
+    }
+    const scored = typeof w.got === 'number' && w.of > 0;
+    const sub = [w.on, w.missing ? (scored ? `Scored ${w.got} / ${w.of}` : 'No score yet') : '', w.note].filter(Boolean).map(esc).join(' · ');
     return `<div class="gw${w.missing ? ' miss' : ''}" data-gw="${w.id}" role="row"><span class="gw-t"><b>${esc(w.n)}</b>${isNew(w) ? '<span class="newtag">New</span>' : ''}</span>
-      <span class="s">${w.missing ? FSX.st('missing', { id: w.id, size: 'sm' }) : w.of ? FSX.st('graded', { id: w.id, size: 'sm', letter: letter(pctOf(w)), got: w.got, pts: w.of }) : `${w.got} points`}</span><span class="pc ${w.missing ? 'gd' : gcls(pctOf(w))}">${w.missing ? '0%' : pctOf(w).toFixed(0) + '%'}</span><small class="gw-sub">${sub}</small></div>`;
+      <span class="s">${w.missing ? FSX.st('missing', { id: w.id, size: 'sm' }) : w.of ? FSX.st('graded', { id: w.id, size: 'sm', letter: letter(pctOf(w)), got: w.got, pts: w.of }) : `${w.got} points`}</span><span class="pc ${w.missing ? 'gd' : gcls(pctOf(w))}">${w.missing && !scored ? 'N/A' : pctOf(w).toFixed(0) + '%'}</span><small class="gw-sub">${sub}</small></div>`;
   }
   // a class's grading categories, each with its own graded work (missing work first, then newest first). Work in a
   // category that doesn't count toward the grade gets a group of its own, so nothing graded goes unlisted.
   function catGroups(c, ws) {
     const cats = CATS[c.id] || [], solo = cats.length === 1 && cats[0][0] === 'All work' && !cats[0][3];
-    const order = list => list.filter(w => w.missing).concat(list.filter(w => !w.missing));
+    const order = list => list.filter(w => w.missing).concat(list.filter(w => w.pending), list.filter(w => !w.missing && !w.pending));
     const groups = cats.map(([n, wt, p]) => ({ n, wt, p, work: order(solo ? ws : ws.filter(w => w.cat === n)) }));
     if (!solo) {
       const rest = ws.filter(w => !cats.some(k => k[0] === w.cat));
       [...new Set(rest.map(w => w.cat || 'Other'))].forEach(n => {
-        const work = order(rest.filter(w => (w.cat || 'Other') === n)), g = work.filter(w => !w.missing && w.of > 0), of = g.reduce((a, w) => a + w.of, 0);
+        const work = order(rest.filter(w => (w.cat || 'Other') === n)), g = work.filter(w => typeof w.got === 'number' && w.of > 0), of = g.reduce((a, w) => a + w.of, 0);
         groups.push({ n, wt: null, p: of ? Math.round(g.reduce((a, w) => a + w.got, 0) / of * 1000) / 10 : null, work });
       });
     }
     return groups;
   }
   const catKey = (c, n) => c.id + ':' + n;
-  const catWork = g => g.work.length ? g.work.map(workRow).join('') : '<div class="gcat-none">Nothing graded yet</div>';
+  const catWork = g => g.work.length ? g.work.map(workRow).join('') : '<div class="gcat-none">Nothing in it yet</div>';
   function catHTML(c, g, open) {
     // the counts are the whole category's, even while a search shows only part of it
-    const all = (catGroups(c, workOf(c.id, '')).find(x => x.n === g.n) || g).work, k = catKey(c, g.n), done = all.filter(w => !w.missing).length, miss = all.length - done;
-    const sub = [g.wt == null ? "Doesn't count toward your grade" : `${g.wt}% of your grade`, done ? `${done} graded` : '', miss ? `<span class="bad">${miss} missing</span>` : ''].filter(Boolean).join(' · ');
+    const all = (catGroups(c, workOf(c.id, '')).find(x => x.n === g.n) || g).work, k = catKey(c, g.n), done = all.filter(w => !w.missing && !w.pending).length, miss = all.filter(w => w.missing).length, pend = all.length - done - miss;
+    const sub = [g.wt == null ? "Doesn't count toward your grade" : `${g.wt}% of your grade`, done ? `${done} graded` : '', miss ? `<span class="bad">${miss} missing</span>` : '', pend ? `${pend} not graded yet` : ''].filter(Boolean).join(' · ');
     return `<div class="gcat${open ? ' open' : ''}" data-gcat="${esc(k)}"><button class="gcat-row" data-gcattoggle="${esc(k)}" aria-expanded="${!!open}"><span class="gcat-chev" aria-hidden="true">${ico('chev-r')}</span>
         <b>${esc(g.n)}<small>${sub}</small></b><span class="pc ${g.p == null ? 'none' : gcls(g.p)}">${g.p == null ? 'Nothing yet' : g.p.toFixed(1) + '%'}</span><span class="bar"><i style="--c:${c.color};width:${g.p == null ? 0 : Math.min(100, g.p)}%"></i></span></button>
       <div class="gcat-body" role="table" aria-label="${esc(g.n)} graded work">${open ? catWork(g) : ''}</div></div>`;
@@ -4058,17 +4072,18 @@
     const open = !el.classList.contains('open') || el.classList.contains('closing');
     open ? GR.cats.add(k) : GR.cats.delete(k); store.set('fsgrades_cats', [...GR.cats]);
     row.setAttribute('aria-expanded', open);
+    el.setAttribute('data-anim-size', ''); // the category itself grows and shrinks (see the lighter-motion note in averages-fs-data.js)
     const from = el.getBoundingClientRect().height, prev = ANIM.get(el); if (prev) prev.cancel(); body.getAnimations().forEach(x => x.cancel());
     if (open) { el.classList.remove('closing'); el.classList.add('open'); if (!body.innerHTML) { const q = GR.q.toLowerCase(), g = catGroups(c, workOf(c.id, q && !(c.name + ' ' + c.teacher).toLowerCase().includes(q) ? q : '')).find(x => x.n === n); body.innerHTML = g ? catWork(g) : ''; } }
     if (calm() || !el.animate) { if (!open) { el.classList.remove('open', 'closing'); body.innerHTML = ''; } return; }
     let to;
     if (open) to = el.getBoundingClientRect().height;
-    else { to = row.getBoundingClientRect().height; el.classList.add('closing'); }
+    else { body.style.display = 'none'; to = el.getBoundingClientRect().height; body.style.display = ''; el.classList.add('closing'); }
     el.classList.add('moving');
-    const a = el.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: open ? 380 : 280, easing: open ? 'cubic-bezier(.22, 1, .36, 1)' : 'cubic-bezier(.45, 0, .2, 1)' });
+    const a = el.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: open ? 380 : 320, easing: open ? 'cubic-bezier(.22, 1, .36, 1)' : 'cubic-bezier(.45, 0, .2, 1)' });
     ANIM.set(el, a);
     if (open) body.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 40, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
-    else body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
+    else body.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
     a.onfinish = () => { ANIM.delete(el); el.classList.remove('moving'); if (!open) { el.classList.remove('open', 'closing'); body.getAnimations().forEach(x => x.cancel()); body.innerHTML = ''; } };
   }
   function classHTML(c) {
@@ -4134,7 +4149,7 @@
   $('grList').addEventListener('click', e => {
     const t = e.target.closest('[data-gctoggle]'); if (t) { toggleClass(t.dataset.gctoggle); return; }
     const ct = e.target.closest('[data-gcattoggle]'); if (ct) { toggleCat(ct.dataset.gcattoggle); return; }
-    const w = e.target.closest('[data-gw]'); if (w && !e.target.closest('button')) { const x = WORK.find(v => v.id === w.dataset.gw); FSX.hub(x.c, 'assignments', { a: x.id }); }   // the assignment's own page in its class, graded or not
+    const w = e.target.closest('[data-gw]'); if (w && !e.target.closest('button')) { const x = WORK.concat(PENDING).find(v => v.id === w.dataset.gw); FSX.hub(x.c, 'assignments', { a: x.id }); }   // the assignment's own page in its class, graded or not
   });
   $('grAll').addEventListener('click', () => { const list = classesShown(), all = list.every(c => GR.open.has(c.id)); list.forEach(c => all ? GR.open.delete(c.id) : GR.open.add(c.id)); store.set('fsgrades_open', [...GR.open]); grList(true); });
   $('grFind').addEventListener('input', e => { GR.q = e.target.value.trim(); grList(false); });

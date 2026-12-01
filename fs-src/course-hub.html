@@ -1940,6 +1940,8 @@
   .gd-s { font-size: 13px; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .gd-pc { font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
   .gd-row.miss .gd-s, .gd-row.miss .gd-pc { color: var(--bad); }
+  /* worth points but not graded yet: a dash where the score goes */
+  .gd-row.pend .gd-s, .gd-row.pend .gd-pc { color: var(--muted); }
   .gd-note { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
   .gd-note svg.i { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--muted); }
   .gd-note.bad { color: color-mix(in srgb, var(--bad) 85%, var(--ink-2)); }
@@ -3364,7 +3366,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
         <div class="gd-top" id="grdTop"></div>
         <div class="gd-grid">
           <section class="gd-box" aria-labelledby="gdCatT"><div class="gd-bh"><h3 id="gdCatT">How it's weighted</h3></div><div id="grdCats"></div></section>
-          <section class="gd-box" id="grdWorkBox" aria-labelledby="gdWorkT"><div class="gd-bh"><h3 id="gdWorkT">Graded work</h3>
+          <section class="gd-box" id="grdWorkBox" aria-labelledby="gdWorkT"><div class="gd-bh"><h3 id="gdWorkT">Your work</h3>
             <div class="mp-types" id="gdTypes" role="group" aria-label="Show"><span class="mp-pill" aria-hidden="true"></span><button data-gdtype="all" aria-pressed="true">All</button><button data-gdtype="Tests" aria-pressed="false">Tests</button><button data-gdtype="Labs" aria-pressed="false">Labs</button><button data-gdtype="Homework" aria-pressed="false">Homework</button></div></div>
             <div id="grdWork"></div></section>
         </div>
@@ -6722,14 +6724,17 @@ window.AveragesHelp = {
   const gdSeen = id => typeof ntIsSeen === 'function' && ntIsSeen('g:' + id);
   // every graded assignment in this class, and what's missing (Schoology's gradebook), newest first
   function gdItems() {
-    const out = WORK.map(x => { const m = MATERIALS.find(y => y.id === String(x.id)); return { id: String(x.id), name: x.n, got: x.missing ? null : x.got, pts: x.of, on: x.missing ? (x.at ? FSD.fmt.shortDate(x.at) : '') : x.on, at: x.at || 0,
+    const out = WORK.map(x => { const m = MATERIALS.find(y => y.id === String(x.id)); return { id: String(x.id), name: x.n, got: typeof x.got === 'number' ? x.got : null, pts: x.of, on: x.missing ? (x.at ? FSD.fmt.shortDate(x.at) : '') : x.on, at: x.at || 0,
       cat: x.cat || (m && m.cat) || '', note: x.note, fresh: !!x.fresh && !gdSeen(x.id), missing: !!x.missing, m }; });
-    return out.filter(x => x.missing).concat(out.filter(x => !x.missing).sort((a, b) => b.at - a.at));
+    // then what's worth points but not graded yet (soonest due first), shown with a dash for its score
+    const pend = (FSD.PENDING || []).filter(x => x.c === ME.id).map(x => { const m = MATERIALS.find(y => y.id === String(x.id)); return { id: String(x.id), name: x.n, got: null, pts: x.of, on: '', at: 0, due: x.due || 0,
+      cat: x.cat || (m && m.cat) || '', note: '', fresh: false, missing: false, pending: true, turned: !!(m && m.turned), m }; });
+    return out.filter(x => x.missing).concat(pend, out.filter(x => !x.missing).sort((a, b) => b.at - a.at));
   }
   const gdPct = x => x.pts ? x.got / x.pts * 100 : 0;
   const gdDelta = () => { if (GD_TREND.length < 3) return ''; const d = GD_TREND[GD_TREND.length - 1] - GD_TREND[GD_TREND.length - 3], k = Math.abs(d) < .15 ? 'flat' : d > 0 ? 'up' : 'down'; return `<span class="gd-d ${k}">${k === 'flat' ? 'Steady' : (d > 0 ? '+' : '-') + Math.abs(d).toFixed(1) + ' over the last 2 grades'}</span>`; };
   function gdSumLine() {
-    const it = gdItems(), n = it.filter(x => !x.missing).length, miss = it.filter(x => x.missing).length;
+    const it = gdItems(), n = it.filter(x => !x.missing && !x.pending).length, miss = it.filter(x => x.missing).length;
     $('gdSum').innerHTML = ME.none ? 'No grades yet' : `${letter(ME.pct)} · ${ME.pct.toFixed(1)}% · ${n} graded${miss ? ` · <span style="color:var(--bad)">${miss} missing</span>` : ''}`;
   }
   // the chart: same entrance as Home's (the line draws across, then the points pop in)
@@ -6758,7 +6763,7 @@ window.AveragesHelp = {
   }
   function gdFit(enter) { const box = $('gdBox'); if (!box || !box.querySelector('svg')) return; const w = Math.round(box.clientWidth); if (w > 0 && Math.abs(w - GCH.w) > 1) { GCH.w = w; box.querySelector('svg').outerHTML = gdChartSVG(enter); } }
   function gdTop(enter) {
-    const it = gdItems().filter(x => !x.missing && x.pts), got = it.reduce((a, x) => a + x.got, 0), of = it.reduce((a, x) => a + x.pts, 0);
+    const it = gdItems().filter(x => typeof x.got === 'number' && x.pts), got = it.reduce((a, x) => a + x.got, 0), of = it.reduce((a, x) => a + x.pts, 0);
     $('grdTop').innerHTML = `<div class="gd-card"><div class="gd-gr">${ME.none ? '<span class="l g-na">N/A</span><span class="p"><small>No grades yet</small></span>' : `<span class="l ${gcls(ME.pct)}">${letter(ME.pct)}</span><span class="p">${ME.pct.toFixed(1)}%<small>right now</small></span>`}</div>${gdDelta()}
         <div class="gd-tiles"><div class="gd-tile" title="If your recent scores hold"><small>Projected</small>${ME.none ? '<b class="g-na">N/A</b>' : `<b>${letter(PROJ.predictedPct)} <span>${PROJ.predictedPct}%</span></b>`}</div><div class="gd-tile"><small>Points</small><b>${Math.round(got * 10) / 10}<span> / ${Math.round(of * 10) / 10}</span></b></div></div></div>
       <div class="gd-ch"><div class="gd-cht"><b>Your grade, after each assignment</b><button class="btn" data-whatif="${ME.id}">${ico('calc')}What-if</button></div><div class="gd-chartbox" id="gdBox">${gdChartSVG(enter)}<div class="gs-tip gd-tip" id="gdTip"></div></div></div>`;
@@ -6768,12 +6773,18 @@ window.AveragesHelp = {
     $('grdCats').innerHTML = CATS.map(([n, w, p]) => `<div class="gd-cat"><span class="gd-ic">${EMOJI_SVG[GD_ICON[n]]}</span><span class="gd-ct"><b>${esc(n)}</b><small>${w}% of your grade${p == null ? ' · nothing graded yet' : ` · adds ${(w * p / 100).toFixed(1)} points`}</small></span><span class="gd-cp ${p == null ? '' : gcls(p)}">${p == null ? 'None yet' : p.toFixed(1) + '%'}</span><span class="gd-bar"><i style="width:${p || 0}%"></i></span></div>`).join('')
       + `<div class="gd-total"><span>Your grade</span>${ME.none ? '<b class="g-na">N/A</b>' : `<b class="${gcls(ME.pct)}">${letter(ME.pct)} · ${ME.pct.toFixed(1)}%</b>`}</div>`;
   }
+  function gdPendRow(x) {
+    const d = x.due ? FSD.fmt.shortDate(x.due) : '', sub = x.turned ? 'turned in · not graded yet' : d ? (x.due < Date.now() ? `was due ${d} · not graded yet` : `due ${d}`) : 'not graded yet';
+    return `<div class="gd-row pend" data-gdopen="${x.id}" tabindex="0" role="button">
+        <span class="gd-ic">${EMOJI_SVG[GD_ICON[x.cat]]}</span><span class="gd-nt"><b><span class="gd-n">${esc(x.name)}</span></b><small>${[esc(x.cat), esc(sub)].filter(Boolean).join(' · ')}</small></span>
+        <span class="gd-s">${x.turned ? FSX.st('turned', { size: 'sm' }) : `${x.pts} points`}</span><span class="gd-pc" aria-label="Not graded yet">–</span></div>`;
+  }
   function gdWork() {
     const it = gdItems().filter(x => GD.type === 'all' || x.cat === GD.type);
-    $('grdWork').innerHTML = it.length ? it.map(x => `<div class="gd-row${x.missing ? ' miss' : ''}" data-gdopen="${x.id}" tabindex="0" role="button">
+    $('grdWork').innerHTML = it.length ? it.map(x => x.pending ? gdPendRow(x) : `<div class="gd-row${x.missing ? ' miss' : ''}" data-gdopen="${x.id}" tabindex="0" role="button">
         <span class="gd-ic">${EMOJI_SVG[GD_ICON[x.cat]]}</span><span class="gd-nt"><b><span class="gd-n">${esc(x.name)}</span>${x.fresh ? '<span class="newtag">New</span>' : ''}</b><small>${[esc(x.cat), x.missing ? (x.on ? `was due ${esc(x.on)}` : 'missing') : x.on ? `graded ${esc(x.on)}` : 'graded'].filter(Boolean).join(' · ')}</small></span>
-        ${x.missing ? `<span class="gd-s">${FSX.st('missing', { id: x.id, size: 'sm' })}</span><span class="gd-pc">0%</span>` : x.pts ? `<span class="gd-s">${FSX.st('graded', { id: x.id, size: 'sm', letter: letter(gdPct(x)), got: x.got, pts: x.pts })}</span><span class="gd-pc ${gcls(gdPct(x))}">${gdPct(x).toFixed(0)}%</span>` : `<span class="gd-s">${x.got} points</span><span class="gd-pc"></span>`}
-        ${x.note ? `<span class="gd-note">${ico('msg')}<span>${esc(x.note)}</span></span>` : ''}${x.missing ? '<span class="gd-note bad">Counts as 0 until you turn it in</span>' : ''}</div>`).join('')
+        ${x.missing ? `<span class="gd-s">${FSX.st('missing', { id: x.id, size: 'sm' })}</span><span class="gd-pc">${x.got != null && x.pts ? gdPct(x).toFixed(0) + '%' : 'N/A'}</span>` : x.pts ? `<span class="gd-s">${FSX.st('graded', { id: x.id, size: 'sm', letter: letter(gdPct(x)), got: x.got, pts: x.pts })}</span><span class="gd-pc ${gcls(gdPct(x))}">${gdPct(x).toFixed(0)}%</span>` : `<span class="gd-s">${x.got} points</span><span class="gd-pc"></span>`}
+        ${x.note ? `<span class="gd-note">${ico('msg')}<span>${esc(x.note)}</span></span>` : ''}${x.missing ? `<span class="gd-note bad">${x.got != null && x.pts ? `Scored ${x.got} / ${x.pts}` : 'No score yet'}</span>` : ''}</div>`).join('')
       : `<div class="gd-none">${GD.type === 'all' ? 'Nothing graded yet' : `Nothing in ${esc(GD.type)} graded yet`}</div>`;
   }
   // the category buttons are this class's own categories

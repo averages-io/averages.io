@@ -1738,18 +1738,20 @@
 
     // ---------- every graded (or missing) piece of work, newest first ----------
     var fresh = {}; arr(b.RECENT_GRADES).forEach(function (g) { if (g.isNew && g.id && !seen.has('g', g.id)) fresh[g.id] = true; });
-    var WORK = [];
+    var WORK = [], PENDING = [];   // PENDING: work worth points that isn't graded yet (not missing or excused), soonest due first
     CLASSES.forEach(function (c) {
       arr(obj(gradebook[c.id]).categories).forEach(function (cat) {
         arr(cat.assignments).forEach(function (a) {
-          if (a.missing) { WORK.push({ c: c.id, n: a.title, got: null, of: a.points, on: a.due ? 'Due ' + shortDate(a.due) : 'Missing', ago: a.due ? Math.max(0, Math.round((now - a.due) / DAY)) : 0, at: a.due || 0, missing: true, id: a.id, cat: cat.name }); return; }
-          if (!a.graded || typeof a.score !== 'number') return;
+          // marked missing: got is the score Schoology has for it (often 0, but a teacher can enter any score), null when there's none
+          if (a.missing) { WORK.push({ c: c.id, n: a.title, got: a.graded && typeof a.score === 'number' ? a.score : null, of: a.points, on: a.due ? 'Due ' + shortDate(a.due) : 'Missing', ago: a.due ? Math.max(0, Math.round((now - a.due) / DAY)) : 0, at: a.due || 0, missing: true, id: a.id, cat: cat.name }); return; }
+          if (!a.graded || typeof a.score !== 'number') { if (!a.excused && a.points > 0) PENDING.push({ c: c.id, n: a.title, of: a.points, due: a.due || 0, id: a.id, cat: cat.name, pending: true }); return; }
           var at = a.gradedAt || 0, ago = at ? Math.max(0, Math.round((startOfDay(now) - startOfDay(at)) / DAY)) : 999;
           WORK.push({ c: c.id, n: a.title, got: a.score, of: a.points, on: at ? dayLabel(at, now) : '', ago: ago, at: at, fresh: !!fresh[a.id], note: a.comment || '', id: a.id, cat: cat.name });
         });
       });
     });
     WORK.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
+    PENDING.sort(function (x, y) { return (x.due || Infinity) - (y.due || Infinity); });
 
     // ---------- each class's grading categories: [name, weight %, your % so far (null: nothing graded), points graded] ----------
     var CATS = {};
@@ -1828,7 +1830,7 @@
 
     return {
       exampleTeacher: (CLASSES.filter(function (c) { return c.teacher; })[0] || {}).teacher || 'your teacher',
-      counts: counts, WORK: WORK, CATS: CATS, ASG: WORK_ALL, canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
+      counts: counts, WORK: WORK, PENDING: PENDING, CATS: CATS, ASG: WORK_ALL, canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
       raw: raw, now: now, me: { uid: me.uid, name: name, first: name.split(/\s+/)[0] || name, photo: photo, email: me.email || '', provider: me.provider || 'schoology', incognito: !!me.incognito, school: school },
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
       gradebook: gradebook, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
