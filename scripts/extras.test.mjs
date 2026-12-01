@@ -564,4 +564,36 @@ await test("a late answer with the wrong shape changes nothing", () => {
   assert.deepEqual(data.COURSE_UPDATES, [{ id: "u" }]);
 });
 
+console.log("\ndone work (the same rule as Fullscreen)");
+
+const doneData = () => ({
+  OVERDUE: [
+    { type: "assignment", title: "Old sheet", courseId: "1", id: "10", due: "Sun Nov 8" },
+    { type: "discussion", title: "Push or pull", courseId: "2", id: "20", due: "Sun Nov 8" },
+    { type: "assignment", title: "Marked missing", courseId: "1", id: "11", due: "Mon Nov 9" },
+  ],
+  TODAY: [{ title: "HW 4.1", courseId: "1", id: "30" }, { title: "Cell resp", courseId: "3", id: "31" }],
+  UPCOMING: [
+    { type: "assignment", title: "HW 4.1", courseId: "1", id: "30", due: "Mon Nov 30" },
+    { type: "assignment", title: "Cell resp", courseId: "3", id: "31", due: "Mon Nov 30" },
+    { type: "assignment", title: "Tarea", courseId: "4", id: "32", due: "Tue Dec 1" },
+  ],
+  GRADEBOOK: { "1": { categories: [{ assignments: [{ id: "11", missing: true }] }] } },
+});
+
+await test("the submissions ask covers past-due, today's and upcoming work, like Fullscreen's", () => {
+  assert.equal(extras.submissionsQuery(doneData()), "for=1:11,1:10,1:30,3:31,4:32&posted=2:20");
+});
+
+await test("turned-in work leaves Upcoming and Today and shows as turned in; a teacher's missing mark wins", () => {
+  const d = doneData();
+  extras.withoutDoneWork(d, { files: [{ course: "1", assignment: "30", at: new Date(2026, 10, 29, 12).getTime() }], turnins: [{ course: "1", assignment: "11", at: 1 }], posted: ["2:20"] });
+  assert.deepEqual(d.OVERDUE.map((a) => a.id), ["10", "11"]);
+  assert.deepEqual(d.UPCOMING.map((a) => a.id), ["31", "32"]);
+  assert.deepEqual(d.TODAY.map((a) => a.id), ["31"]);
+  assert.deepEqual(d.SUBMITTED.map((a) => [a.title, a.submittedOn]), [["HW 4.1", "Sun Nov 29"]]);
+  extras.withoutDoneWork(d, null);
+  assert.equal(d.SUBMITTED.length, 1, "not added twice");
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);

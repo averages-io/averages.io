@@ -284,16 +284,19 @@ function zoneParam(): string {
 
 /** What /data/submissions answers: turned-in files, turn-ins without files, and discussions posted in. */
 export interface DoneWork {
-  files?: { course?: unknown; assignment?: unknown }[];
-  turnins?: { course?: unknown; assignment?: unknown }[];
+  files?: { course?: unknown; assignment?: unknown; at?: unknown }[];
+  turnins?: { course?: unknown; assignment?: unknown; at?: unknown }[];
   posted?: unknown[];
 }
 
-type Work = { courseId?: unknown; id?: unknown; type?: unknown; outside?: unknown; noDropbox?: unknown };
+type Work = { courseId?: unknown; id?: unknown; type?: unknown; outside?: unknown; noDropbox?: unknown; title?: unknown; due?: unknown };
 const workKey = (a: Work) => `${String(a.courseId)}:${String(a.id)}`;
+const isWork = (a: unknown): a is Work => !!a && typeof a === "object";
+const listOf = (v: unknown): Work[] => (Array.isArray(v) ? (v as unknown[]).filter(isWork) : []);
 
-function gradedKeys(data: Record<string, unknown>): Set<string> {
-  const done = new Set<string>();
+/** The gradebook's word on each assignment: scored, excused, or marked missing by the teacher (and not scored). */
+function gradebookMarks(data: Record<string, unknown>): { graded: Set<string>; excused: Set<string>; marked: Set<string> } {
+  const graded = new Set<string>(), excused = new Set<string>(), marked = new Set<string>();
   const gb = data.GRADEBOOK && typeof data.GRADEBOOK === "object" ? (data.GRADEBOOK as Record<string, unknown>) : {};
   for (const [course, book] of Object.entries(gb)) {
     const cats = book && typeof book === "object" && Array.isArray((book as { categories?: unknown }).categories) ? (book as { categories: unknown[] }).categories : [];
@@ -301,63 +304,108 @@ function gradedKeys(data: Record<string, unknown>): Set<string> {
       const list = cat && typeof cat === "object" && Array.isArray((cat as { assignments?: unknown }).assignments) ? (cat as { assignments: unknown[] }).assignments : [];
       for (const a of list) {
         if (!a || typeof a !== "object") continue;
-        const w = a as { id?: unknown; graded?: unknown; score?: unknown; excused?: unknown };
-        if ((w.graded && typeof w.score === "number") || w.excused) done.add(`${course}:${String(w.id)}`);
+        const w = a as { id?: unknown; graded?: unknown; score?: unknown; excused?: unknown; missing?: unknown };
+        const k = `${course}:${String(w.id)}`;
+        const scored = !!w.graded && typeof w.score === "number";
+        if (scored) graded.add(k);
+        if (w.excused) excused.add(k);
+        if (w.missing && !scored) marked.add(k);
       }
     }
   }
-  return done;
+  return { graded, excused, marked };
 }
 
 /**
- * The /data/submissions query for the past-due work Windowed lists: has the student turned it in (for=, at most
- * 20, newest first: files or typed answers) or posted in it (posted=, discussions, at most 10)? The same ask as
- * Fullscreen's (averages-fs-data.js subsQuery), so both say the same thing is missing. "" when there's nothing to ask.
+ * The /data/submissions query for the work Windowed lists, the same ask as Fullscreen's (averages-fs-data.js
+ * turnedInFor and postedFor), so both say the same thing is done:
+ *  - for= (at most 20): past-due work newest first, then today's, then what's coming up. Nothing already scored,
+ *    and only work turned in here (no discussions, tests, outside tools or work without a dropbox).
+ *  - posted= (at most 10): past-due discussions newest first, not scored or excused.
+ * "" when there's nothing to ask.
  */
 export function submissionsQuery(input: object | null | undefined): string {
   const data = (input ?? {}) as Record<string, unknown>;
-  const overdue = Array.isArray(data.OVERDUE) ? (data.OVERDUE as Work[]) : [];
-  const graded = gradedKeys(data);
+  const { graded, excused } = gradebookMarks(data);
   const ok = /^\d{1,24}:\d{1,24}$/;
   const forList: string[] = [], postedList: string[] = [];
-  for (const a of overdue.slice().reverse()) {
-    if (!a || typeof a !== "object") continue;
+  const overdue = listOf(data.OVERDUE).slice().reverse();
+  const addFor = (a: Work) => {
     const k = workKey(a);
-    if (!ok.test(k) || graded.has(k)) continue;
-    if (a.type === "discussion") { if (postedList.length < 10 && !postedList.includes(k)) postedList.push(k); continue; }
-    if (a.outside || a.noDropbox || a.type === "assessment") continue;
-    if (forList.length < 20 && !forList.includes(k)) forList.push(k);
+    if (!ok.test(k) || graded.has(k) || forList.includes(k)) return;
+    if (a.outside || a.noDropbox || a.type === "discussion" || a.type === "assessment") return;
+    forList.push(k);
+  };
+  overdue.forEach(addFor);
+  listOf(data.TODAY).forEach(addFor);
+  listOf(data.UPCOMING).forEach(addFor);
+  for (const a of overdue) {
+    const k = workKey(a);
+    if (a.type === "discussion" && ok.test(k) && !graded.has(k) && !excused.has(k) && !postedList.includes(k)) postedList.push(k);
   }
-  if (!forList.length && !postedList.length) return "";
-  return "for=" + forList.join(",") + (postedList.length ? "&posted=" + postedList.join(",") : "");
+  const f = forList.slice(0, 20), p = postedList.slice(0, 10);
+  if (!f.length && !p.length) return "";
+  return "for=" + f.join(",") + (p.length ? "&posted=" + p.join(",") : "");
+}
+
+/** "Mon Nov 30", the way Windowed's lists write a day. */
+function dayLabel(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 }
 
 /**
- * The bundle's OVERDUE is everything whose due date has passed, graded or not (the API can't tell turned-in
- * work from the assignment alone). Windowed listed all of it as missing, graded work included. This drops what
- * the gradebook already scored or excused, what the student turned in (SUBMITTED, and /data/submissions' files and
- * turn-ins) and the discussions they posted in, the same rule
- * Fullscreen uses (averages-fs-data.js). It changes the OVERDUE list in place.
+ * The bundle lists work by due date only (the API can't tell turned-in work from the assignment alone). This
+ * takes out what's already done, by the same rule Fullscreen uses (averages-fs-data.js addWork), so both list the
+ * same things:
+ *  - done: scored or excused in the gradebook, files turned in, SUBMITTED, or a turn-in without files or a post
+ *    in the discussion. A teacher's "missing" mark beats those last two (it still counts as missing).
+ *  - OVERDUE loses what's done. UPCOMING and TODAY lose what's turned in or scored, like Schoology's own To Do;
+ *    turned-in work moves to SUBMITTED, so the Assignments page still lists it as turned in.
+ * It changes the lists in place: the pages hold these same arrays, so a later call (a gradebook that lands late)
+ * reaches them too.
  */
 export function withoutDoneWork<T extends object>(input: T, subs?: DoneWork | null): T {
   const data = input as unknown as Record<string, unknown>;
-  const overdue = data.OVERDUE;
-  if (!Array.isArray(overdue) || !overdue.length) return input;
-  const done = gradedKeys(data);
+  const { graded, excused, marked } = gradebookMarks(data);
   const pair = (x: { course?: unknown; assignment?: unknown } | null | undefined) => (x && typeof x === "object" ? `${String(x.course)}:${String(x.assignment)}` : "");
+  const files = new Map<string, number>(), others = new Map<string, number>();
+  const at = (v: unknown) => (typeof v === "number" && v > 0 ? v : Number(v) > 0 ? Number(v) : 0);
   if (subs && typeof subs === "object") {
-    for (const f of Array.isArray(subs.files) ? subs.files : []) done.add(pair(f));
-    for (const t of Array.isArray(subs.turnins) ? subs.turnins : []) done.add(pair(t));
-    for (const k of Array.isArray(subs.posted) ? subs.posted : []) done.add(String(k));
+    for (const f of Array.isArray(subs.files) ? subs.files : []) { const k = pair(f); files.set(k, Math.max(files.get(k) ?? 0, at(f?.at))); }
+    for (const t of Array.isArray(subs.turnins) ? subs.turnins : []) { const k = pair(t); others.set(k, Math.max(others.get(k) ?? 0, at(t?.at))); }
+    for (const k of Array.isArray(subs.posted) ? subs.posted : []) if (!others.has(String(k))) others.set(String(k), 0);
   }
-  if (Array.isArray(data.SUBMITTED)) {
-    for (const s of data.SUBMITTED) {
-      if (s && typeof s === "object") done.add(`${String((s as { courseId?: unknown }).courseId)}:${String((s as { id?: unknown }).id)}`);
+  const submitted = new Set(listOf(data.SUBMITTED).map((s) => workKey(s)));
+  /** When it was turned in (ms, 0 when not known), or null when it isn't turned in. */
+  const turnedIn = (k: string): number | null => {
+    if (files.has(k)) return files.get(k)!;
+    if (submitted.has(k)) return 0;
+    if (others.has(k) && !marked.has(k)) return others.get(k)!;
+    return null;
+  };
+  const isDone = (k: string) => graded.has(k) || (excused.has(k) && !files.has(k)) || turnedIn(k) !== null;
+  const prune = (list: unknown, keep: (a: Work) => boolean) => {
+    if (!Array.isArray(list) || !list.length) return;
+    const kept = list.filter((a) => !isWork(a) || keep(a));
+    if (kept.length !== list.length) list.splice(0, list.length, ...kept);
+  };
+  prune(data.OVERDUE, (a) => !isDone(workKey(a)));
+  const moved: Record<string, unknown>[] = [];
+  const ahead = (a: Work) => {
+    const k = workKey(a);
+    if (graded.has(k)) return false;
+    const when = turnedIn(k);
+    if (when === null) return true;
+    if (!submitted.has(k) && !moved.some((m) => workKey(m as Work) === k)) {
+      moved.push({ type: a.type ?? "assignment", title: a.title ?? "Assignment", courseId: a.courseId, id: a.id, submittedOn: when ? dayLabel(when) : String(a.due ?? "") });
     }
+    return false;
+  };
+  prune(data.UPCOMING, ahead);
+  prune(data.TODAY, ahead);
+  if (moved.length) {
+    if (Array.isArray(data.SUBMITTED)) data.SUBMITTED.push(...moved);
+    else data.SUBMITTED = moved;
   }
-  if (!done.size) return input;
-  const kept = overdue.filter((a) => !(a && typeof a === "object" && done.has(`${String((a as { courseId?: unknown }).courseId)}:${String((a as { id?: unknown }).id)}`)));
-  // in place: the pages hold this same array (their OVERDUE), so a later call (a gradebook that lands late) reaches them too
-  if (kept.length !== overdue.length) overdue.splice(0, overdue.length, ...kept);
   return input;
 }
