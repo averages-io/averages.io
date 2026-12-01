@@ -4228,13 +4228,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   ['mouseover', 'focusin'].forEach(ev => $('gProj').addEventListener(ev, e => { const h = e.target.closest('.ghit'); if (h) gTipShow(h); }));
   ['mouseout', 'focusout'].forEach(ev => $('gProj').addEventListener(ev, e => { if (e.target.closest('.ghit')) gTipHide(); }));
   $('scroller').addEventListener('scroll', gTipHide, { passive: true });
+  // the chart draws in and the grade counts up once per sync: the first time Projected shows after fresh grades land
+  let projFresh = false;
   const renderProj = (enter = true) => {
     $('gProj').className = 'gproj';
     $('gProj').innerHTML = `<div class="gr-now"><b class="${gcls(PROJ.predictedPct)}">${letter(PROJ.predictedPct)}</b><span>${PROJ.predictedPct}%</span></div>
       <div class="gr-sub">Projected grade based on recent grades.</div><div class="pbub"><div class="pbub-h">${ico('chart')}If your recent scores hold</div><div class="gcw"></div></div>`;
     $('gProj').querySelector('.pbub').style.setProperty('--c', ME.color);
     if (!PROJ.items.length) { $('gProj').querySelector('.gcw').innerHTML = '<p class="gr-sub">The chart shows up once something is graded.</p>'; return; }
-    const c = Object.assign({ color: ME.color, enter: enter && !calm(), w: $('gProj').querySelector('.gcw').clientWidth }, PROJ);
+    const play = enter && projFresh; if (play) projFresh = false;
+    const c = Object.assign({ color: ME.color, enter: play && !calm(), w: $('gProj').querySelector('.gcw').clientWidth }, PROJ);
     $('gProj').querySelector('.gcw').innerHTML = gradeChart(c);
     // the projected grade counts up while its line draws
     if (c.enter) countUp($('gProj').querySelector('.gr-now'), PROJ.predictedPct, 1000);
@@ -5913,7 +5916,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     coming: () => [0, 1].map(() => `<div class="arow" data-skel>${sq}<span class="skel-tx" style="flex:1">${bar('50%', 12)}${bar('36%', 9)}</span>${bar('56px', 20, '10px')}</div>`).join(''),
     updates: () => [0, 1].map(() => `<div class="upd" data-skel>${bar('90%', 12)}${bar('76%', 12)}${bar('40%', 9)}</div>`).join(''),
   };
-  const PARTS = [['graded', renderGraded], ['pins', renderPins], ['mList', renderList], ['wleg', () => { renderGrade(); renderGradeNow(true); renderGradeSub(true); renderWbar(true); if (GVIEW === 'proj') renderProj(); }], ['coming', renderComing], ['updates', renderUpdates]];
+  const PARTS = [['graded', renderGraded], ['pins', renderPins], ['mList', renderList], ['wleg', () => { renderGrade(); renderGradeNow(true); renderGradeSub(true); renderWbar(true); projFresh = true; if (GVIEW === 'proj') renderProj(); }], ['coming', renderComing], ['updates', renderUpdates]];
   // numbers that land after a sync count up from zero and pop
   function countUpAll(els) {
     if (calm()) return;
