@@ -401,6 +401,8 @@
       if (fl && Array.isArray(fl.files)) { filesAt = Date.now(); sset('averages_extras_fs_files', JSON.stringify({ at: Date.now(), who: me.uid, data: fl })); }
       var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl;
       var fresh = window.FSA.adapt(raw), have = {};
+      // grades, work or posts changed: the page redraws with them (a quiet reload, below) so statuses and scores aren't stale
+      if (got[0] || u) pageRefreshSoon();
       try { gradesMoved(window.FSD, fresh); } catch (e) { /* the numbers stay as they were */ }
       window.FSD.generatedAt = (got[0] && got[0].generatedAt) || new Date().toISOString(); syncShow();
       window.dispatchEvent(new CustomEvent('fs:synced'));
@@ -415,6 +417,40 @@
       window.dispatchEvent(new CustomEvent('fs:notis', { detail: { added: added } }));
     }).catch(function () { /* try again next time */ }).then(function () { notisBusy = false; });
   }
+  // A background check that brought something new reloads the page from what it just saved, so what's on screen
+  // matches (a status, a score, a new post), the same as Sync does. It waits while the student is busy: typing, a
+  // popup or menu open, or a new-notification card still showing. The scroll position comes back after the reload.
+  var refreshWanted = 0;
+  function pageBusy() {
+    var a = document.activeElement;
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && (a.value || a.isContentEditable || a.tagName === 'SELECT')) return true;
+    // only popups that are showing: some pages keep theirs in the page, hidden, until they open
+    var open = [].some.call(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"], .avn-note'), function (el) { return el.getClientRects().length > 0 && !el.closest('[hidden]') && getComputedStyle(el).visibility !== 'hidden'; });
+    if (open) return true;
+    var sel = window.getSelection && window.getSelection(); if (sel && String(sel).trim()) return true;
+    return false;
+  }
+  function pageRefreshSoon() { if (!refreshWanted) refreshWanted = Date.now(); setTimeout(pageRefreshTry, 6000); }
+  function pageRefreshTry() {
+    if (!refreshWanted) return;
+    if (document.visibilityState === 'visible' && pageBusy()) { setTimeout(pageRefreshTry, 5000); return; }
+    refreshWanted = 0;
+    // what the page asked for besides the bundle (a class's gradebook, turned-in work) is asked again too
+    try { for (var i = SS.length - 1; i >= 0; i--) { var k = SS.key(i); if (k && /^averages_extras_(gradebook_|fs_subs_|submissions)/.test(k)) SS.removeItem(k); } } catch (e) { /* off */ }
+    var sc = document.getElementById('scroller');
+    sset('averages_fs_keep_scroll', JSON.stringify({ at: location.pathname + location.search + location.hash, y: sc ? sc.scrollTop : 0, w: window.scrollY || 0 }));
+    window.location.reload();
+  }
+  window.addEventListener('fs:ready', function () {
+    var k = sget('averages_fs_keep_scroll'); if (!k) return; sdel('averages_fs_keep_scroll');
+    try { k = JSON.parse(k); } catch (e) { return; }
+    if (!k || k.at !== location.pathname + location.search + location.hash) return;
+    // again and again for 3 seconds while the page fills in and settles (it can move itself as it lands), until the
+    // student scrolls or clicks
+    var mine = true, stop = function () { mine = false; };
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (e) { window.addEventListener(e, stop, { once: true, capture: true }); });
+    [150, 500, 900, 1400, 2000, 3000].forEach(function (t) { setTimeout(function () { if (!mine) return; var sc = document.getElementById('scroller'); if (sc && k.y) sc.scrollTop = k.y; if (k.w) window.scrollTo(0, k.w); }, t); });
+  });
   // the "Synced … ago" button on every page: after each refresh, and once a minute so its minutes count up
   function syncShow() {
     var l = document.getElementById('syncLabel'), b = document.getElementById('refresh'); if (!l || !window.FSX || !window.FSX.synced) return;
