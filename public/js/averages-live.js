@@ -47,6 +47,7 @@
   function calm() {
     try {
       if (document.body && document.body.classList.contains('potato-mode')) return true;
+      if (document.documentElement.classList.contains('fs-quiet')) return true;   // a term switch: no rolling
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     } catch (e) { return false; }
   }

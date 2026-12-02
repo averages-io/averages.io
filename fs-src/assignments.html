@@ -4220,7 +4220,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const TODAY = 0, DAY0 = FSD.fmt.startOfDay(Date.now()), DOW = (new Date().getDay() + 6) % 7;   // DOW: 0 is Monday
   const WEEK = (window.AvI18n && AvI18n.names() ? AvI18n.names().wd.slice(1, 6) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).map((d, i) => [d, i - DOW, new Date(DAY0 + (i - DOW) * 864e5).getDate()]);
   const WEEK_END = Math.max(0, 4 - DOW), NEXT_END = 4 - DOW + 7;   // this Friday and next, as days from today
-  const ASG = FSD.ASG.map(a => Object.assign({}, a, { date: a.off, desc: '' }));
+  const inTerm = a => FSX.term.has(a.c, a.id, a.st === 'missing');   // the picked term's work (missing work from any term stays)
+  const ASG = FSD.ASG.filter(inTerm).map(a => Object.assign({}, a, { date: a.off, desc: '' }));
   const KIND_L = { assignment: 'Assignment', test: 'Test' };
   const kindL = a => a.disc ? 'Discussion' : KIND_L[a.kind];
   const monthDay = d => FSD.fmt.shortDate(DAY0 + d * 864e5);
@@ -4398,7 +4399,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   addEventListener('fs:fresh', () => {
     FSX.freshClasses(C);
     const had = Object.fromEntries(ASG.map(a => [a.id, a]));
-    ASG.length = 0; FSD.ASG.forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
+    ASG.length = 0; FSD.ASG.filter(inTerm).forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
     asRender(false);
   });
   function mpPill(group, animate) {

@@ -514,13 +514,13 @@
   }
   /** One soft outline that fades: something on the page just changed. */
   function glow(el) {
-    if (!el || !el.animate || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!el || !el.animate || document.documentElement.classList.contains('fs-quiet') || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     el.animate([{ boxShadow: 'inset 0 0 0 2px color-mix(in srgb, var(--accent, #e5484d) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent, #e5484d) 14%, transparent)' }, { boxShadow: 'inset 0 0 0 2px transparent, 0 0 0 4px transparent' }], { duration: 1800, easing: 'cubic-bezier(.3, 0, .2, 1)' });
   }
   /** A grade sticker drops in again, the way a first grade does (fstDrop): its score changed. */
   function pop(st) {
     var t = st && (st.querySelector('.fgl') || st);
-    if (!t || !t.animate || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!t || !t.animate || document.documentElement.classList.contains('fs-quiet') || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     t.animate([{ transform: 'translateY(-8px) rotate(-16deg) scale(.5)', opacity: 0 }, { opacity: 1, offset: .6 }, {}], { duration: 550, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
   }
   var FLASH_OPEN = { asg: 'due:', work: 'graded:', classes: 'class:', updates: 'update:' };   // Home's rows: data-open="<what>:<id>"
@@ -1170,9 +1170,14 @@
     + '.fs-term-pop .g{font-size:13px;font-weight:800;color:var(--ink-2,#44465a);white-space:nowrap}'
     + '.potato-mode .fs-term-pop.in{animation:none}@media (prefers-reduced-motion:reduce){.fs-term-pop.in{animation:none}}'
     + '[data-term-open]{cursor:pointer}'
-    + '.fs-term-chip{display:inline-flex;align-items:center;gap:8px;margin:-4px -8px;padding:4px 8px;border-radius:8px;transition:background-color .15s ease,color .15s ease}'
-    + '.fs-term-chip:hover,.fs-term-chip[aria-expanded=true]{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}.fs-term-chip:focus-visible{outline:2px solid var(--focus,#4f7fe0);outline-offset:2px}'
-    + '.fs-term-car{width:14px;height:14px;margin-left:-4px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}';
+    + '.fs-term-chip{display:inline-flex;align-items:center;gap:8px}'
+    + '.fs-term-back{position:fixed;inset:0;z-index:96;display:grid;place-items:center;padding:16px;background:rgba(10,11,16,.48)}'
+    + '.fs-term-back .fs-term-pop{position:relative;width:min(420px,100%);padding:16px 8px 8px;transform-origin:center}'
+    + '.fs-term-back .fs-term-pop h3{padding:0 52px 4px 12px;font-size:20px;color:var(--ink,#14151f)}'
+    + '.fs-term-pop .sub{margin:0 12px 12px;font-size:13px;font-weight:700;color:var(--muted,#6b6d80)}'
+    + '.fs-term-x{position:absolute;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted,#6b6d80);cursor:pointer}'
+    + '.fs-term-x:hover{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}.fs-term-x:focus-visible{outline:2px solid var(--focus,#4f7fe0);outline-offset:2px}'
+    + '.fs-term-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}';
   function termCss() { if (document.getElementById('fsTermCss')) return; var st = document.createElement('style'); st.id = 'fsTermCss'; st.textContent = TERM_CSS; document.head.appendChild(st); }
   function termEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function termOf(id) { var D = window.FSD; return ((D && D.TERMS) || []).filter(function (t) { return t.id === id; })[0] || null; }
@@ -1199,50 +1204,57 @@
     var ch = { asg: ids(D.ASG), work: ids(D.WORK), classes: ids(D.CLASSES), updates: [], regraded: [], msgs: [], term: true };
     Object.keys(fresh).forEach(function (k) { if (k === 'me' || k === 'fmt') return; D[k] = refill(D[k], fresh[k]); });
     both(ch.asg, ids(D.ASG)); both(ch.work, ids(D.WORK));
+    // a term switch redraws in place without the "this just changed" outlines and rolling numbers a sync uses
+    var root = document.documentElement; root.classList.add('fs-quiet');
     try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
     sideFresh(ch.classes, was);
     try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ }
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { root.classList.remove('fs-quiet'); }, 50); }); });
   }
   function termClose(focus) { if (!termPop) return; var p = termPop; termPop = null; p.el.remove(); if (p.from) { p.from.setAttribute('aria-expanded', 'false'); if (focus && p.from.isConnected) p.from.focus({ preventScroll: true }); } }
+  /** The term picker: a popup in the middle of the screen (Settings' Schoology card and the Grades page's icon open it). */
   function termOpen(from) {
     var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
-    if (termPop) { var same = termPop.from === from; termClose(true); if (same) return; }
+    if (termPop) termClose(false);
     termCss();
     var L = D.TERMS, cur = Math.max(0, L.map(function (t) { return t.id; }).indexOf(D.term));
     var ck = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-    var el = document.createElement('div');
-    el.className = 'fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Grading term');
-    el.innerHTML = '<h3 id="fsTermT">Grading term</h3><div role="listbox" tabindex="0" aria-labelledby="fsTermT">' + L.map(function (t, i) {
-      var d = termDates(t), g = termAvg(t.id), now = t.id === D.TERM;
-      return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
-        + (d || now ? '<small>' + termEsc(d) + (now ? (d ? ' · ' : '') + '<em>Now</em>' : '') + '</small>' : '') + '</span>' + (g ? '<span class="g">' + g[0] + ' · ' + g[1] + '</span>' : '<span class="g"></span>') + '</div>';
-    }).join('') + '</div>';
-    document.body.appendChild(el);
-    var list = el.querySelector('[role=listbox]'), r = from.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
-    el.style.top = (r.bottom + 8 + h > innerHeight - 8 && r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + 'px';
-    termPop = { el: el, from: from, i: cur };
-    from.setAttribute('aria-expanded', 'true');
+    var back = document.createElement('div');
+    back.className = 'fs-term-back';
+    back.innerHTML = '<div class="fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in') + '" role="dialog" aria-modal="true" aria-labelledby="fsTermT">'
+      + '<h3 id="fsTermT">Grading term</h3><p class="sub">Grades, charts and assignment lists show the term you pick.</p>'
+      + '<button class="fs-term-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+      + '<div role="listbox" tabindex="0" aria-labelledby="fsTermT">' + L.map(function (t, i) {
+        var d = termDates(t), g = termAvg(t.id), now = t.id === D.TERM;
+        return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
+          + (d || now ? '<small>' + termEsc(d) + (now ? (d ? ' · ' : '') + '<em>Now</em>' : '') + '</small>' : '') + '</span>' + (g ? '<span class="g">' + g[0] + ' · ' + g[1] + '</span>' : '<span class="g"></span>') + '</div>';
+      }).join('') + '</div></div>';
+    document.body.appendChild(back);
+    var list = back.querySelector('[role=listbox]');
+    termPop = { el: back, from: from || null, i: cur };
+    if (from) from.setAttribute('aria-expanded', 'true');
     var opts = list.querySelectorAll('[role=option]');
     var move = function (i) { termPop.i = (i + L.length) % L.length; [].forEach.call(opts, function (o, k) { o.classList.toggle('on', k === termPop.i); }); list.setAttribute('aria-activedescendant', 'fsTermO' + termPop.i); opts[termPop.i].scrollIntoView({ block: 'nearest' }); };
     var pick = function () { var id = L[termPop.i].id; termClose(true); termSet(id); };
     move(cur); list.focus({ preventScroll: true });
-    list.addEventListener('keydown', function (e) {
-      var k = e.key;
-      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1)); }
+    back.querySelector('.fs-term-x').addEventListener('click', function () { termClose(true); });
+    back.addEventListener('keydown', function (e) {
+      var k = e.key, x = back.querySelector('.fs-term-x');
+      if (k === 'Escape') { e.preventDefault(); termClose(true); }
+      else if (k === 'Tab') { e.preventDefault(); (document.activeElement === x ? list : x).focus(); }   // focus stays in the popup
+      else if (e.target !== list) return;
+      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1)); }
       else if (k === 'Home' || k === 'End') { e.preventDefault(); move(k === 'Home' ? 0 : L.length - 1); }
       else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(); }
-      else if (k === 'Escape' || k === 'Tab') { e.preventDefault(); termClose(true); }
       else return;
       e.stopPropagation();
     });
     list.addEventListener('mousemove', function (e) { var o = e.target.closest('[role=option]'); if (o && termPop && +o.id.slice(7) !== termPop.i) move(+o.id.slice(7)); });
     list.addEventListener('click', function (e) { var o = e.target.closest('[role=option]'); if (!o) return; move(+o.id.slice(7)); pick(); });
   }
-  document.addEventListener('pointerdown', function (e) { if (termPop && !e.target.closest('.fs-term-pop') && !e.target.closest('[data-term-open]')) termClose(false); });
-  addEventListener('resize', function () { termClose(false); });
-  // anything marked data-term-open opens the menu (the pages mark their term's name, and Grades its icon)
+  // a click on the dimmed page around the popup closes it
+  document.addEventListener('pointerdown', function (e) { if (termPop && e.target === termPop.el) termClose(false); });
+  // anything marked data-term-open opens the picker (Settings' Schoology card, the Grades page's icon)
   document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || !window.FSD || !window.FSD.term) return; e.preventDefault(); e.stopPropagation(); termOpen(t); }, true);
   document.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || t.tagName === 'BUTTON' || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); termOpen(t); });
 
@@ -1258,11 +1270,26 @@
       dates: function (id) { return termDates(termOf(id || (window.FSD && window.FSD.term))); },
       set: termSet,
       open: termOpen,
-      /** The shown term's name as a page header item that opens the menu: icon, then `lead` (already HTML), then the name. */
+      /** The shown term's name as a page header item (text only; the term is picked in Settings or from the Grades icon). */
       chip: function (icon, lead) {
         termCss(); var t = termEsc(FSX.term.title());
-        return '<span class="fs-term-chip" data-term-open role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Grading term: ' + t + '">' + (icon || '')
-          + '<span class="t">' + (lead || '') + t + '</span><svg class="fs-term-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></span>';
+        return '<span class="fs-term-chip" aria-label="Grading term: ' + t + '">' + (icon || '') + '<span class="t">' + (lead || '') + t + '</span></span>';
+      },
+      /** A term's name by id ("p123"): from the term list, else as the grades name it (a school with one term). */
+      name: function (gp) { var D = window.FSD, t = termOf(gp); return t ? t.title : (D && D.PERIOD_NAMES && D.PERIOD_NAMES[gp]) || ''; },
+      /** An assignment's term id, by class and assignment id ('' when Schoology didn't say). */
+      of: function (c, id) { var D = window.FSD; return (D && D.gpOf && D.gpOf[c + ':' + id]) || ''; },
+      /**
+       * Whether a class's assignment belongs in lists while a term is picked: its term is the picked one (or inside it),
+       * it has no term, the whole course is picked, or it's missing (overdue work from another term never hides).
+       */
+      has: function (c, id, missing) {
+        var D = window.FSD; if (!D || !D.term || missing) return true;
+        var gp = FSX.term.of(c, id); if (!gp || D.term === 'final') return true;
+        // the picked term and the terms inside it (a semester's quarters)
+        var scope = {}, walk = function (tid) { if (scope[tid]) return; scope[tid] = true; (D.TERMS || []).forEach(function (t) { if (t.id === tid) (t.kids || []).forEach(walk); }); };
+        walk(D.term);
+        return !!scope[gp];
       },
     },
     glow: glow,
@@ -2113,8 +2140,8 @@
     // and Schoology's late mark is known even without files
     var turnins = {};
     arr(raw.submissions && raw.submissions.turnins).forEach(function (x) { if (x && x.course && x.assignment) turnins[x.course + ':' + x.assignment] = { at: +x.at || 0, late: !!x.late }; });
-    var gbById = {}, gbCat = {};
-    CLASSES.forEach(function (c) { arr(obj(gbAll[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) { gbById[c.id + ':' + a.id] = a; gbCat[c.id + ':' + a.id] = cat.name || ''; }); }); });
+    var gbById = {}, gbCat = {}, gpOf = {};
+    CLASSES.forEach(function (c) { arr(obj(gbAll[c.id]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (a) { gbById[c.id + ':' + a.id] = a; gbCat[c.id + ':' + a.id] = cat.name || ''; if (a.gp) gpOf[c.id + ':' + a.id] = String(a.gp); }); }); });
     var today0 = startOfDay(now);
     var offOf = function (ms) { return ms == null ? null : Math.round((startOfDay(ms) - today0) / DAY); };
     var WORK_ALL = [], seenW = {};
@@ -2135,7 +2162,7 @@
       // the teacher's Missing mark wins over the 0 Schoology records with it, as on Schoology's own To Do
       if (g.missing && !sub && !noDrop) st = 'missing';
       WORK_ALL.push({
-        id: String(a.id), c: c, t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox,
+        id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox,
         dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[W(dueMs).getDay()] : '', time: dueMs != null ? timeOf(dueMs) : '',   // shown in the picked zone, not the label the API made
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
         marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)
@@ -2163,7 +2190,7 @@
 
     return {
       exampleTeacher: (CLASSES.filter(function (c) { return c.teacher; })[0] || {}).teacher || 'your teacher',
-      counts: counts, WORK: WORK, PENDING: PENDING, CATS: CATS, ASG: WORK_ALL, canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
+      counts: counts, WORK: WORK, PENDING: PENDING, CATS: CATS, ASG: WORK_ALL, gpOf: gpOf, PERIOD_NAMES: obj(bAll.PERIOD_NAMES), canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
       raw: raw, now: now, me: { uid: me.uid, name: name, first: name.split(/\s+/)[0] || name, photo: photo, email: me.email || '', provider: me.provider || 'schoology', incognito: !!me.incognito, school: school },
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
       gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,

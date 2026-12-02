@@ -6659,7 +6659,8 @@ window.AveragesHelp = {
   function awFacts(m) {
     const late = m.due != null && m.due < 0 && !m.turned && !m.excused && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
     const chip = (k, v, cls = '') => `<span class="aw-fact${cls}"><small>${k}</small>${v}</span>`;
-    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip(lateOf(m) === true ? 'Turned in late' : 'Turned in', esc(m.turned), lateOf(m) === true ? ' tl' : ' ok') : ''}</div>`;
+    const term = FSX.term.name(FSX.term.of(ME.id, m.id));   // the assignment's own grading period
+    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${term ? chip('Grading period', esc(term)) : ''}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip(lateOf(m) === true ? 'Turned in late' : 'Turned in', esc(m.turned), lateOf(m) === true ? ' tl' : ' ok') : ''}</div>`;
   }
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
@@ -6908,7 +6909,8 @@ window.AveragesHelp = {
   let HUB_TAB = 'overview';
   const AG = { tab: 'overview', q: '' };
   const AG_TABS = [['overview', 'Overview'], ['todo', 'To do'], ['missing', 'Missing'], ['turned', 'Turned in'], ['graded', 'Graded'], ['all', 'All']];
-  const agWork = () => MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind));
+  // the picked term's work (FSX.term.has: missing work from any term stays)
+  const agWork = () => MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind) && FSX.term.has(ME.id, m.id, agState(m) === 'missing'));
   const agState = m => m.got != null || m.excused ? 'graded' : m.turned ? 'turned' : m.missing || (m.due != null && m.due < 0 && FSD.canTurnIn(m)) ? 'missing' : 'todo';
   const byDue = (a, b) => (a.dueAt || 9e15) - (b.dueAt || 9e15), byNew = (a, b) => (b.gradedAt || b.at || 0) - (a.gradedAt || a.at || 0) || byDue(b, a);
   function agList(t) {

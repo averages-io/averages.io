@@ -4318,6 +4318,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const sec = (h, inner) => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}${inner}</section>`;
   const grp = (h, inner, fine = '') => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}<div class="sg-grp">${inner}</div>${fine ? `<p class="sg-fine">${fine}</p>` : ''}</section>`;
   const chip = (t, cls = '') => `<span class="sg-chip${cls}">${t}</span>`;
+  // the grading term the pages show (FSX.term): its name and dates, and Change opens the picker when there's more than one
+  const termText = () => {
+    if (FSX.term.on()) { const d = FSX.term.dates(); return FSX.term.title() + (d ? ' · ' + d.replace(' – ', ' to ') : ''); }
+    const names = [...new Set(Object.values(FSD.PERIOD_NAMES || {}))];
+    return names.length === 1 ? names[0] : '';
+  };
+  const termRow = () => { const t = termText(); return t ? `<div class="sg-row has-ic" data-set="term"><span class="sg-app">${ico('cal')}</span>${tx('Grading period', esc(t))}${FSX.term.on() ? btn('term', 'Change', ' data-term-open aria-haspopup="dialog" aria-expanded="false"') : ''}</div>` : ''; };
+  addEventListener('fs:term', () => { const sm = document.querySelector('[data-set="term"] .tx small'); if (sm) sm.textContent = termText(); });
   const plusChip = () => `<span class="sg-chip plus">${ico('star')}Plus</span>`;
   const btn = (act, t, extra = '', cls = '') => `<button class="btn${cls}" data-act="${act}"${extra}>${t}</button>`;
   const accentOf = k => ACCENTS.find(a => a[0] === k) || ACCENTS[0];
@@ -4513,7 +4521,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const C2 = LIVE.cal, calOn = !!(C2 && C2.on && C2.url), calLock = incog() || (C2 && C2.plusRequired && !plus()) || (C2 && C2.enabled === false);
       const webcal = calOn ? C2.url.replace(/^https?:/, 'webcal:') : '';
       return `
-      ${grp('Your classes', `<div class="sg-row has-ic" data-set="schoology"><span class="sg-app sch">${ico('binder')}</span>${tx('Schoology', 'Your classes, grades, assignments and files. Averages needs this one.')}${chip(ico('ok') + 'Connected', ' on')}</div>`)}
+      ${grp('Your classes', `<div class="sg-row has-ic" data-set="schoology"><span class="sg-app sch">${ico('binder')}</span>${tx('Schoology', 'Your classes, grades, assignments and files. Averages needs this one.')}${chip(ico('ok') + 'Connected', ' on')}</div>` + termRow())}
       ${grp('Files and designs',
         app('drive', `<span class="sg-app"><img src="${DRIVE_SRC}" alt=""></span>`, 'Edit and add files.') +
         app('canva', `<span class="sg-app canva"><img src="${CANVA_SRC}" alt=""></span>`, 'Edit files and turn in designs.') +
