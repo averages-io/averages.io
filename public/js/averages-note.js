@@ -76,11 +76,11 @@
   function notify(items, opts) {
     items = (items || []).filter(function (it) { return it && it.key; });
     var v = read(), now = Date.now();
-    var fresh = v ? items.filter(function (it) { return v.ids.indexOf(it.key) < 0; }) : items;
+    var fresh = v ? items.filter(function (it) { return it.again || v.ids.indexOf(it.key) < 0; }) : items;   // again: news about something that already popped up
     if (!fresh.length && v) return;
     var quiet = !v || (v.since && now - v.since < SETTLE_MS);
     v = v || { since: now, ids: [] };
-    v.ids = v.ids.concat(fresh.map(function (it) { return it.key; })).slice(-CAP);
+    v.ids = v.ids.filter(function (k) { return !fresh.some(function (it) { return it.key === k; }); }).concat(fresh.map(function (it) { return it.key; })).slice(-CAP);
     write(v);
     if (quiet || !fresh.length) return;
     if (system(fresh, opts)) return;

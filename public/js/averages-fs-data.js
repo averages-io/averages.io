@@ -603,7 +603,9 @@
     N.notify(items.filter(function (it) { return it.unread && !FSX.seen.has(it.kind, it.raw); }).map(function (it) {
       var cls = cname(it.c), from = String(it.d || '').split(' · ')[0], msg = String(it.t || '').split(': ');
       return {
-        key: it.kind + ':' + it.raw + (it.rev ? '@' + it.rev : ''),
+        // one key per item, so a page that opens later knows this one already popped up; a regrade or a new reply
+        // found by the background check (rev) pops up again under the same key
+        key: it.kind + ':' + it.raw, again: !!it.rev,
         icon: it.k === 'graded' ? 'grade' : it.k === 'msg' ? 'message' : it.k === 'new' ? (it.kind === 'a' ? 'new' : 'material') : 'update',
         title: it.k === 'new' ? (it.kind === 'a' ? 'New assignment' : 'New file') + (cls ? ' in ' + cls : '') : it.k === 'graded' ? (it.changed ? 'Grade changed' : 'New grade') + (cls ? ' in ' + cls : '') : it.k === 'msg' ? 'Message from ' + (msg.length > 1 ? msg[0] : 'your teacher') : (from || 'Your teacher') + (cls ? ' posted in ' + cls : ' posted an update'),
         body: it.k === 'new' ? it.t : it.k === 'graded' ? (it.t || 'Assignment') + (it.got != null && it.of ? ': ' + it.got + ' / ' + it.of : '') : it.k === 'msg' ? (msg.length > 1 ? msg.slice(1).join(': ') : it.t) : it.t,
