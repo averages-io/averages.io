@@ -1834,7 +1834,8 @@
     document.getElementById('classLink').addEventListener('click', () => {
       window.location.href = `course-home.html?${avgCourseQ(course.id)}`;
     });
-    document.getElementById('gradebookLink').textContent = GRADING_PERIOD;
+    // live: "Gradebook" until the assignment's own grading period arrives with its details
+    document.getElementById('gradebookLink').textContent = LIVE ? 'Gradebook' : GRADING_PERIOD;
     document.getElementById('gradebookLink').addEventListener('click', () => {
       window.location.href = `gradebook.html?${avgCourseQ(course.id)}`;
     });
@@ -2044,6 +2045,8 @@
         if (!res.ok) throw new Error('status ' + res.status);
         const d = await res.json();
         desc.textContent = d.description || 'No description provided by your teacher yet.';
+        const gp = d.gradingPeriod;
+        if (gp && typeof gp.title === 'string' && gp.title) document.getElementById('gradebookLink').textContent = gp.start && gp.end ? `${gp.title}: ${gp.start} - ${gp.end}` : gp.title;
         if (typeof d.maxPoints === 'number' && d.maxPoints > 0) item.maxPoints = d.maxPoints;
         if (!CLASSROOM && (d.submissions === 'open' || d.submissions === 'closed' || d.submissions === 'none') && d.submissions !== submissionsState) { submissionsState = d.submissions; renderSubmissionsPanel(); }
         if (!CLASSROOM && d.outside === true && !item.outside) {
