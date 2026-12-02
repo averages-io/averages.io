@@ -1196,8 +1196,11 @@
     return [letterOf(a), a.toFixed(1) + '%'];
   }
   function termSet(id) {
-    var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length || !termOf(id) || id === D.term) return;
-    lset('averages_term', { who: (D.me && D.me.uid) || '', id: id, now: D.TERM, at: Date.now() });
+    var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
+    var auto = id === 'auto'; if (auto) id = termOf(D.TERM) ? D.TERM : D.TERMS[0].id;
+    if (!termOf(id) || (id === D.term && auto === !!D.termAuto)) return;
+    lset('averages_term', { who: (D.me && D.me.uid) || '', id: auto ? 'auto' : id, now: D.TERM, at: Date.now() });
+    if (id === D.term) { D.termAuto = auto; try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ } return; }   // same term: only the setting changed
     var fresh = window.FSA.adapt(D.raw), was = {};
     var ids = function (l) { return (l || []).map(function (x) { return String(x.id); }); }, both = function (a, b) { b.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; };
     (D.CLASSES || []).forEach(function (c) { was[c.id] = c.pct; });
@@ -1211,22 +1214,32 @@
     try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ }
     requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { root.classList.remove('fs-quiet'); }, 50); }); });
   }
-  function termClose(focus) { if (!termPop) return; var p = termPop; termPop = null; p.el.remove(); if (p.from) { p.from.setAttribute('aria-expanded', 'false'); if (focus && p.from.isConnected) p.from.focus({ preventScroll: true }); } }
+  function termClose(focus) {
+    if (!termPop) return; var p = termPop, el = p.el, pop = el.firstElementChild; termPop = null;
+    // closes the way the search popup does: the dimmed page fades while the panel lifts a little
+    var calm = document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (calm || !el.animate || !pop) el.remove();
+    else { el.style.pointerEvents = 'none'; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease', fill: 'forwards' });
+      pop.animate([{ transform: 'none' }, { transform: 'translateY(-6px) scale(.98)' }], { duration: 160, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).onfinish = function () { el.remove(); }; }
+    if (p.from) { p.from.setAttribute('aria-expanded', 'false'); if (focus && p.from.isConnected) p.from.focus({ preventScroll: true }); }
+  }
   /** The term picker: a popup in the middle of the screen (Settings' Schoology card and the Grades page's icon open it). */
   function termOpen(from) {
     var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
     if (termPop) termClose(false);
     termCss();
-    var L = D.TERMS, cur = Math.max(0, L.map(function (t) { return t.id; }).indexOf(D.term));
+    var cT = termOf(D.TERM), L = [{ id: 'auto', title: 'Automatic', auto: true }].concat(D.TERMS);
+    var cur = D.termAuto ? 0 : Math.max(0, L.map(function (t) { return t.id; }).indexOf(D.term));
     var ck = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     var back = document.createElement('div');
     back.className = 'fs-term-back';
     back.innerHTML = '<div class="fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in') + '" role="dialog" aria-modal="true" aria-labelledby="fsTermT">'
-      + '<h3 id="fsTermT">Grading term</h3><p class="sub">Grades, charts and assignment lists show the term you pick.</p>'
+      + '<h3 id="fsTermT">Grading term</h3><p class="sub">Grades, charts and assignment lists show this term. Automatic switches when a new term starts.</p>'
       + '<button class="fs-term-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
       + '<div role="listbox" tabindex="0" aria-labelledby="fsTermT">' + L.map(function (t, i) {
+        if (t.auto) return '<div role="option" id="fsTermO0" data-term="auto" aria-selected="' + !!D.termAuto + '"><span class="ck">' + ck + '</span><span class="tx"><b>Automatic</b><small>Follows the current term' + (cT ? ' · ' + termEsc(cT.title) : '') + '</small></span><span class="g"></span></div>';
         var d = termDates(t), g = termAvg(t.id), now = t.id === D.TERM;
-        return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
+        return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (!D.termAuto && t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
           + (d || now ? '<small>' + termEsc(d) + (now ? (d ? ' · ' : '') + '<em>Now</em>' : '') + '</small>' : '') + '</span>' + (g ? '<span class="g">' + g[0] + ' · ' + g[1] + '</span>' : '<span class="g"></span>') + '</div>';
       }).join('') + '</div></div>';
     document.body.appendChild(back);
@@ -1234,22 +1247,24 @@
     termPop = { el: back, from: from || null, i: cur };
     if (from) from.setAttribute('aria-expanded', 'true');
     var opts = list.querySelectorAll('[role=option]');
-    var move = function (i) { termPop.i = (i + L.length) % L.length; [].forEach.call(opts, function (o, k) { o.classList.toggle('on', k === termPop.i); }); list.setAttribute('aria-activedescendant', 'fsTermO' + termPop.i); opts[termPop.i].scrollIntoView({ block: 'nearest' }); };
+    // the highlight shows only under the mouse or after an arrow key (show); the keyboard position is kept either way
+    var move = function (i, show) { termPop.i = (i + L.length) % L.length; [].forEach.call(opts, function (o, k) { o.classList.toggle('on', !!show && k === termPop.i); }); list.setAttribute('aria-activedescendant', 'fsTermO' + termPop.i); if (show) opts[termPop.i].scrollIntoView({ block: 'nearest' }); };
     var pick = function () { var id = L[termPop.i].id; termClose(true); termSet(id); };
-    move(cur); list.focus({ preventScroll: true });
+    move(cur, false); list.focus({ preventScroll: true });
     back.querySelector('.fs-term-x').addEventListener('click', function () { termClose(true); });
     back.addEventListener('keydown', function (e) {
       var k = e.key, x = back.querySelector('.fs-term-x');
       if (k === 'Escape') { e.preventDefault(); termClose(true); }
       else if (k === 'Tab') { e.preventDefault(); (document.activeElement === x ? list : x).focus(); }   // focus stays in the popup
       else if (e.target !== list) return;
-      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1)); }
-      else if (k === 'Home' || k === 'End') { e.preventDefault(); move(k === 'Home' ? 0 : L.length - 1); }
+      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1), true); }
+      else if (k === 'Home' || k === 'End') { e.preventDefault(); move(k === 'Home' ? 0 : L.length - 1, true); }
       else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(); }
       else return;
       e.stopPropagation();
     });
-    list.addEventListener('mousemove', function (e) { var o = e.target.closest('[role=option]'); if (o && termPop && +o.id.slice(7) !== termPop.i) move(+o.id.slice(7)); });
+    list.addEventListener('mousemove', function (e) { var o = e.target.closest('[role=option]'); if (o && termPop && (!o.classList.contains('on'))) move(+o.id.slice(7), true); });
+    list.addEventListener('mouseleave', function () { [].forEach.call(opts, function (o) { o.classList.remove('on'); }); });   // off the options: nothing highlighted
     list.addEventListener('click', function (e) { var o = e.target.closest('[role=option]'); if (!o) return; move(+o.id.slice(7)); pick(); });
   }
   // a click on the dimmed page around the popup closes it
@@ -1275,6 +1290,8 @@
         termCss(); var t = termEsc(FSX.term.title());
         return '<span class="fs-term-chip" aria-label="Grading term: ' + t + '">' + (icon || '') + '<span class="t">' + (lead || '') + t + '</span></span>';
       },
+      /** Whether the term follows the current one (Automatic) rather than one that was picked. */
+      auto: function () { var D = window.FSD; return !D || D.termAuto !== false; },
       /** A term's name by id ("p123"): from the term list, else as the grades name it (a school with one term). */
       name: function (gp) { var D = window.FSD, t = termOf(gp); return t ? t.title : (D && D.PERIOD_NAMES && D.PERIOD_NAMES[gp]) || ''; },
       /** An assignment's term id, by class and assignment id ('' when Schoology didn't say). */
@@ -1953,11 +1970,13 @@
   // ---------- grading terms (the bundle's TERMS and TERM, from the API's src/terms.ts) ----------
   // With more than one term, the pages show one at a time: the one picked from the term menu (FSX.term), kept until
   // a new term starts, else the current one. Notifications keep every term's grades.
+  // Automatic (nothing picked, or "auto" picked) follows the current term.
   function termPick(TERMS, TERM, uid) {
     var s = window.FSX.lget('averages_term'), has = function (id) { return TERMS.some(function (t) { return t.id === id; }); };
     if (s && s.who === uid && s.now === TERM && has(s.id)) return s.id;
     return has(TERM) ? TERM : TERMS[0].id;
   }
+  function termIsAuto(TERMS, TERM, uid) { var s = window.FSX.lget('averages_term'); return !(s && s.who === uid && s.now === TERM && TERMS.some(function (t) { return t.id === s.id; })); }
   /** The terms whose work counts in this one (itself and the terms inside it), as { id: true }; null for the whole course. */
   function termScope(TERMS, id) {
     if (id === 'final') return null;
@@ -2195,7 +2214,7 @@
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
       gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
       people: people, NT: NT, NT_SEEN_IDS: NT_SEEN_IDS, generatedAt: b.generatedAt || '',
-      TERMS: TERMS, TERM: TERM, term: term,
+      TERMS: TERMS, TERM: TERM, term: term, termAuto: TERMS.length > 1 ? termIsAuto(TERMS, TERM, me.uid) : true,
       fmt: { dayLabel: dayLabel, shortDate: shortDate, timeOf: timeOf, initials: initials, pts: pts, agoMin: agoMin, subject: subject, startOfDay: startOfDay },
     };
   }

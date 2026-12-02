@@ -4,7 +4,6 @@
  * (POST /email/verify). AveragesEmail.say(error) turns an error into a sentence for the student.
  * Before a code is sent, the API checks the address: not a throwaway inbox, not a typo of a big provider
  * ("Did you mean gmail.com?": sending the same address again goes ahead), and a domain that gets email.
- * AveragesEmail.suggested() is the email on the student's Averages Plus account, to fill in (they can change it).
  */
 (function () {
   'use strict';
@@ -45,9 +44,6 @@
     precheck: function (email) { var force = typo.email === norm(email); return post('/email/check', { email: email, force: force }); },
     /** The typo fix from the last answer ("sam@gmail.com"), or '' */
     suggestion: function () { return typo.suggest; },
-    suggested: function () {
-      return fetch(API + '/email/suggested', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return j && typeof j.email === 'string' ? j.email : ''; }).catch(function () { return ''; });
-    },
     check: function (email, code) {
       if (!token || tokenFor !== norm(email)) return Promise.reject('code_expired');
       return post('/email/verify', { email: email, code: code, token: token }).then(function () { token = ''; tokenFor = ''; });
