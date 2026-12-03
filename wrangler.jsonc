@@ -7,7 +7,9 @@
     "directory": "./out",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/", "/ai/*"]
+    // Pages go through worker/index.js first (a district's own address: students land on theirs before anything
+    // loads); files that are never a page (scripts, fonts, images, models) skip it.
+    "run_worker_first": ["/*", "!/_next/*", "!/js/*", "!/fonts/*", "!/brand/*", "!/models/*", "!/vendor/*", "!/i18n/*", "!/wbg/*", "!/favicon.ico", "!/og.png", "!/sw.js"]
   },
   // A.I. search's model and runtime, served at /ai/ by worker/index.js. Create the bucket first:
   //   npx wrangler r2 bucket create averages-ai

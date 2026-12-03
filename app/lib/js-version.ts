@@ -5,6 +5,7 @@ export const JS = {
   "averages-ai.js": "/js/averages-ai.js?v=33cceaf0b3",
   "averages-avatar.js": "/js/averages-avatar.js?v=20dc4d4ee6",
   "averages-bell.js": "/js/averages-bell.js?v=a14aca5add",
+  "averages-brand.js": "/js/averages-brand.js?v=01bbdb1cdd",
   "averages-cloud.js": "/js/averages-cloud.js?v=062a08b274",
   "averages-drive-open.js": "/js/averages-drive-open.js?v=3986c1bfbe",
   "averages-email.js": "/js/averages-email.js?v=bd02da45a8",

@@ -1619,6 +1619,16 @@
                   <span class="track"><span class="thumb"></span></span>
                 </label>
               </div>
+              <div class="settings-row hidden" id="schoolBrandingRow" hidden>
+                <div class="settings-row-text">
+                  <p class="settings-row-label">Use School Branding</p>
+                  <p class="settings-row-desc" id="schoolBrandingDesc">Your school’s logo, name and color. Turn it off for the normal Averages look.</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="schoolBrandingToggle" aria-label="Toggle Use School Branding">
+                  <span class="track"><span class="thumb"></span></span>
+                </label>
+              </div>
               <div class="settings-row">
                 <div class="settings-row-text">
                   <p class="settings-row-label">File Previews</p>
@@ -3066,6 +3076,21 @@
           set(e && e.message === 'not_supported' ? 'Only for Schoology classes for now.' : 'Couldn\'t save that. Try again in a moment.', !(e && e.message === 'not_supported'));
         }
       });
+    })();
+    // Use School Branding: only on a district's own address (public/js/averages-brand.js); synced like every option
+    (function () {
+      const row = document.getElementById('schoolBrandingRow'), t = document.getElementById('schoolBrandingToggle');
+      if (!row || !t || !(window.AveragesBrand && window.AveragesBrand.isDistrict)) return;
+      row.hidden = false; row.classList.remove('hidden');
+      const sync = () => {
+        t.checked = loadSettingsOptions().schoolBranding !== false;
+        document.getElementById('schoolBrandingDesc').textContent = t.checked
+          ? 'Your school’s logo, name and color. Turn it off for the normal Averages look.'
+          : 'Off. You see the normal Averages look on your school’s site.';
+      };
+      sync();
+      t.addEventListener('change', () => { saveSettingsOption('schoolBranding', t.checked); window.AveragesBrand.apply(); sync(); });
+      window.addEventListener('storage', (e) => { if (!e.key || e.key === 'averages_settings_options') sync(); });
     })();
     filePreviewsToggle.addEventListener('change', () => {
       saveSettingsOption('filePreviews', filePreviewsToggle.checked);

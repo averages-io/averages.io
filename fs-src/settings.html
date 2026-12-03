@@ -4452,6 +4452,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           `<div class="sg-row" data-set="start">${tx('Open to', 'The page you see first when you open Averages.')}<button class="btn sg-ddb" data-act="startdd" data-dd="start" aria-haspopup="listbox" aria-expanded="false">${ico(st[2])}<span>${st[1]}</span>${ico('chev-d', 'i chev')}</button></div>` +
           `<div class="sg-row wrapr" data-set="tz">${tx('Time zone', auto ? `Set by this device: ${esc(zoneName(zone))}, ${esc(zoneNow(zone))} now.` : `${esc(zoneName(zone))}, ${esc(zoneNow(zone))} now. Due dates and the calendar use it.`)}<label class="sg-tz">${ico('search', 'i sic')}<input type="text" data-tzin role="combobox" aria-label="Time zone" aria-autocomplete="list" aria-expanded="false" aria-controls="sgTzList" autocomplete="off" spellcheck="false" placeholder="Search time zones" value="${esc(auto ? (window.AvI18n ? AvI18n.t('Automatic') : 'Automatic') : tzLabel(z))}">${ico('chev-d', 'i chev')}</label></div>`
           + termRow()
+          + (window.AveragesBrand && AveragesBrand.isDistrict ? tog('schoolbrand', 'Use School Branding', optGet().schoolBranding === false ? 'Off. You see the normal Averages look on your school’s site.' : 'Your school’s logo, name and color. Turn it off for the normal Averages look.', optGet().schoolBranding !== false) : '')
           + tog('bgrefresh', 'Background refresh', optGet().backgroundRefresh === false ? 'Off. Averages checks for new grades, work and messages when you open a page or press Sync.' : 'Checks for new grades, work and messages every 30 seconds while Averages is open.', optGet().backgroundRefresh !== false)); })()}
       ${grp('Sign-in', row('signin', 'Signed in with Schoology', 'Your classes and grades come straight from Schoology.', chip(ico('link') + 'Connected', ' on'))
         + row('signoutall', 'Sign out everywhere', 'Signs you out on every device, this one too. Use it if you signed in on a computer that isn\'t yours or lost a phone.', btn('signoutall', 'Sign out everywhere')))}
@@ -5242,6 +5243,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         else if (['notif', 'cal'].includes(k) && incog()) toast('This is off in Incognito mode.');
         else toast('Turn on browser notifications first.');
         return;
+      }
+      if (k === 'schoolbrand') {
+        // Use School Branding: only on a district's own address; synced to the student's other devices with the rest
+        const on = optGet().schoolBranding === false; saveOpt('schoolBranding', on);
+        if (window.AveragesBrand) AveragesBrand.apply();
+        SGV.flip = 'schoolbrand'; sgPane(); toast(on ? 'School branding is on' : 'School branding is off'); return;
       }
       if (k === 'bgrefresh') {
         // Background refresh: the 30-second check for anything new while Averages is open

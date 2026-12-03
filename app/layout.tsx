@@ -83,6 +83,8 @@ export default function RootLayout({
           <link rel="stylesheet" href={TYPEKIT_CSS} />
         </noscript>
         <script src={JS["averages-features.js"]} />
+        {/* a district's own look on its own address, and sending students to it (public/js/averages-brand.js) */}
+        <script src={JS["averages-brand.js"]} />
         <script src={JS["averages-tz.js"]} />
         <script src={JS["averages-file-icons.js"]} />
         <script src={JS["averages-drive-open.js"]} />

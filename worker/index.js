@@ -1,4 +1,4 @@
-// app.averages.io's front door.
+// app.averages.io's front door, and every district's own address (lincoln.averages.io: the same app, the district's look).
 
 // "Someone's signed in on this browser" (the API sets it next to its session cookie, which is a
 // __Host- cookie on api.averages.io only, so this site never sees it). Only a hint: it holds no token.
@@ -8,6 +8,89 @@ const BOUNCE_SECONDS = 15;
 /** Where "/" sends a signed-in student: set by the app's pages from the look and Open to they picked. */
 const START_COOKIE = "averages_start";
 const START_RE = /^\/(IS\/)?(home|courses|calendar|grades|messages|assignments|files|contacts)$/;
+
+/**
+ * A district's own address (lincoln.averages.io), made in the Admin Panel (admin.averages.io). The API sets this cookie
+ * to the district's name at Schoology sign-in and from GET /branding/mine; like SIGNED_IN_COOKIE it's only a hint.
+ */
+const HOME_COOKIE = "averages_home";
+const APP_HOST = "app.averages.io";
+const API_ORIGIN = "https://api.averages.io";
+/** averages.io names that are never a district's (the Admin Panel's rules reserve them). */
+const NOT_DISTRICTS = ["app", "www", "api", "admin", "teach"];
+const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
+
+/** The district on this host ("lincoln" for lincoln.averages.io), or "". @param {string} hostname */
+export function districtOf(hostname) {
+  const m = /^([^.]+)\.averages\.io$/.exec(hostname.toLowerCase());
+  return m && NAME_RE.test(m[1]) && !NOT_DISTRICTS.includes(m[1]) ? m[1] : "";
+}
+
+/** A page being opened (not an image, script or fetch). @param {Request} request */
+function isNavigation(request) {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const mode = request.headers.get("Sec-Fetch-Mode");
+  if (mode) return mode === "navigate";
+  return (request.headers.get("Accept") || "").includes("text/html");
+}
+
+/** Whether a district's address is claimed right now: the API's public answer, kept a minute. */
+const claimedSeen = new Map();
+/** @param {string} name @param {(url: string, init?: any) => Promise<Response>} [get] */
+export async function isClaimed(name, get = fetch) {
+  const hit = claimedSeen.get(name), now = Date.now();
+  if (hit && now - hit.at < 60_000) return hit.ok;
+  let ok;
+  try {
+    const r = await get(`${API_ORIGIN}/branding/site/${name}`, { cf: { cacheTtl: 60, cacheEverything: true } });
+    if (r.status !== 200 && r.status !== 404) return hit ? hit.ok : true; // the API is having trouble: don't lock anyone out
+    ok = r.status === 200;
+  } catch {
+    return hit ? hit.ok : true;
+  }
+  if (claimedSeen.size > 5000) claimedSeen.clear();
+  claimedSeen.set(name, { ok, at: now });
+  return ok;
+}
+
+/** @param {string} to @param {string[]} [cookies] */
+function goTo(to, cookies = []) {
+  const headers = new Headers({ Location: to, "Cache-Control": "no-store" });
+  for (const c of cookies) headers.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers });
+}
+const HOME_GONE = `${HOME_COOKIE}=; Domain=.averages.io; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax`;
+
+/**
+ * The right address for this student, before anything loads:
+ *   app.averages.io, signed in, district has its own address  → there (same page)
+ *   a district's address, signed out / signing out / signing in → app.averages.io (sign-in and Schoology's return live there)
+ *   a district's address that isn't theirs                      → theirs, or app.averages.io
+ *   their district's address, no longer claimed                 → app.averages.io, hint gone
+ * Returns the redirect, or null to go on as usual.
+ * @param {Request} request @param {{ claimed?: (name: string) => Promise<boolean> }} [deps]
+ */
+export async function siteRedirect(request, deps = {}) {
+  if (!isNavigation(request)) return null;
+  const url = new URL(request.url);
+  const district = districtOf(url.hostname);
+  const cookies = request.headers.get("Cookie");
+  const raw = cookieValue(cookies, HOME_COOKIE);
+  const home = NAME_RE.test(raw) && !NOT_DISTRICTS.includes(raw) ? raw : "";
+  const signedIn = hasCookie(cookies, SIGNED_IN_COOKIE);
+  const rest = url.pathname + url.search;
+  // Schoology's sign-in comes back to app.averages.io only (that's the address it's given). Other /auth/ pages stay
+  // where they are: OneDrive's popup answers its opener on a BroadcastChannel, which only works on the same address.
+  const leaving = url.pathname.startsWith("/auth/schoology/") || url.searchParams.has("signedout") || url.searchParams.has("SAMLResponse");
+  if (!district) {
+    if (url.hostname !== APP_HOST || !signedIn || !home || leaving || url.pathname.startsWith("/auth/")) return null;
+    return goTo(`https://${home}.averages.io${rest}`);
+  }
+  if (leaving || !signedIn) return goTo(`https://${APP_HOST}${rest}`);
+  if (home !== district) return goTo(home ? `https://${home}.averages.io${rest}` : `https://${APP_HOST}${rest}`);
+  if (!(await (deps.claimed || isClaimed)(district))) return goTo(`https://${APP_HOST}${rest}`, [HOME_GONE]);
+  return null;
+}
 
 /** @param {string | null} header @param {string} name */
 export function cookieValue(header, name) {
@@ -155,6 +238,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/ai/")) return aiFile(request, env);
+    // a district's own address: students land on theirs before anything else loads
+    const site = await siteRedirect(request);
+    if (site) return site;
     if (request.method === "GET" && url.pathname === "/" && url.searchParams.has("signedout")) {
       const page = await signinPage(new Request(new URL("/", url).toString(), { headers: request.headers }), env);
       const res = new Response(page.body, page);
