@@ -2898,7 +2898,9 @@
   @media (prefers-reduced-motion: no-preference) { body:not(.potato-mode) .hub-logo.gr-logo:hover { transform: rotate(4deg) scale(1.05); } }
   .gr-h .hub-meta { gap: 8px 20px; }
   .gr-h .hub-meta .gm { gap: 8px; }
-  .gr-h .hub-meta .gm .t { display: inline; white-space: nowrap; }
+  .gr-h .hub-meta .gm { flex: none; white-space: nowrap; }
+  .gr-h .hub-meta .gm .t { display: inline; flex: none; white-space: nowrap; }
+  .gr-h .hub-meta .gm .t * { white-space: nowrap; }
   .gr-h .hub-meta .gm[data-skel] { color: color-mix(in srgb, var(--muted) 55%, transparent); }
   .gr-h .hub-meta b { color: var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; }
   .gr-h .hub-meta .gm.bad, .gr-h .hub-meta .gm.bad b { color: var(--bad); }
@@ -3351,7 +3353,7 @@
   // From Schoology: each section (title, teacher, period), the student's grade (and how it's moved on the days
   // they've opened Averages), and what's due. "updates" is how many course updates they haven't opened.
   const CLASSES = FSD.CLASSES.map(c => Object.assign({}, c));   // the student's classes (averages-fs-data.js)
-  CLASSES.forEach(c => { const s = courseSubject(c.name); c.emoji = s[1]; c.color = s[2]; });
+  CLASSES.forEach(c => { const s = courseSubject(c.name); if (c.emoji === undefined || c.emoji === c.origEmoji) c.emoji = s[1]; if (c.color === undefined || c.color === c.origColor) c.color = s[2]; });   // keep the emoji and color the student picked in Course info
   const C = Object.fromEntries(CLASSES.map(c => [c.id, c]));
   const badge = c => `<span class="badge" style="--c:${c.color}" aria-hidden="true">${EMOJI_SVG[c.emoji] || EMOJI_SVG['📚']}</span>`;
   const ME = null;

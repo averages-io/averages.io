@@ -165,9 +165,17 @@
   // Works in every language, English too: each name, title, post or message is checked for
   // the language it's written in, and only translated when that isn't the app's language. In English
   // that means a Spanish teacher's posts or a French class's titles come out in English.
-  var TR_ON = ls.get('averages_tr_items') === '1';
-  var SERVER_OK = ls.get('averages_tr_server') === '1';
-  var ITEM_ORIG = new Set(), TRC = {}, trKey = 'averages_trc_' + lang, queue = [], queued = new Set(), busy = false;
+  // the switches sync across devices with the other settings (averages_settings_options.trItems / trServer);
+  // this device's own copy is the fallback
+  function syncedFlag(key, own) { try { var o = JSON.parse(ls.get('averages_settings_options') || '{}') || {}; if (typeof o[key] === 'boolean') return o[key]; } catch (e) { /* none */ } return ls.get(own) === '1'; }
+  function saveFlag(key, own, on) {
+    ls.set(own, on ? '1' : '0');
+    try { var o = JSON.parse(ls.get('averages_settings_options') || '{}') || {}; o[key] = !!on; ls.set('averages_settings_options', JSON.stringify(o)); } catch (e) { /* storage off */ }
+    if (window.FSX && typeof window.FSX.syncPush === 'function') window.FSX.syncPush();
+  }
+  var TR_ON = syncedFlag('trItems', 'averages_tr_items');
+  var SERVER_OK = syncedFlag('trServer', 'averages_tr_server');
+  var ITEM_ORIG = new Set(), TRC = {}, trKey = 'averages_trc2_' + lang, queue = [], queued = new Set(), busy = false;
   var devices = {};           // the browser's translators, by source language
   var detector = null, detectorTried = false;   // the browser's language detector, once made
   var plusOk = null;          // null = not known yet
@@ -220,7 +228,7 @@
     var cjk = (t.match(/[㐀-鿿]/g) || []).length;
     if (cjk >= 2 && cjk >= t.replace(/\s/g, '').length * 0.3) return 'zh';
     var low = t.toLowerCase(), ws = low.match(/[a-zà-ÿß]+/g) || [], score = { en: 0, es: 0, fr: 0, pt: 0, de: 0 };
-    ws.forEach(function (w) { for (var l in WORDSET) if (WORDSET[l][w]) score[l]++; });
+    ws.forEach(function (w) { for (var l in WORDSET) if (WORDSET[l][w]) score[l] += w.length >= 5 ? 2 : 1; });   // a longer word like "tarea" is a stronger clue than "de"
     if (/[ñ¿¡]/.test(low)) score.es += 2;
     if (/[ãõ]|ção|ções/.test(low)) score.pt += 2;
     if (/[ß]|[äöü]/.test(low)) score.de += 2;
@@ -243,8 +251,8 @@
     if (!detector) return Promise.resolve(g);
     return within(detector.detect(t), 3000, null).then(function (r) {
       var top = r && r[0];
-      if (!top || top.confidence < 0.6) return g;
-      var base = String(top.detectedLanguage || '').toLowerCase().split('-')[0];
+      var base = top ? String(top.detectedLanguage || '').toLowerCase().split('-')[0] : '';
+      if (!top || top.confidence < 0.6) return g || (top && top.confidence >= 0.3 && LANGS[base] ? base : null);   // short titles ("Tarea 3") score low
       return LANGS[base] ? base : null;
     }).catch(function () { return g; });
   }
@@ -288,7 +296,8 @@
       return p.then(function () {
         return sourceOf(k).then(function (src) {
           var from = fromOf(src);
-          if (!from || from === lang) { TRC[k] = ''; return; }   // already in the app's language, or can't tell
+          if (!from) { failed.add(k); return; }   // can't tell what it's in: left as it is, and tried again next visit (not remembered)
+          if (from === lang) { TRC[k] = ''; return; }   // already in the app's language
           return makeDevice(from, false).then(function (t) {
             if (t) return within(t.translate(k), 10000, null).then(function (out) { if (out) TRC[k] = out; }).catch(function () { /* left as it is */ });
             if (SERVER_OK) server.push([k, from]); else failed.add(k);   // nothing here can translate it
@@ -413,15 +422,21 @@
     // Advanced translation
     trOn: function () { return TR_ON; },
     setItems: function (on) {
-      ls.set('averages_tr_items', on ? '1' : '0'); TR_ON = !!on;
+      saveFlag('trItems', 'averages_tr_items', on); TR_ON = !!on;
       // the click lets the browser download its detector and the likeliest translator (English into the app's language; Spanish into English)
       if (TR_ON) addCss();
       // turning it off also turns off "Translate on our server", so turning it back on never sends anything until that's chosen again
-      if (!TR_ON) { WAIT.forEach(function (el) { waiting(el, false); }); ls.set('averages_tr_server', '0'); SERVER_OK = false; }
-      if (TR_ON) return Promise.all([makeDetector(true), makeDevice(lang === 'en' ? 'es' : 'en', true)]).then(function (r) { if (!document.body.__avObs) start(); pump(); return { device: !!r[1] }; });
+      if (!TR_ON) { WAIT.forEach(function (el) { waiting(el, false); }); saveFlag('trServer', 'averages_tr_server', false); SERVER_OK = false; }
+      if (TR_ON) {
+        // every other language into this one, started in the same click so each download is allowed; only the likeliest one is waited on
+        var first = lang === 'en' ? 'es' : 'en';
+        var rest = Object.keys(LANGS).filter(function (l) { return l !== lang && l !== first; }).map(function (l) { return makeDevice(l, true); });
+        Promise.all(rest).then(function () { pump(); });
+        return Promise.all([makeDetector(true), makeDevice(first, true)]).then(function (r) { if (!document.body.__avObs) start(); pump(); return { device: !!r[1] }; });
+      }
       return Promise.resolve({ device: false });
     },
-    setServer: function (on) { ls.set('averages_tr_server', on ? '1' : '0'); SERVER_OK = !!on; if (on) pump(); },
+    setServer: function (on) { saveFlag('trServer', 'averages_tr_server', on); SERVER_OK = !!on; if (on) pump(); },
     serverOn: function () { return SERVER_OK; },
     deviceCan: function () {
       if (!hasDevice()) return Promise.resolve(false);
