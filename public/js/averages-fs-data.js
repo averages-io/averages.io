@@ -263,7 +263,7 @@
 
   var SIDE_OPEN_KEY = 'averages_fs_side_open', RECENT_KEY = 'averages_fs_recents';
   // a clock with an arrow going back, at the same weight as the other icons (svg.i's own stroke)
-  var CLOCK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 12.6A8.5 8.5 0 1 0 5.6 6.2"/><path d="M4.4 3.6v3.4h3.4"/><path d="M12 7.6V12l3 2"/></svg>';
+  var CLOCK = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 8.5-8.5 9.2 9.2 0 0 0-6.36 2.59L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3.5 2"/></svg>';
   var CHEV = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.75"/></svg>';
   var PAGE_NAME = { courses: 'Courses', grades: 'Grades', assignments: 'Assignments', calendar: 'Calendar', files: 'Files', messages: 'Messages', contacts: 'Contacts', settings: 'Settings' };
   function sideOpen() { var v = lget(SIDE_OPEN_KEY); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
