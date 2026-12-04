@@ -2109,6 +2109,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
   <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.4M6.2 7.6A13 13 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9.3 9.3 0 0 0 4.2-1"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></symbol>
@@ -2621,6 +2622,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     { id: 'takes',    g: 'do', label: 'What it takes',        icon: 'chart',   kind: 'details', d: 'takes' },
     { id: 'missing',  g: 'do', label: 'Missing work',         icon: 'alert',   kind: 'pop', pop: 'missing' },
     { id: 'week',     g: 'do', label: 'This week',            icon: 'cal',     kind: 'pop', pop: 'week' },
+    // the full Ask A.I. page (not its small window); only while Ask A.I. is on (averages-ask.js)
+    { id: 'ask',      g: 'do', label: 'Ask A.I.',             icon: 'ask',     kind: 'run', kw: 'ai chat question help assistant' },
     { id: 'edit',     g: 'do', label: 'Edit shortcuts',       icon: 'sliders', kind: 'pop', pop: 'shortcuts', look: 'edit', short: 'Edit', kw: 'customize change pick' },
     { id: 'p-courses', g: 'pages', label: 'Courses',          icon: 'binder',    kind: 'open', where: 'the Courses page', kw: 'classes' },
     { id: 'p-grades', g: 'pages', label: 'Grades',            icon: 'chart',   kind: 'open', where: 'the Grades page' },
@@ -2645,7 +2648,20 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return rows;
   }
   const scOf = id => SC.find(x => x.id === id) || (id.startsWith('c-') && C[id.slice(2)] ? { id, g: 'classes', label: C[id.slice(2)].name, cls: C[id.slice(2)], kind: 'class' } : null);
-  const scAll = () => SC.concat(CLASSES.map(c => scOf('c-' + c.id)));
+  const askOn = () => !!(window.AvAsk && window.AvAsk.on());
+  const scShown = id => id !== 'ask' || askOn();
+  const scAll = () => SC.filter(s => scShown(s.id)).concat(CLASSES.map(c => scOf('c-' + c.id)));
+  // Ask A.I. joins Home's shortcuts once, the first time it's on here: before Edit shortcuts, in a row with room
+  function askShortcutOnce() {
+    if (!askOn() || store.get('fsmock_sc_ask') || scFlat().includes('ask')) return;
+    store.set('fsmock_sc_ask', true);
+    const rows = state.scRows, at = rows.findIndex(r => r.includes('edit'));
+    const ri = at >= 0 && rows[at].length < rowMax(at) ? at : rows.findIndex((r, i) => r.length < rowMax(i));
+    if (ri < 0) return;
+    const e = rows[ri].indexOf('edit');
+    rows[ri].splice(e >= 0 ? e : rows[ri].length, 0, 'ask');
+    saveShortcuts();
+  }
 
   // On time vs. late vs. missing, from Schoology submissions (each revision carries a late flag) against assignments that were due
   const sumBy = (map, i) => Object.values(map).reduce((a, v) => a + v[i], 0);
@@ -3086,7 +3102,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // one centered line per row
     const rows = state.scRows.filter(r => r.length);
     // a row with 7 or 8 shortcuts tightens up so it can stay on one line
-    $('chipList').innerHTML = (rows.length ? rows : [[]]).map(r => `<div class="chip-row${r.length > 6 ? ' dense' : ''}">${r.map(id => chip(scOf(id))).join('')}</div>`).join('');
+    $('chipList').innerHTML = (rows.length ? rows : [[]]).map(r => r.filter(scShown)).map(r => `<div class="chip-row${r.length > 6 ? ' dense' : ''}">${r.map(id => chip(scOf(id))).join('')}</div>`).join('');
     $('chips').hidden = !scFlat().length;
     // the editor stays attached to the new Edit chip after the row redraws
     if (cur && cur.key === 'shortcuts' && !cur.anchor.isConnected) { const e = document.querySelector('#chips [data-sc="edit"]'); if (e) { cur.anchor = e; e.setAttribute('aria-expanded', 'true'); } }
@@ -3096,6 +3112,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   function saveShortcuts() { store.set('fsmock_shortcuts2', state.scRows); renderChips(); }
+  // Ask A.I. turned on or off (here, or synced from another device): its shortcut shows or hides with it
+  window.addEventListener('askai:state', () => { askShortcutOnce(); renderChips(); });
   // Drag and drop for the shortcut list. Mouse drags from anywhere on a row; touch drags from the grip so the list can still scroll.
   // The other rows slide out of the way (FLIP), and the arrow keys on the grip move a row for keyboard users.
   // opts.commit(lists): save the new order (default: the shortcut rows). opts.gripOnly: only the grip starts a drag,
@@ -5339,6 +5357,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     const run = e.target.closest('[data-run]');
     if (run && run.dataset.run === 'refresh') { $('refresh').click(); return; }
+    if (run && run.dataset.run === 'ask') { closePop(); if (window.AvAsk) window.AvAsk.open(); return; }
     const link = e.target.closest('a[href="#"]');
     if (link) e.preventDefault();
   });
