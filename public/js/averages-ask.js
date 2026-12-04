@@ -192,7 +192,7 @@
     var st = document.createElement('style'); st.id = 'askCss'; st.textContent = CSS; document.head.appendChild(st);
     var nt = document.getElementById('ntBtn'), scroller = document.getElementById('scroller'), nav = document.querySelector('#side .nav');
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ask-btn'; btn.id = 'askBtn'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Ask A.I.'); btn.title = t('Ask A.I.'); btn.innerHTML = LOGO; btn.hidden = true;
-    if (nt && nt.parentNode) nt.parentNode.insertBefore(btn, nt); else return;
+    if (nt && nt.parentNode) nt.parentNode.insertBefore(btn, nt); else { built = false; btn = null; return; }   // pages without the top bar (sign in) get nothing
     pop = shell('ask-pop', 'Ask A.I.'); document.body.appendChild(pop); popChat = Chat(pop);
     if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); scroller.style.position = scroller.style.position || 'relative'; (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg); }
     if (nav) {
@@ -217,7 +217,7 @@
     }, true);
   }
   function show() {
-    if (!built) return;
+    if (!built || !btn) return;
     var o = on();
     btn.hidden = !o; if (link) link.hidden = !o;
     if (!o) { popClose(); if (pg) pageClose(); }
