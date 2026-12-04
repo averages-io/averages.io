@@ -124,28 +124,28 @@
     '.ask-sr[aria-expanded=true] .cv{transform:rotate(90deg)}',
     '.ask-sr[disabled]{cursor:default}.ask-sr[disabled] .cv{visibility:hidden}',
     '.ask-sr .ok{display:grid;place-items:center;width:14px;height:14px;flex:none;color:var(--muted)}.ask-sr .ok svg{width:14px;height:14px}',
-    '.ask-sd{display:grid;gap:8px;padding:0 14px 14px}',
+    '.ask-sd{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0 14px 14px}.ask-sd>*{min-width:0}',
     '.ask-sd[hidden]{display:none}',
-    '.ask-sd .run{padding:10px 12px;border-radius:10px;background:var(--panel);font:600 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}',
+    '.ask-sd .run{padding:10px 12px;border-radius:10px;background:var(--panel);font:600 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);white-space:pre}',
     // a step's commands, colored like a terminal: the prompt gray, the command blue, what's passed to it green
-    '.ask-sd .run{max-height:240px;overflow:auto;display:grid;grid-template-columns:2ch 1fr}.ask-sd .run .cmds{grid-column:2;min-width:0}.ask-sd .run .ln{display:block;padding-left:2ch;text-indent:-2ch}.ask-sd .run .pr{grid-column:1;position:sticky;top:0;align-self:start}',
+    '.ask-sd .run{max-height:240px;overflow:auto;display:grid;grid-template-columns:2ch 1fr}.ask-sd .run .cmds{grid-column:2;min-width:max-content}.ask-sd .run .ln{display:block}.ask-sd .run .pr{grid-column:1;position:sticky;top:0;align-self:start}',
     '.ask-sd .run .pr{color:var(--muted)}.ask-sd .run .cm{color:#1a66d6}.ask-sd .run .ar{color:#2c7a36}',
     'html[data-theme="dark"] .ask-sd .run .cm{color:#6cb6ff}html[data-theme="dark"] .ask-sd .run .ar{color:#a3d877}',
     // under an answer, shown on hover: copy it, the tokens it used, when it was written
     '.ask-ft{display:flex;align-items:center;gap:10px;min-height:24px;font-size:12.5px;font-weight:600;color:var(--muted);opacity:0;transition:opacity .15s}',
     '.ask-a:hover .ask-ft,.ask-ft:focus-within{opacity:1}@media (hover:none){.ask-ft{opacity:1}}',
     '.ask-cp{border:0;background:none;color:inherit;padding:3px;border-radius:6px;cursor:pointer;display:grid;place-items:center}.ask-cp:hover{color:var(--ink);background:var(--panel)}.ask-cp svg{width:16px;height:16px}',
-    '.ask-sd .outs{display:grid;gap:3px;padding:0 2px;font:600 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}',
+    '.ask-sd .outs{display:grid;gap:3px;padding:0 2px;font:600 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);white-space:pre;overflow-x:auto}',
     // a refusal from the API stands out: red, in light and dark
     '.ask-sd .outs .deny{color:#c4281c}html[data-theme="dark"] .ask-sd .outs .deny{color:#ff7b72}',
     // the API's reply to each command, as it came: one row a command, opened to read the whole of it
-    '.ask-rs{display:grid;gap:4px}.ask-rs>b{font-size:12px;font-weight:800;color:var(--muted)}',
-    '.ask-rp{border-radius:10px;background:var(--panel);font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}',
-    '.ask-rp>summary{display:flex;gap:8px;align-items:baseline;padding:7px 12px;cursor:pointer;color:var(--ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;list-style:none}.ask-rp>summary::-webkit-details-marker{display:none}',
-    '.ask-rp>summary .st{flex:none;color:#2c7a36}.ask-rp>summary .st.bad{color:#c4281c}.ask-rp>summary .c{overflow:hidden;text-overflow:ellipsis}',
+    '.ask-rs{display:grid;gap:2px;min-width:0}',
+    '.ask-rp{min-width:0;font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}',
+    '.ask-rp>summary{display:flex;gap:8px;align-items:baseline;padding:2px 2px;cursor:pointer;color:var(--ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;list-style:none}.ask-rp>summary::-webkit-details-marker{display:none}',
+    '.ask-rp>summary .st{flex:none;color:#2c7a36}.ask-rp>summary .st.bad{color:#c4281c}.ask-rp>summary .c{min-width:0;overflow:hidden;text-overflow:ellipsis}.ask-rp>summary:hover .c{color:var(--ink)}',
     'html[data-theme="dark"] .ask-rp>summary .st{color:#a3d877}html[data-theme="dark"] .ask-rp>summary .st.bad{color:#ff7b72}',
-    '.ask-rp pre{margin:0;padding:0 12px 10px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}',
-    '.ask-rp small{display:block;padding:0 12px 10px;color:var(--muted)}',
+    '.ask-rp pre{margin:4px 0 8px;padding:10px 12px;border-radius:10px;background:var(--panel);max-height:320px;overflow:auto;white-space:pre;color:var(--ink)}',
+    '.ask-rp small{display:block;padding:0 2px 8px;color:var(--muted)}',
     '.ask-sp{width:14px;height:14px;border-radius:50%;border:2px solid var(--inner);border-top-color:var(--ink-2);animation:askSp .8s linear infinite;flex:none}',
     '@keyframes askSp{to{transform:rotate(360deg)}}',
     'body.potato-mode .ask-sp,body.potato-mode .ask-pop{animation:none}',
@@ -251,7 +251,7 @@
   /** What the API answered each command, as it came: the status and the command, opened for the whole reply. */
   function repliesHtml(res) {
     if (!res || !res.length) return '';
-    return '<div class="ask-rs"><b>' + esc(t('What the API answered')) + '</b>' + res.map(function (x) {
+    return '<div class="ask-rs">' + res.map(function (x) {
       var body = String(x.body || '');
       try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (e) { /* not JSON: as it came */ }
       var bad = !(x.status >= 200 && x.status < 300);
