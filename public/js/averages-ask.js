@@ -221,8 +221,8 @@
     // a file's card shows its type's label on hover, like the Files page
     return '<a class="' + cls + (r.kind === 'file' || r.kind === 'material' ? ' avfi-host' : '') + '" href="' + esc(r.href) + '">' + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : r.kind === 'assignment' ? 'Assignment' : '')) + '</small></a>';
   }
-  // taking the question in and writing the answer are the model thinking: one plain line each, nothing to open
-  function thinking(s) { return /^(Got your question|Wrote the answer)$/.test(String(s && s.title || '')); }
+  // taking the question in, picking the lookups and writing the answer are the model thinking: one plain line each, nothing to open
+  function thinking(s) { return /^(Got your question|Picked what to look up|Wrote the answer)$/.test(String(s && s.title || '')); }
   /** A step's command lines, colored: `$ use find_assignments class="Spanish 2A"`. Anything else stays as it is. */
   function shellHtml(run) {
     var cmds = false;
