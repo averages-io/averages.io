@@ -248,14 +248,15 @@
     // one $ at the top, in its own column: it moves down with the box as the commands scroll by
     return cmds ? '<span class="pr">$</span><span class="cmds">' + body + '</span>' : '<span class="cmds">' + body + '</span>';
   }
-  /** What the API answered each command, as it came: the status and the command, opened for the whole reply. */
+  /** What the API answered each command, as it came: the status and the start of the data, opened for the whole reply. */
   function repliesHtml(res) {
     if (!res || !res.length) return '';
     return '<div class="ask-rs">' + res.map(function (x) {
-      var body = String(x.body || '');
-      try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (e) { /* not JSON: as it came */ }
+      var raw = String(x.body || ''), body = raw;
+      try { body = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) { /* not JSON: as it came */ }
       var bad = !(x.status >= 200 && x.status < 300);
-      return '<details class="ask-rp"><summary><span class="st' + (bad ? ' bad' : '') + '">' + esc(x.status) + '</span><span class="c">' + esc(x.cmd) + '</span></summary><pre>' + esc(body) + '</pre>' +
+      // the row shows what came back (the data, on one line); the command it answers is in the box above, in the same order
+      return '<details class="ask-rp" title="' + esc(x.cmd) + '"><summary><span class="st' + (bad ? ' bad' : '') + '">' + esc(x.status) + '</span><span class="c">' + esc(raw.replace(/\s+/g, ' ').slice(0, 400)) + '</span></summary><pre>' + esc(body) + '</pre>' +
         (x.cut ? '<small>' + esc(x.cut.toLocaleString()) + ' ' + esc(t('more characters not shown')) + '</small>' : '') + '</details>';
     }).join('') + '</div>';
   }
@@ -270,7 +271,7 @@
   /** One step: its title, opened to what it sent, what came back and the API's replies. `done` adds the tick (while it's working). */
   function stepRow(s, done) {
     return '<div class="ask-si"><button type="button" class="ask-sr" aria-expanded="false">' + (done ? '<span class="ok">' + I_OK + '</span>' : '') + '<span class="tt">' + esc(t(s.title)) + '</span>' + I_RIGHT + '</button>' +
-      '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + shellHtml(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div' + (/\b403 Access denied\b/.test(l) ? ' class="deny"' : '') + '>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + repliesHtml(s.res) + '</div></div>';
+      '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + shellHtml(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div' + (/\b403 Access denied\b/.test(l) ? ' class="deny"' : '') + '>' + esc(String(l).replace(/^\u2192\s*/, '')) + '</div>'; }).join('') + '</div>' : '') + repliesHtml(s.res) + '</div></div>';
   }
   function stepsHtml(list, open) {
     return '<button type="button" class="ask-sh" aria-expanded="' + !!open + '"><span></span>' + I_RIGHT + '</button><div class="ask-sl"' + (open ? '' : ' hidden') + '>' +
