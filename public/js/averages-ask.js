@@ -26,13 +26,15 @@
   function ticks() { try { var a = JSON.parse(LS.get('averages_ask_perms') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function perms() { var t = ticks(); return PERM_IDS.filter(function (id, i) { return t[i] === true; }); }
   function msgsOn() { return ticks()[10] === true; }
+  function who() { try { return String((window.FSD && window.FSD.me && window.FSD.me.uid) || ''); } catch (e) { return ''; } }
+  // kept 10 minutes in this tab, for this account only; a failed or signed-out answer is never kept
   function check() {
-    try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000) return Promise.resolve(k.ok); } catch (e) { /* none */ }
+    try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000 && k.who === who()) return Promise.resolve(k.ok); } catch (e) { /* none */ }
     var j = function (p) { return fetch(API + p, { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
     return Promise.all([j('/config/features'), j('/billing/status')]).then(function (r) {
       var f = r[0] && r[0].features, b = r[1];
       var ok = !!(f && f['ai-ask'] && b && (b.plus === true || b.enabled === false));
-      try { sessionStorage.setItem('averages_ask_ok', JSON.stringify({ ok: ok, at: Date.now() })); } catch (e) { /* storage off */ }
+      if (r[0] && r[1]) try { sessionStorage.setItem('averages_ask_ok', JSON.stringify({ ok: ok, at: Date.now(), who: who() })); } catch (e) { /* storage off */ }
       return ok;
     });
   }
@@ -95,7 +97,7 @@
   ].join('');
 
   // ---------- one conversation (the window and the page each have one) ----------
-  var STEPS = { courses: ['Reading your classes', 'Read your classes'], assignments: ['Reading your assignments', 'Read your assignments'], posts: ['Reading teacher posts', 'Read teacher posts'] };
+  var STEPS = { courses: ['Reading your classes', 'Read your classes'], grades: ['Reading your grades', 'Read your grades'], assignments: ['Reading your assignments', 'Read your assignments'] };
   var ERR = {
     cooling_down: 'Ask A.I. is cooling down. You have reached today\'s limit, so try again tomorrow.',
     plus_required: 'Ask A.I. comes with Averages Plus.',
@@ -104,27 +106,32 @@
     question_not_allowed: 'I can\'t help with that question.',
     not_available_under_13: 'Ask A.I. is off in Incognito mode.',
     not_available_in_demo: 'Ask A.I. isn\'t available in the demo.',
+    not_authenticated: 'Sign in again to use Ask A.I.',
     invalid_body: 'That question is too long or empty. Try a shorter one.',
     network: 'Couldn\'t reach Averages. Check your connection and try again.',
   };
+  // the same rules as the server (averages.api src/ask.ts piecesFrom): a class needs "courses", its grade "courses" and "grades"
   function stepList() {
-    var p = perms(), out = [];
-    if (p.indexOf('courses') >= 0 || p.indexOf('grades') >= 0) out.push(STEPS.courses);
-    if (p.indexOf('assignments') >= 0) out.push(STEPS.assignments);
-    if (p.indexOf('contacts') >= 0) out.push(STEPS.posts);
+    var p = perms(), has = function (x) { return p.indexOf(x) >= 0; }, out = [];
+    if (has('courses')) out.push(STEPS.courses);
+    if (has('courses') && has('grades')) out.push(STEPS.grades);
+    if (has('assignments')) out.push(STEPS.assignments);
     out.push(['Writing the answer', 'Wrote the answer']);
     return out;
   }
   function Chat(root) {
     var log = root.querySelector('.ask-log'), form = root.querySelector('.ask-f'), q = root.querySelector('.ask-q'), send = root.querySelector('.ask-s');
-    var EMPTY = log.innerHTML, busy = false;
+    var EMPTY = log.innerHTML, busy = false, gen = 0;
     function fit() { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; send.classList.toggle('has', !!q.value.trim()); }
     function down() { log.scrollTop = log.scrollHeight; }
-    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; }
+    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; gen++; }
+    // the window's conversation, moved to the page when it is opened from there
+    function take() { if (log.querySelector('.ask-em')) return null; var n = [].slice.call(log.childNodes); return { nodes: n, busy: busy }; }
+    function adopt(c) { if (!c) return; log.innerHTML = ''; c.nodes.forEach(function (x) { log.appendChild(x); }); down(); }
     function ask(text) {
       text = String(text || '').trim();
       if (!text || busy) return;
-      busy = true;
+      busy = true; var mine = gen;
       var em = log.querySelector('.ask-em'); if (em) em.remove();
       var u = document.createElement('div'); u.className = 'ask-u'; u.textContent = text; u.setAttribute('data-no-t', ''); log.appendChild(u);
       var a = document.createElement('div'); a.className = 'ask-a'; log.appendChild(a);
@@ -138,7 +145,7 @@
       }
       tick(); var timer = setInterval(function () { if (!a.isConnected) clearInterval(timer); else tick(); }, 900);
       function finish(res) {
-        clearInterval(timer); busy = false;
+        clearInterval(timer); if (mine === gen) busy = false;
         if (!a.isConnected) return;
         var secs = Math.max(1, Math.round((Date.now() - t0) / 1000)), det = a.querySelector('.ask-st');
         if (res.parts) {
@@ -163,7 +170,7 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); var v = q.value; q.value = ''; fit(); ask(v); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     q.addEventListener('input', fit);
-    return { ask: ask, reset: reset, focus: function () { q.focus(); } };
+    return { ask: ask, reset: reset, take: take, adopt: adopt, focus: function () { q.focus(); } };
   }
   function shell(cls, label) {
     var d = document.createElement('div'); d.className = cls; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', label);
@@ -181,9 +188,10 @@
   function popClose() { if (!pop || pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); popChat.reset(); }
   // the page sits over the content only: the top bar and the sidebar stay
   function place() { var sc = document.getElementById('scroller'), ap = pg.offsetParent || pg.parentNode; if (!sc || !ap) return; var a = sc.getBoundingClientRect(), b = ap.getBoundingClientRect(); pg.style.left = (a.left - b.left) + 'px'; pg.style.top = (a.top - b.top) + 'px'; pg.style.width = a.width + 'px'; pg.style.height = a.height + 'px'; }
-  function pageOpen(q) {
-    if (!on()) return;
-    popClose(); pg.hidden = false; place(); document.body.classList.add('ask-on'); if (link) { link.classList.add('on'); }
+  function pageOpen(q, fromPop) {
+    if (!on() || !pg) return;
+    var moved = fromPop && pop && !pop.hidden ? popChat.take() : null;
+    popClose(); pg.hidden = false; if (moved) pgChat.adopt(moved); place(); document.body.classList.add('ask-on'); if (link) { link.classList.add('on'); }
     if (q) pgChat.ask(q); else pgChat.focus();
   }
   function pageClose() { if (pg.hidden) return; pg.hidden = true; document.body.classList.remove('ask-on'); if (link) link.classList.remove('on'); pgChat.reset(); }
@@ -194,7 +202,7 @@
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ask-btn'; btn.id = 'askBtn'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Ask A.I.'); btn.title = t('Ask A.I.'); btn.innerHTML = LOGO; btn.hidden = true;
     if (nt && nt.parentNode) nt.parentNode.insertBefore(btn, nt); else { built = false; btn = null; return; }   // pages without the top bar (sign in) get nothing
     pop = shell('ask-pop', 'Ask A.I.'); document.body.appendChild(pop); popChat = Chat(pop);
-    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); scroller.style.position = scroller.style.position || 'relative'; (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg); }
+    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg); }
     if (nav) {
       link = document.createElement('a'); link.href = '#'; link.id = 'sideAsk'; link.hidden = true; link.title = t('Ask A.I.');
       link.innerHTML = '<span style="display:inline-flex;width:20px;flex:none">' + LOGO.replace('width="20" height="20"', 'width="20" height="20"') + '</span><span class="fade">' + esc(t('Ask A.I.')) + '</span>';
@@ -202,10 +210,15 @@
       link.addEventListener('click', function (e) { e.preventDefault(); pg && !pg.hidden ? pageClose() : pageOpen(); });
     }
     window.addEventListener('resize', function () { if (pg && !pg.hidden) place(); });
+    if (scroller && window.ResizeObserver) new ResizeObserver(function () { if (pg && !pg.hidden) place(); }).observe(scroller);
     btn.addEventListener('click', function () { pop.hidden ? popOpen() : popClose(); });
-    pop.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a; if (a === 'new') popChat.reset(); else if (a === 'x') { popClose(); btn.focus(); } else if (a === 'big' && pg) pageOpen(); });
+    pop.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a; if (a === 'new') popChat.reset(); else if (a === 'x') { popClose(); btn.focus(); } else if (a === 'big' && pg) pageOpen('', true); });
     if (pg) pg.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'new') pgChat.reset(); else pageClose(); });
-    document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (pop && !pop.hidden) { popClose(); btn.focus(); } else if (pg && !pg.hidden) pageClose(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.defaultPrevented || !e.isTrusted) return;
+      var mine = function (el) { return el && (el.contains(e.target) || e.target === document.body || e.target === document.documentElement); };
+      if (pop && !pop.hidden && mine(pop)) { popClose(); btn.focus(); } else if (pg && !pg.hidden && mine(pg)) pageClose();
+    });
     document.addEventListener('pointerdown', function (e) { if (pop && !pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) popClose(); }, true);
     // the "Ask A.I." row in search anything (averages-ai.js draws it)
     document.addEventListener('click', function (e) {

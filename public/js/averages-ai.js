@@ -792,15 +792,17 @@
     return out;
   }
   function inject() {
-    if (!STATE.ok) return;
+    // Ask A.I. (the server one, public/js/averages-ask.js) doesn't need this device to run the model
+    var askOn = !!(window.AvAsk && window.AvAsk.on());
+    if (!STATE.ok && !askOn) return;
     boxes().forEach(function (b) {
       if (!b.input || b.res.querySelector('.av-ai-row, .av-ai-panel')) return;
       var q = (b.input.value || '').trim(); if (q.length < 2 || q === STATE.skip) return;
       var asked = looksAsked(q);
-      var html = STATE.saved
+      var html = STATE.ok && STATE.saved
         ? STARTING ? '' : '<button class="mi s-cmd av-ai-row" data-avai="ask">' + AI_SVG + '<span class="tx"><b>' + esc(t('Ask A.I.')) + '</b><small data-no-t>“' + esc(q.slice(0, 120)) + '”</small></span></button>'
-        : window.AvAsk && window.AvAsk.on() ? '<button class="mi s-cmd av-ai-row" data-avask="1" data-q="' + esc(q.slice(0, 300)) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Ask A.I.')) + '</b></span></button>'
-        : asked ? '<button class="mi s-cmd av-ai-row" data-go="' + esc(window.FSX.url('settings', { section: 'ai' })) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Search with A.I.')) + '</b><small>' + esc(t('Set it up in Settings. It runs on this device.')) + '</small></span></button>' : '';
+        : askOn ? '<button class="mi s-cmd av-ai-row" data-avask="1" data-q="' + esc(q.slice(0, 300)) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Ask A.I.')) + '</b></span></button>'
+        : asked && STATE.ok ? '<button class="mi s-cmd av-ai-row" data-go="' + esc(window.FSX.url('settings', { section: 'ai' })) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Search with A.I.')) + '</b><small>' + esc(t('Set it up in Settings. It runs on this device.')) + '</small></span></button>' : '';
       if (!html) return;
       var foot = b.res.querySelector(':scope > .pop-foot'), first = asked && STATE.saved;
       var tmp = document.createElement('div'); tmp.innerHTML = html; var el = tmp.firstChild;
@@ -823,6 +825,8 @@
   var injT = 0;
   function soon() { if (!injT) injT = requestAnimationFrame(function () { injT = 0; inject(); }); }
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  // Ask A.I. turned on or off with search open: the row that was drawn before is swapped for the right one
+  window.addEventListener('askai:state', function () { document.querySelectorAll('.av-ai-row[data-avask], .av-ai-row[data-go]').forEach(function (x) { x.remove(); }); soon(); });
 
   var turn = 0;
   function panel(b, html) {
