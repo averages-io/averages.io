@@ -5,8 +5,9 @@
 //   3. the "Ask A.I." row in search anything (public/js/averages-ai.js draws it, this opens it).
 // Nothing is kept: closing the window or leaving the page clears the chat. Free students see none of it.
 // On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and it was authorized in Settings > A.I. Models.
-// Kept on this device, and in the account's Sync Across Devices copy (settings.askAi): averages_ask_on ("1" = authorized in
-// Settings > A.I. Models), averages_ask_perms (what was ticked there).
+// Kept by the API (GET/PUT /ai/perms: each question's pass is for only these), with a copy on this device and in the account's
+// Sync Across Devices copy (settings.askAi): averages_ask_on ("1" = authorized in Settings > A.I. Models), averages_ask_perms
+// (what was ticked there).
 (function () {
   'use strict';
   if (window.AvAsk) return;
@@ -135,6 +136,16 @@
     '.ask-a:hover .ask-ft,.ask-ft:focus-within{opacity:1}@media (hover:none){.ask-ft{opacity:1}}',
     '.ask-cp{border:0;background:none;color:inherit;padding:3px;border-radius:6px;cursor:pointer;display:grid;place-items:center}.ask-cp:hover{color:var(--ink);background:var(--panel)}.ask-cp svg{width:16px;height:16px}',
     '.ask-sd .outs{display:grid;gap:3px;padding:0 2px;font:600 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}',
+    // a refusal from the API stands out: red, in light and dark
+    '.ask-sd .outs .deny{color:#c4281c}html[data-theme="dark"] .ask-sd .outs .deny{color:#ff7b72}',
+    // the API's reply to each command, as it came: one row a command, opened to read the whole of it
+    '.ask-rs{display:grid;gap:4px}.ask-rs>b{font-size:12px;font-weight:800;color:var(--muted)}',
+    '.ask-rp{border-radius:10px;background:var(--panel);font:600 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}',
+    '.ask-rp>summary{display:flex;gap:8px;align-items:baseline;padding:7px 12px;cursor:pointer;color:var(--ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;list-style:none}.ask-rp>summary::-webkit-details-marker{display:none}',
+    '.ask-rp>summary .st{flex:none;color:#2c7a36}.ask-rp>summary .st.bad{color:#c4281c}.ask-rp>summary .c{overflow:hidden;text-overflow:ellipsis}',
+    'html[data-theme="dark"] .ask-rp>summary .st{color:#a3d877}html[data-theme="dark"] .ask-rp>summary .st.bad{color:#ff7b72}',
+    '.ask-rp pre{margin:0;padding:0 12px 10px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}',
+    '.ask-rp small{display:block;padding:0 12px 10px;color:var(--muted)}',
     '.ask-sp{width:14px;height:14px;border-radius:50%;border:2px solid var(--inner);border-top-color:var(--ink-2);animation:askSp .8s linear infinite;flex:none}',
     '@keyframes askSp{to{transform:rotate(360deg)}}',
     'body.potato-mode .ask-sp,body.potato-mode .ask-pop{animation:none}',
@@ -237,20 +248,33 @@
     // one $ at the top, in its own column: it moves down with the box as the commands scroll by
     return cmds ? '<span class="pr">$</span><span class="cmds">' + body + '</span>' : '<span class="cmds">' + body + '</span>';
   }
+  /** What the API answered each command, as it came: the status and the command, opened for the whole reply. */
+  function repliesHtml(res) {
+    if (!res || !res.length) return '';
+    return '<div class="ask-rs"><b>' + esc(t('What the API answered')) + '</b>' + res.map(function (x) {
+      var body = String(x.body || '');
+      try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (e) { /* not JSON: as it came */ }
+      var bad = !(x.status >= 200 && x.status < 300);
+      return '<details class="ask-rp"><summary><span class="st' + (bad ? ' bad' : '') + '">' + esc(x.status) + '</span><span class="c">' + esc(x.cmd) + '</span></summary><pre>' + esc(body) + '</pre>' +
+        (x.cut ? '<small>' + esc(x.cut.toLocaleString()) + ' ' + esc(t('more characters not shown')) + '</small>' : '') + '</details>';
+    }).join('') + '</div>';
+  }
   /** "now", "4 minutes ago", in the app's language. */
   function ago(at) {
     var s = Math.round((Date.now() - at) / 1000), lang = (window.AvI18n && window.AvI18n.lang) || 'en';
     var u = s < 60 ? ['second', 0] : s < 3600 ? ['minute', Math.floor(s / 60)] : s < 86400 ? ['hour', Math.floor(s / 3600)] : ['day', Math.floor(s / 86400)];
     try { return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-u[1], u[0]); } catch (e) { return u[1] ? u[1] + ' ' + u[0] + (u[1] === 1 ? '' : 's') + ' ago' : 'now'; }
   }
+  /** A step worth listing: something it ran or found, to open. The model's thinking isn't listed (it's shown only while it's happening). */
+  function shown(s) { return !!s && !thinking(s) && !!(s.run || (s.out && s.out.length) || (s.res && s.res.length)); }
+  /** One step: its title, opened to what it sent, what came back and the API's replies. `done` adds the tick (while it's working). */
+  function stepRow(s, done) {
+    return '<div class="ask-si"><button type="button" class="ask-sr" aria-expanded="false">' + (done ? '<span class="ok">' + I_OK + '</span>' : '') + '<span class="tt">' + esc(t(s.title)) + '</span>' + I_RIGHT + '</button>' +
+      '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + shellHtml(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div' + (/\b403 Access denied\b/.test(l) ? ' class="deny"' : '') + '>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + repliesHtml(s.res) + '</div></div>';
+  }
   function stepsHtml(list, open) {
     return '<button type="button" class="ask-sh" aria-expanded="' + !!open + '"><span></span>' + I_RIGHT + '</button><div class="ask-sl"' + (open ? '' : ' hidden') + '>' +
-      list.map(function (s) {
-        if (thinking(s)) return '<div class="ask-si"><div class="ask-sr" style="cursor:default"><span class="tt">' + esc(t('Thinking')) + '</span></div></div>';
-        var has = !!(s.run || (s.out && s.out.length));
-        return '<div class="ask-si"><button type="button" class="ask-sr" aria-expanded="false"' + (has ? '' : ' disabled') + '><span class="tt">' + esc(t(s.title)) + '</span>' + I_RIGHT + '</button>' +
-          (has ? '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + shellHtml(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + '</div>' : '') + '</div>';
-      }).join('') + '</div>';
+      list.filter(shown).map(function (s) { return stepRow(s, false); }).join('') + '</div>';
   }
   /** A streamed answer: each line's event as it comes, then the answer ({done}) or its error. */
   function lines(r, each) {
@@ -279,7 +303,7 @@
     // the steps open and close; each step opens to what it ran
     log.addEventListener('click', function (e) {
       var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
-      // only a step that has something to open: the live rows and the Thinking rows have nothing under them
+      // a step opens to what it ran (the live row, what it's doing now, has nothing under it)
       var r = e.target.closest('button.ask-sr'); if (r && !r.disabled && r.nextElementSibling) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
       var cp = e.target.closest('.ask-cp');
       if (cp) {
@@ -307,10 +331,11 @@
       function nowHtml(x) { var m = /^Running (\w+)$/.exec(x); return m ? esc(t('Running')) + ' <code data-no-t>' + esc(m[1]) + '</code>' : esc(t(x)); }
       function event(o) {
         if (!a.isConnected) return;
-        if (o.step && o.step.title) {
-          var row = document.createElement('div'); row.className = 'ask-si';
-          row.innerHTML = '<div class="ask-sr" style="cursor:default"><span class="ok">' + I_OK + '</span><span class="tt">' + esc(t(thinking(o.step) ? 'Thinking' : o.step.title)) + '</span></div>';
-          sl.insertBefore(row, live);
+        // a finished step that has something to open, as it comes (it can be opened right away); thinking only shows as what it's doing now
+        if (o.step && o.step.title && shown(o.step)) {
+          var row = document.createElement('div');
+          row.innerHTML = stepRow(o.step, true);
+          sl.insertBefore(row.firstChild, live);
         }
         if (o.status) { live.querySelector('.tt').innerHTML = nowHtml(o.status) + '…'; head.innerHTML = nowHtml(o.status) + '…'; status(o.status); }
         down();
@@ -326,7 +351,8 @@
           down(); return;
         }
         // the steps the API reported, exactly; an API that reports none shows none
-        var steps = res.steps && res.steps.length ? res.steps : [];
+        // (only the ones with something to open: the model's thinking was shown while it happened)
+        var steps = (res.steps || []).filter(shown);
         if (steps.length) {
           st.innerHTML = stepsHtml(steps, false);
           st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
@@ -458,7 +484,29 @@
     }, true);
   }
   // to the student's other devices (Sync Across Devices, averages-fs-data.js): one push for Authorize's ticks and switch
-  function synced() { try { if (window.FSX && typeof window.FSX.syncPush === 'function') window.FSX.syncPush(); } catch (e) { /* fine */ } }
+  function synced() { try { if (window.FSX && typeof window.FSX.syncPush === 'function') window.FSX.syncPush(); } catch (e) { /* fine */ } saveChoice(); }
+  // The API keeps the choice (on, and the boxes ticked) and gives each question a pass for only those (PUT/GET
+  // /ai/perms): this device's copy is for showing Settings and the button. One save for a switch and its ticks together.
+  function boxesNow() { return userOn() ? perms().concat(msgsOn() ? ['messages'] : []) : []; }
+  var saving = 0;
+  function saveChoice() {
+    clearTimeout(saving);
+    saving = setTimeout(function () {
+      fetch(API + '/ai/perms', { method: 'PUT', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: userOn(), boxes: boxesNow() }) }).catch(function () { /* the next save or question */ });
+    }, 50);
+  }
+  /** The API's copy wins: this device takes it. One kept from before then is sent up once. */
+  function loadChoice() {
+    return fetch(API + '/ai/perms', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+      if (!c) return;   // an API from before then: this device's copy is still sent with each question
+      if (!c.saved) { if (userOn()) saveChoice(); return; }
+      var b = c.boxes || [], ticks = PERM_IDS.map(function (id) { return b.indexOf(id) >= 0; }).concat([b.indexOf('messages') >= 0, b.indexOf('drafts') >= 0]);
+      var was = LS.get('averages_ask_on') + '|' + LS.get('averages_ask_perms');
+      LS.set('averages_ask_on', c.on ? '1' : '0');
+      LS.set('averages_ask_perms', JSON.stringify(c.on ? ticks : []));
+      if (was !== LS.get('averages_ask_on') + '|' + LS.get('averages_ask_perms')) { show(); window.dispatchEvent(new CustomEvent('askai:choice')); }
+    }).catch(function () { /* offline: this device's copy */ });
+  }
   function show() {
     if (!built || !btn) return;
     var o = on();
@@ -476,7 +524,7 @@
   };
   function start() {
     build();
-    check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); });
+    check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); });
     window.addEventListener('fs:ready', show);
     window.addEventListener('askai:synced', show);   // turned on or off on another device
   }
