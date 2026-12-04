@@ -1434,9 +1434,20 @@
       var opts = FSX.lget('averages_settings_options') || {}; if (opts.syncAcrossDevices === false) return; delete opts.browserNotifications;
       var settings = { settingsOptions: opts, appearance: FSX.lget('averages_appearance'), darkMode: raw('averages_dark_mode') || 'auto', profile: FSX.lget('averages_profile') };
       var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
+      var ask = FSX.askSync(); if (ask) settings.askAi = ask;
       FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings } }).then(function (r) {
         if (r && typeof r.settingsUpdatedAt === 'string') FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt });
       }).catch(function () {});
+    },
+    /**
+     * Ask A.I.'s choices for the synced record: whether it was authorized, and the boxes ticked in Authorize
+     * (averages-ask.js). Undefined when this device never set them, so the API keeps the account's copy.
+     */
+    askSync: function () {
+      var on; try { on = LS.getItem('averages_ask_on'); } catch (e) { return undefined; }
+      if (on !== '1' && on !== '0') return undefined;
+      var p = FSX.lget('averages_ask_perms');
+      return { on: on === '1', perms: on === '1' && Array.isArray(p) ? p.slice(0, 32).map(function (x) { return x === true; }) : [] };
     },
     /**
      * Recent searches: one list for every search box (Home's
@@ -1469,6 +1480,8 @@
         var settings = { settingsOptions: opts, appearance: ap, darkMode: raw('averages_dark_mode') || 'auto', profile: pr };   // 'auto' = System, so it syncs too
         // the dates added from the school's calendar, when this device has them (none: the API keeps the account's)
         var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
+        // Ask A.I.'s Authorize choices, when this device has them (none: the API keeps the account's)
+        var ask = FSX.askSync(); if (ask) settings.askAi = ask;
         FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings } }).then(function (r) {
           if (r && typeof r.settingsUpdatedAt === 'string') FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt });
         }).catch(function () {});
@@ -1539,6 +1552,13 @@
           }
           // the dates added from the school's calendar: the account's list, when it has one
           if (Array.isArray(st.calendarDates)) changed = put('averages_calendar_dates', JSON.stringify(st.calendarDates.slice(-600))) || changed;
+          // Ask A.I.: authorized or not, and what was ticked, as chosen on another device
+          var aa = st.askAi;
+          if (aa && typeof aa === 'object' && typeof aa.on === 'boolean') {
+            var askOn = put('averages_ask_on', aa.on ? '1' : '0');
+            var askPerms = put('averages_ask_perms', JSON.stringify(aa.on && Array.isArray(aa.perms) ? aa.perms.slice(0, 32).map(function (x) { return x === true; }) : []));
+            if (askOn || askPerms) { changed = true; try { window.dispatchEvent(new CustomEvent('askai:synced')); } catch (e) { /* fine */ } }
+          }
           // the theme and accent on this page now: averages-fs.js turns fsset into both (and back into averages_*)
           var dm = st.darkMode === 'dark' || st.darkMode === 'light' || st.darkMode === 'auto' ? st.darkMode : null;
           var fsset = FSX.lget('fsset') || {}, before = JSON.stringify(fsset);

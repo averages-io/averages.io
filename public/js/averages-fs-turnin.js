@@ -266,9 +266,9 @@
       var c = C(); if (!c) return Promise.reject({ code: 'not_ready' });
       return driveToken().then(function (t) { return c.editInGoogleDrive(t, { section: String(section), assignment: String(id), fileId: String(fileId), name: name || 'File' }); });
     },
-    /** Google Drive drafts for one assignment (remembered in this browser): [{ fileId, name, ext, webViewLink, modifiedTime }]. */
-    driveDrafts: function (section, id) { var c = C(); return c && c.listDriveDrafts ? c.listDriveDrafts(String(section), String(id)) : []; },
-    driveForget: function (fileId) { var c = C(); if (c && c.removeDriveDraft) c.removeDriveDraft(fileId); },
+    /** Google Drive drafts for one assignment (kept with the student's account; on this device in Incognito): resolves to [{ fileId, name, ext, webViewLink, modifiedTime }]. */
+    driveDrafts: function (section, id) { var c = C(); return c && c.listDriveDrafts ? Promise.resolve(c.listDriveDrafts(String(section), String(id))).catch(function () { return []; }) : Promise.resolve([]); },
+    driveForget: function (fileId) { var c = C(); return c && c.removeDriveDraft ? Promise.resolve(c.removeDriveDraft(fileId)).catch(function () {}) : Promise.resolve(); },
     /**
      * Save to Google Drive or OneDrive: Schoology files ({ id, name, course, kind, parent }) copied into the
      * Averages.io folder there, one at a time. Call inside the click (a sign-in window may open).

@@ -602,9 +602,8 @@
     if (serverKnown('gdrive') && !localOnly()) {
       clearToken('gdrive');
       clearAccount('gdrive');
-      writeJSON('local', DRAFTS_KEY, []);
       writeJSON('local', OPENED_KEY, []);
-      return serverDisconnect('gdrive');
+      return Promise.all([forgetDriveDrafts(), serverDisconnect('gdrive')]).then(() => {});
     }
     const t = tokens().gdrive;
     try {
@@ -614,8 +613,8 @@
     } catch {}
     clearToken('gdrive');
     clearAccount('gdrive');
-    writeJSON('local', DRAFTS_KEY, []);
     writeJSON('local', OPENED_KEY, []);
+    return forgetDriveDrafts();
   }
 
   /** The "Averages.io" folder in their Drive (drive.file only sees folders we made). */
@@ -871,23 +870,79 @@
     return { blob: blob.type === type ? blob : new Blob([blob], { type }), name, mimeType: type };
   }
 
-  /* Edit in Google Drive drafts, kept on this device. */
-  const allDrafts = () => {
+  /*
+   * Edit in Google Drive drafts. Kept with the student's account on our server (one storage space per student, with
+   * their Drive connection), so they're there on every device. In Incognito mode, or when our server can't be
+   * reached, only on this device, as before. Drafts this device kept before (Dec 2026) move to the server the first
+   * time they're read there. Only names, links and which assignment each is for: never what's in the file.
+   */
+  const localDrafts = () => {
     const v = readJSON('local', DRAFTS_KEY, []);
     return Array.isArray(v) ? v.filter((d) => d && d.fileId) : [];
   };
-  function listDriveDrafts(section, assignment) {
-    return allDrafts()
-      .filter((d) => d.section === String(section) && d.assignment === String(assignment))
-      .sort((a, b) => (b.modifiedTime || b.createdAt || 0) - (a.modifiedTime || a.createdAt || 0));
+  const newestFirst = (a, b) => (b.modifiedTime || b.createdAt || 0) - (a.modifiedTime || a.createdAt || 0);
+  /** True when drafts live on our server: signed in, not Incognito. */
+  async function draftsOnServer() {
+    const st = await serverStatus();
+    return !!st && !localOnly();
   }
-  function saveDriveDraft(d) {
-    const all = allDrafts().filter((x) => x.fileId !== d.fileId);
+  let draftsMoved = null;
+  function moveLocalDrafts() {
+    if (draftsMoved) return draftsMoved;
+    const mine = localDrafts();
+    if (!mine.length) return (draftsMoved = Promise.resolve(true));
+    draftsMoved = fetch(`${API}/cloud/gdrive/drafts`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ drafts: mine.slice(-200) }) })
+      .then((r) => {
+        if (!r.ok) throw new Error('http_' + r.status);
+        writeJSON('local', DRAFTS_KEY, []);
+        return true;
+      })
+      .catch(() => {
+        draftsMoved = null;
+        return false;
+      });
+    return draftsMoved;
+  }
+  /** Every Drive draft (or one assignment's), newest edit first. */
+  async function allDrafts(section, assignment) {
+    const mine = (list) => list.filter((d) => section === undefined || (d.section === String(section) && d.assignment === String(assignment))).sort(newestFirst);
+    if (!(await draftsOnServer())) return mine(localDrafts());
+    const moved = await moveLocalDrafts();
+    try {
+      const q = section === undefined ? '' : `?section=${encodeURIComponent(section)}&assignment=${encodeURIComponent(assignment)}`;
+      const r = await fetch(`${API}/cloud/gdrive/drafts${q}`, { credentials: 'include', cache: 'no-store' });
+      if (!r.ok) throw new Error('http_' + r.status);
+      const j = await r.json();
+      // any that couldn't move yet still show
+      return mine([...(Array.isArray(j.drafts) ? j.drafts : []), ...(moved ? [] : localDrafts())].filter((d) => d && d.fileId));
+    } catch {
+      return mine(localDrafts());
+    }
+  }
+  function listDriveDrafts(section, assignment) {
+    return allDrafts(section, assignment);
+  }
+  async function saveDriveDraft(d) {
+    if (await draftsOnServer()) {
+      try {
+        const r = await fetch(`${API}/cloud/gdrive/drafts`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ drafts: [d] }) });
+        if (r.ok) return;
+      } catch {}
+    }
+    const all = localDrafts().filter((x) => x.fileId !== d.fileId);
     all.push(d);
     writeJSON('local', DRAFTS_KEY, all.slice(-200));
   }
-  function removeDriveDraft(fileId) {
-    writeJSON('local', DRAFTS_KEY, allDrafts().filter((d) => d.fileId !== fileId));
+  async function removeDriveDraft(fileId) {
+    writeJSON('local', DRAFTS_KEY, localDrafts().filter((d) => d.fileId !== fileId));
+    if (await draftsOnServer()) await fetch(`${API}/cloud/gdrive/drafts/${encodeURIComponent(fileId)}`, { method: 'DELETE', credentials: 'include' }).catch(() => {});
+  }
+  /** Forgets every Drive draft (Disconnect): here, and on our server. */
+  function forgetDriveDrafts() {
+    writeJSON('local', DRAFTS_KEY, []);
+    draftsMoved = null;
+    if (localOnly()) return Promise.resolve();
+    return fetch(`${API}/cloud/gdrive/drafts`, { method: 'DELETE', credentials: 'include' }).then(() => {}, () => {});
   }
 
   /**
@@ -899,7 +954,7 @@
     const t = tokens().gdrive;
     if (!t || !t.token || t.exp - 60000 <= Date.now()) return false;
     let changed = false;
-    for (const d of listDriveDrafts(section, assignment)) {
+    for (const d of await listDriveDrafts(section, assignment)) {
       let f;
       try {
         f = await googleFile(t.token, d.fileId);
@@ -907,13 +962,13 @@
         return changed;
       }
       if (!f) {
-        removeDriveDraft(d.fileId);
+        await removeDriveDraft(d.fileId);
         changed = true;
         continue;
       }
       const modifiedTime = Date.parse(f.modifiedTime) || d.modifiedTime;
       if (f.name !== d.name || modifiedTime !== d.modifiedTime || f.webViewLink !== d.webViewLink) {
-        saveDriveDraft(Object.assign({}, d, { name: f.name, modifiedTime, webViewLink: f.webViewLink }));
+        await saveDriveDraft(Object.assign({}, d, { name: f.name, modifiedTime, webViewLink: f.webViewLink }));
         changed = true;
       }
     }
@@ -928,17 +983,15 @@
   async function editInGoogleDrive(token, src) {
     const ext = extOf(src.name);
     if (!GOOGLE_TYPE[ext]) throw fail('not_editable');
-    const existing = allDrafts().find(
-      (d) => d.section === String(src.section) && d.assignment === String(src.assignment) && d.sourceFileId === String(src.fileId),
-    );
+    const existing = (await allDrafts(src.section, src.assignment)).find((d) => d.sourceFileId === String(src.fileId));
     if (existing) {
       const f = await googleFile(token, existing.fileId);
       if (f) {
         const d = Object.assign({}, existing, { name: f.name, webViewLink: f.webViewLink, modifiedTime: Date.parse(f.modifiedTime) || existing.modifiedTime });
-        saveDriveDraft(d);
+        await saveDriveDraft(d);
         return Object.assign({ reused: true }, d);
       }
-      removeDriveDraft(existing.fileId);
+      await removeDriveDraft(existing.fileId);
     }
     const blob = await fetchAttachment(src);
     const f = await googleUpload(token, {
@@ -958,7 +1011,7 @@
       createdAt: Date.now(),
       modifiedTime: Date.parse(f.modifiedTime) || Date.now(),
     };
-    saveDriveDraft(d);
+    await saveDriveDraft(d);
     return Object.assign({ reused: false }, d);
   }
 

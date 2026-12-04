@@ -6570,13 +6570,13 @@ window.AveragesHelp = {
   const editRedraw = () => awAttDraw();
   FST.ready().then(() => { if (FST.connected('drive')) { EDIT_LINKED.add('drive'); editRedraw(); } }).catch(() => {});
   FSX.api('/canva/status').then(c => { if (c && c.connected) { EDIT_LINKED.add('canva'); editRedraw(); } }).catch(() => {});
-  const EDITS = {}; // assignment id -> its drafts, newest first (Canva's from our API, Google Drive's from this browser)
+  const EDITS = {}; // assignment id -> its drafts, newest first (Canva's and Google Drive's from our API; Drive's on this device in Incognito)
   const GKIND = { gdoc: 'application/vnd.google-apps.document', gsheet: 'application/vnd.google-apps.spreadsheet', gslides: 'application/vnd.google-apps.presentation' };
   const agoTxt = t => { if (!t) return 'Edited earlier'; const d = Math.round((NOW - t) / DAYMS); return d <= 0 ? 'Edited today' : d === 1 ? 'Edited yesterday' : d < 7 ? `Edited ${d} days ago` : `Edited ${FSD.fmt.shortDate(t)}`; };
   async function awDraftsLoad(m) {
     if (m._drafts) return; m._drafts = true;
     const canva = (await FST.canvaDrafts(m.c, m.id)).map(d => ({ id: 'c-' + d.designId, designId: String(d.designId), src: 'canva', kind: 'design', name: String(d.title || d.sourceName || 'Canva design'), fromName: String(d.sourceName || 'a file'), from: String(d.fileId || ''), when: agoTxt(Number(d.updatedAt)), t: Number(d.updatedAt) || 0 }));
-    const drive = FST.driveDrafts(m.c, m.id).map(d => ({ id: 'g-' + d.fileId, fileId: String(d.fileId), src: 'drive', kind: EDIT_DRIVE[String(d.ext || 'docx')] || 'gdoc', name: String(d.name || 'Google file'), fromName: String(d.sourceName || 'a file'), from: String(d.sourceFileId || ''), link: d.webViewLink, when: agoTxt(Number(d.modifiedTime)), t: Number(d.modifiedTime) || 0 }));
+    const drive = (await FST.driveDrafts(m.c, m.id)).map(d => ({ id: 'g-' + d.fileId, fileId: String(d.fileId), src: 'drive', kind: EDIT_DRIVE[String(d.ext || 'docx')] || 'gdoc', name: String(d.name || 'Google file'), fromName: String(d.sourceName || 'a file'), from: String(d.sourceFileId || ''), link: d.webViewLink, when: agoTxt(Number(d.modifiedTime)), t: Number(d.modifiedTime) || 0 }));
     EDITS[m.id] = canva.concat(drive).sort((a, b) => b.t - a.t);
     awDraftsDraw(); awAttDraw(m);
   }

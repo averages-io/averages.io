@@ -5,7 +5,8 @@
 //   3. the "Ask A.I." row in search anything (public/js/averages-ai.js draws it, this opens it).
 // Nothing is kept: closing the window or leaving the page clears the chat. Free students see none of it.
 // On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and it was authorized in Settings > A.I. Models.
-// Kept on this device: averages_ask_on ("1" = authorized in Settings > A.I. Models), averages_ask_perms (what was ticked there).
+// Kept on this device, and in the account's Sync Across Devices copy (settings.askAi): averages_ask_on ("1" = authorized in
+// Settings > A.I. Models), averages_ask_perms (what was ticked there).
 (function () {
   'use strict';
   if (window.AvAsk) return;
@@ -22,9 +23,9 @@
   function on() { return ALLOWED && userOn() && !incog() && !HELD; }
   // what this student lets it read; messages only when they turned that on
   // what the student ticked in Authorize, in the order the list is shown there; the API gets only these
-  var PERM_IDS = ['courses', 'grades', 'assignments', 'calendar', 'files', 'materials', 'gpa', 'turnins', 'contacts'];   // then updates, then messages
+  var PERM_IDS = ['courses', 'grades', 'assignments', 'calendar', 'files', 'materials', 'gpa', 'turnins', 'contacts', 'updates'];   // then messages (11th), then drafts (12th, added Dec 2026 so older choices keep their places)
   function ticks() { try { var a = JSON.parse(LS.get('averages_ask_perms') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function perms() { var t = ticks(); return PERM_IDS.filter(function (id, i) { return t[i] === true; }); }
+  function perms() { var t = ticks(); return PERM_IDS.filter(function (id, i) { return t[i] === true; }).concat(t[11] === true ? ['drafts'] : []); }
   function msgsOn() { return ticks()[10] === true; }
   function who() { try { return String((window.FSD && window.FSD.me && window.FSD.me.uid) || ''); } catch (e) { return ''; } }
   // kept 10 minutes in this tab, for this account only; a failed or signed-out answer is never kept
@@ -53,6 +54,20 @@
     '.ask-btn[hidden]{display:none}.ask-btn:hover,.ask-btn[aria-expanded=true]{background:var(--inner);color:var(--ink)}',
     '.ask-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
     'body.ask-on .ask-btn{display:none}',
+    // the Ask A.I. page: the top bar's quick shortcuts make way for what Ask A.I. is doing right now
+    'body.ask-on .qbox .quick{display:none!important}',
+    '.ask-stat{display:none;align-items:center;gap:8px;height:36px;max-width:min(300px,45vw);padding:0 14px;border-radius:999px;background:var(--inner);color:var(--ink-2);font-size:13px;font-weight:800;white-space:nowrap}',
+    'body.ask-on .ask-stat{display:inline-flex}',
+    '.ask-stat span{overflow:hidden;text-overflow:ellipsis}',
+    '.ask-stat code{font:700 12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}',
+    // the mascot: still and grey when ready; while it works, the one A.I. search shows while it waits (the logo's
+    // red, #E5484D, with the loading logo's #FF7A50 glow sweeping up through it). Reduced motion blinks; Potato mode stays still.
+    '.ask-stat i{flex:none;width:20px;height:20px;background:var(--muted);-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill-rule=%27evenodd%27 d=%27M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z%27/%3E%3C/svg%3E\") center/contain no-repeat;mask:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill-rule=%27evenodd%27 d=%27M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z%27/%3E%3C/svg%3E\") center/contain no-repeat}',
+    '.ask-stat.busy i{background:linear-gradient(to top,#E5484D 0%,#E5484D 30%,#FF7A50 45%,#FFB08F 50%,#FF7A50 55%,#E5484D 70%,#E5484D 100%) 0 0/100% 300% no-repeat;animation:askUp 1.2s cubic-bezier(.45,0,.35,1) infinite}',
+    '@keyframes askUp{from{background-position:0 0}to{background-position:0 100%}}',
+    '@keyframes askBlink{0%,100%{opacity:1}50%{opacity:.35}}',
+    '@media (prefers-reduced-motion:reduce){.ask-stat.busy i{animation:askBlink 1.4s ease-in-out infinite;background:#E5484D}}',
+    'body.potato-mode .ask-stat.busy i{animation:none;background:#E5484D}',
     '.ask-pop{position:fixed;z-index:70;top:56px;right:16px;width:min(400px,calc(100vw - 32px));height:min(540px,calc(100vh - 80px));display:flex;flex-direction:column;border-radius:18px;background:var(--sheet);color:var(--ink);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.18)),inset 0 0 0 1px var(--inner);overflow:hidden;animation:askIn .2s cubic-bezier(.2,.8,.2,1) backwards}',
     '@keyframes askIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}',
     '.ask-pop[hidden],.ask-pg[hidden]{display:none}',
@@ -96,7 +111,8 @@
     '.ask-st{display:grid;gap:8px;font-size:13.5px;font-weight:700;color:var(--muted)}',
     '.ask-sh{display:inline-flex;align-items:center;gap:8px;justify-self:start;border:0;background:none;color:var(--muted);font:inherit;padding:2px 4px 2px 0;cursor:pointer;border-radius:6px}',
     '.ask-sh .cv,.ask-sr .cv{width:14px;height:14px;flex:none;transition:transform .15s ease}',
-    '.ask-sh[aria-expanded=true] .cv{transform:rotate(180deg)}',
+    // every dropdown points right when shut and down when open
+    '.ask-sh[aria-expanded=true] .cv{transform:rotate(90deg)}',
     '.ask-sl{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--inner);overflow:hidden}',
     '.ask-sl[hidden]{display:none}',
     '.ask-si + .ask-si{border-top:1.5px solid var(--inner)}',
@@ -108,7 +124,7 @@
     '.ask-sd{display:grid;gap:8px;padding:0 14px 14px}',
     '.ask-sd[hidden]{display:none}',
     '.ask-sd .run{padding:10px 12px;border-radius:10px;background:var(--panel);font:600 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}',
-    '.ask-sd .outs{display:grid;gap:2px;font-size:13px;font-weight:600;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}',
+    '.ask-sd .outs{display:grid;gap:3px;padding:0 2px;font:600 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}',
     '.ask-sp{width:14px;height:14px;border-radius:50%;border:2px solid var(--inner);border-top-color:var(--ink-2);animation:askSp .8s linear infinite;flex:none}',
     '@keyframes askSp{to{transform:rotate(360deg)}}',
     'body.potato-mode .ask-sp,body.potato-mode .ask-pop{animation:none}',
@@ -129,7 +145,6 @@
 
   // ---------- one conversation (the window and the page each have one) ----------
   // what the server is doing while it works (its real steps replace these when the answer comes back)
-  var STEPS = { courses: 'Reading your classes', grades: 'Reading your grades', assignments: 'Reading your assignments' };
   var ERR = {
     cooling_down: 'Ask A.I. is cooling down. You have reached today\'s limit, so try again tomorrow.',
     plus_required: 'Ask A.I. comes with Averages Plus.',
@@ -145,21 +160,12 @@
     invalid_body: 'That question is too long or empty. Try a shorter one.',
     network: 'Couldn\'t reach Averages. Check your connection and try again.',
   };
-  // the same rules as the server (averages.api src/ask.ts piecesFrom): a class needs "courses", its grade "courses" and "grades"
-  function stepList() {
-    var p = perms(), has = function (x) { return p.indexOf(x) >= 0; }, out = [];
-    if (has('courses') || has('assignments')) out.push(STEPS.courses);
-    if (has('grades') && (has('courses') || has('assignments'))) out.push(STEPS.grades);
-    if (has('assignments')) out.push(STEPS.assignments);
-    out.push('Writing the answer');
-    return out;
-  }
-  var I_DOWN = ic('<path d="m6 9 6 6 6-6"/>', 2).replace('<svg ', '<svg class="cv" ');
   var I_RIGHT = ic('<path d="m9 6 6 6-6 6"/>', 2).replace('<svg ', '<svg class="cv" ');
   var I_WORK = ic('<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="m9 14 2 2 4-4"/>');
   var I_CLASS = ic('<path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12"/>');
   var okHref = function (h) { return /^\/(?!\/)|^https:\/\//.test(String(h || '')); };
-  var iconOf = function (k) { return k === 'class' ? I_CLASS : I_WORK; };
+  var I_PERSON = ic('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), I_CAL = ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>');
+  var iconOf = function (k) { return k === 'class' ? I_CLASS : k === 'person' ? I_PERSON : k === 'event' ? I_CAL : I_WORK; };
   // the answer's text, escaped, with every class and assignment it names linked to that item (longest names first)
   function linkify(text, refs) {
     var byName = {}, names = [];
@@ -179,7 +185,7 @@
   var bold = function (h) { return h.replace(/\*\*([^*]{1,200})\*\*/g, '<b>$1</b>'); };
   // the app's own look: a class's emoji (the one the student picked, if any) on its color; an assignment's type
   // emoji (📝, 📋 test or quiz, 🧪 lab, as on the class page) on its class's color. The line icon when there is none.
-  var TYPE_SVG = {"📝": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#CCD6DD\" d=\"M31 32a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v28z\"/><path fill=\"#99AAB5\" d=\"M27 24a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm-16 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h4a1 1 0 0 1 1 1zM27 8a1 1 0 0 1-1 1H6a1 1 0 0 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1z\"/><path fill=\"#66757F\" d=\"M31 6.272c-.827-.535-1.837-.579-2.521-.023l-.792.646-1.484 1.211-.1.08-2.376 1.938-11.878 9.686c-.437.357-.793 1.219-1.173 2.074-.378.85-.969 2.852-1.443 4.391-.148.25-1.065 1.846-.551 2.453.52.615 2.326.01 2.568-.076 1.626-.174 3.731-.373 4.648-.58.924-.211 1.854-.395 2.291-.752.008-.006.01-.018.017-.023l11.858-9.666.792-.646.144-.118V6.272z\"/><path fill=\"#D99E82\" d=\"M18.145 22.526s-1.274-1.881-2.117-2.553c-.672-.843-2.549-2.116-2.549-2.116-.448-.446-1.191-.48-1.629-.043-.437.438-.793 1.366-1.173 2.291-.472 1.146-1.276 4.154-1.768 5.752-.083.272.517-.45.503-.21-.01.187.027.394.074.581l-.146.159.208.067c.025.082.05.154.068.21l.159-.146c.187.047.394.084.58.074.24-.014-.483.587-.21.503 1.598-.493 4.607-1.296 5.752-1.768.924-.381 1.854-.736 2.291-1.174.439-.435.406-1.178-.043-1.627z\"/><path fill=\"#EA596E\" d=\"M25.312 4.351a2.238 2.238 0 0 0 0 3.168l3.167 3.168a2.242 2.242 0 0 0 3.168 0l3.169-3.168a2.242 2.242 0 0 0 0-3.168l-3.169-3.168a2.24 2.24 0 0 0-3.168 0l-3.167 3.168z\"/><path fill=\"#FFCC4D\" d=\"m11.849 17.815 3.17 3.17 3.165 3.166 11.881-11.879-6.337-6.336-11.879 11.879z\"/><path fill=\"#292F33\" d=\"M11.298 26.742s-2.06 1.133-2.616.576c-.557-.558.581-2.611.581-2.611s1.951.036 2.035 2.035z\"/><path fill=\"#CCD6DD\" d=\"m23.728 5.935 3.96-3.96 6.336 6.337-3.96 3.96z\"/><path fill=\"#99AAB5\" d=\"m26.103 3.558.792-.792 6.336 6.335-.792.792zM24.52 5.142l.791-.791 6.336 6.335-.792.792z\"/></svg>", "📋": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#C1694F\" d=\"M32 34a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27z\"/><path fill=\"#FFF\" d=\"M29 32a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v23z\"/><path fill=\"#CCD6DD\" d=\"M25 3h-4a3 3 0 1 0-6 0h-4a2 2 0 0 0-2 2v5h18V5a2 2 0 0 0-2-2z\"/><circle cx=\"18\" cy=\"3\" r=\"2\" fill=\"#292F33\"/><path fill=\"#99AAB5\" d=\"M20 14a1 1 0 0 1-1 1h-9a1 1 0 0 1 0-2h9a1 1 0 0 1 1 1zm7 4a1 1 0 0 1-1 1H10a1 1 0 0 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H10a1 1 0 1 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H10a1 1 0 1 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1h-9a1 1 0 1 1 0-2h9a1 1 0 0 1 1 1z\"/></svg>"};
+  var TYPE_SVG = {"📁": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#269\" d=\"M0 29a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4V12a4 4 0 0 0-4-4h-9c-3.562 0-3-5-8.438-5H4a4 4 0 0 0-4 4v22z\"/><path fill=\"#55ACEE\" d=\"M30 10h-6.562C18 10 18.562 15 15 15H6a4 4 0 0 0-4 4v10a1 1 0 1 1-2 0 4 4 0 0 0 4 4h26a4 4 0 0 0 4-4V14a4 4 0 0 0-4-4z\"/></svg>", "💬": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#BDDDF4\" d=\"M18 1C8.059 1 0 7.268 0 15c0 4.368 2.574 8.268 6.604 10.835C6.08 28.144 4.859 31.569 2 35c5.758-.96 9.439-3.761 11.716-6.416 1.376.262 2.805.416 4.284.416 9.941 0 18-6.268 18-14S27.941 1 18 1z\"/><circle cx=\"18\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"26\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"10\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/></svg>", "📝": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#CCD6DD\" d=\"M31 32a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v28z\"/><path fill=\"#99AAB5\" d=\"M27 24a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm-16 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h4a1 1 0 0 1 1 1zM27 8a1 1 0 0 1-1 1H6a1 1 0 0 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H6a1 1 0 1 1 0-2h20a1 1 0 0 1 1 1z\"/><path fill=\"#66757F\" d=\"M31 6.272c-.827-.535-1.837-.579-2.521-.023l-.792.646-1.484 1.211-.1.08-2.376 1.938-11.878 9.686c-.437.357-.793 1.219-1.173 2.074-.378.85-.969 2.852-1.443 4.391-.148.25-1.065 1.846-.551 2.453.52.615 2.326.01 2.568-.076 1.626-.174 3.731-.373 4.648-.58.924-.211 1.854-.395 2.291-.752.008-.006.01-.018.017-.023l11.858-9.666.792-.646.144-.118V6.272z\"/><path fill=\"#D99E82\" d=\"M18.145 22.526s-1.274-1.881-2.117-2.553c-.672-.843-2.549-2.116-2.549-2.116-.448-.446-1.191-.48-1.629-.043-.437.438-.793 1.366-1.173 2.291-.472 1.146-1.276 4.154-1.768 5.752-.083.272.517-.45.503-.21-.01.187.027.394.074.581l-.146.159.208.067c.025.082.05.154.068.21l.159-.146c.187.047.394.084.58.074.24-.014-.483.587-.21.503 1.598-.493 4.607-1.296 5.752-1.768.924-.381 1.854-.736 2.291-1.174.439-.435.406-1.178-.043-1.627z\"/><path fill=\"#EA596E\" d=\"M25.312 4.351a2.238 2.238 0 0 0 0 3.168l3.167 3.168a2.242 2.242 0 0 0 3.168 0l3.169-3.168a2.242 2.242 0 0 0 0-3.168l-3.169-3.168a2.24 2.24 0 0 0-3.168 0l-3.167 3.168z\"/><path fill=\"#FFCC4D\" d=\"m11.849 17.815 3.17 3.17 3.165 3.166 11.881-11.879-6.337-6.336-11.879 11.879z\"/><path fill=\"#292F33\" d=\"M11.298 26.742s-2.06 1.133-2.616.576c-.557-.558.581-2.611.581-2.611s1.951.036 2.035 2.035z\"/><path fill=\"#CCD6DD\" d=\"m23.728 5.935 3.96-3.96 6.336 6.337-3.96 3.96z\"/><path fill=\"#99AAB5\" d=\"m26.103 3.558.792-.792 6.336 6.335-.792.792zM24.52 5.142l.791-.791 6.336 6.335-.792.792z\"/></svg>", "📋": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#C1694F\" d=\"M32 34a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v27z\"/><path fill=\"#FFF\" d=\"M29 32a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h20a1 1 0 0 1 1 1v23z\"/><path fill=\"#CCD6DD\" d=\"M25 3h-4a3 3 0 1 0-6 0h-4a2 2 0 0 0-2 2v5h18V5a2 2 0 0 0-2-2z\"/><circle cx=\"18\" cy=\"3\" r=\"2\" fill=\"#292F33\"/><path fill=\"#99AAB5\" d=\"M20 14a1 1 0 0 1-1 1h-9a1 1 0 0 1 0-2h9a1 1 0 0 1 1 1zm7 4a1 1 0 0 1-1 1H10a1 1 0 0 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H10a1 1 0 1 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1H10a1 1 0 1 1 0-2h16a1 1 0 0 1 1 1zm0 4a1 1 0 0 1-1 1h-9a1 1 0 1 1 0-2h9a1 1 0 0 1 1 1z\"/></svg>"};
   function emojiSvg(e) { try { if (typeof EMOJI_SVG !== 'undefined' && EMOJI_SVG && EMOJI_SVG[e]) return EMOJI_SVG[e]; } catch (x) { /* page without it */ } return TYPE_SVG[e] || ''; }
   function classOf(href) {
     var m = /[?&]course=([^&#]+)/.exec(String(href || '')), C = (window.FSD && window.FSD.CLASSES) || [];
@@ -189,28 +195,45 @@
   }
   function tile(r) {
     var c = classOf(r.href), color = c && /^#[0-9a-f]{3,8}$|^rgb|^hsl/i.test(String(c.color || '')) ? String(c.color) : '';
-    var e = r.kind === 'class' ? (c && c.emoji) || '📚' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
+    if (r.kind === 'person' || r.kind === 'event') return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
+    var e = r.kind === 'class' ? (c && c.emoji) || '📚' : r.kind === 'file' || r.kind === 'material' ? '📁' : r.kind === 'message' || r.kind === 'post' ? '💬' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
     var svg = emojiSvg(e) || (e === '🧪' ? TYPE_SVG['📝'] : '');
     if (!svg) return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
     return '<span class="ask-ic ask-em1"' + (color ? ' style="--c:' + esc(color) + '"' : '') + '>' + svg + '</span>';
   }
   function card(r, cls) {
-    return '<a class="' + cls + '" href="' + esc(r.href) + '" data-no-t>' + tile(r) + '<b>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : 'Assignment')) + '</small></a>';
+    // the title stays as written; the line under it (our own words: due dates, scores) follows the app's language
+    return '<a class="' + cls + '" href="' + esc(r.href) + '">' + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : r.kind === 'assignment' ? 'Assignment' : '')) + '</small></a>';
   }
   function stepsHtml(list, open) {
-    return '<button type="button" class="ask-sh" aria-expanded="' + !!open + '"><span></span>' + I_DOWN + '</button><div class="ask-sl"' + (open ? '' : ' hidden') + '>' +
+    return '<button type="button" class="ask-sh" aria-expanded="' + !!open + '"><span></span>' + I_RIGHT + '</button><div class="ask-sl"' + (open ? '' : ' hidden') + '>' +
       list.map(function (s) {
         var has = !!(s.run || (s.out && s.out.length));
         return '<div class="ask-si"><button type="button" class="ask-sr" aria-expanded="false"' + (has ? '' : ' disabled') + '><span class="tt">' + esc(t(s.title)) + '</span>' + I_RIGHT + '</button>' +
           (has ? '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + esc(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>';
   }
-  function Chat(root) {
+  /** A streamed answer: each line's event as it comes, then the answer ({done}) or its error. */
+  function lines(r, each) {
+    var rd = r.body.getReader(), dec = new TextDecoder(), buf = '', end = null;
+    function one(l) { if (!l.trim()) return; var o; try { o = JSON.parse(l); } catch (e) { return; } if (o.done) end = o.done; else if (o.error) end = { error: o.error }; else each(o); }
+    function pump() {
+      return rd.read().then(function (x) {
+        if (x.done) { one(buf); return end || { error: 'ask_unavailable' }; }
+        buf += dec.decode(x.value, { stream: true });
+        for (var i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) { one(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        return pump();
+      });
+    }
+    return pump();
+  }
+  function Chat(root, onStatus) {
+    var status = function (x) { if (onStatus) onStatus(x); };
     var log = root.querySelector('.ask-log'), form = root.querySelector('.ask-f'), q = root.querySelector('.ask-q'), send = root.querySelector('.ask-s');
     var EMPTY = log.innerHTML, busy = false, gen = 0, turns = [];
     function fit() { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; send.classList.toggle('has', !!q.value.trim()); }
     function down() { log.scrollTop = log.scrollHeight; }
-    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; gen++; turns = []; }
+    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; gen++; turns = []; status(null); }
     // the window's conversation, moved to the page when it is opened from there
     function take() { if (log.querySelector('.ask-em')) return null; var n = [].slice.call(log.childNodes); return { nodes: n, busy: busy, turns: turns }; }
     function adopt(c) { if (!c) return; log.innerHTML = ''; c.nodes.forEach(function (x) { log.appendChild(x); }); turns = c.turns || []; down(); }
@@ -227,20 +250,28 @@
       var em = log.querySelector('.ask-em'); if (em) em.remove();
       var u = document.createElement('div'); u.className = 'ask-u'; u.textContent = text; u.setAttribute('data-no-t', ''); log.appendChild(u);
       var a = document.createElement('div'); a.className = 'ask-a'; log.appendChild(a);
-      var guess = stepList(), shown = 0, t0 = Date.now();
+      var t0 = Date.now();
+      // only what the API says it did: real steps as they finish (streamed), and what it's doing now under them.
+      // Nothing is made up: until the API says something, it just says it's thinking.
       var st = document.createElement('div'); st.className = 'ask-st'; a.appendChild(st);
-      st.innerHTML = '<div class="ask-sh" style="cursor:default"><i class="ask-sp"></i><span>' + esc(t('Working…')) + '</span></div><div class="ask-sl"></div>';
+      st.innerHTML = '<div class="ask-sh" style="cursor:default"><i class="ask-sp"></i><span>' + esc(t('Thinking') + '…') + '</span></div><div class="ask-sl"></div>';
       var sl = st.querySelector('.ask-sl');
-      function tick() {
-        if (!a.isConnected || shown >= guess.length) return;
-        var last = sl.lastElementChild; if (last) { var sp = last.querySelector('.ask-sp'); if (sp) sp.outerHTML = '<span class="ok">' + I_OK + '</span>'; }
-        var row = document.createElement('div'); row.className = 'ask-si';
-        row.innerHTML = '<div class="ask-sr" style="cursor:default"><i class="ask-sp"></i><span class="tt">' + esc(t(guess[shown])) + '</span></div>';
-        sl.appendChild(row); shown++; down();
+      var head = st.querySelector('.ask-sh span'), live = document.createElement('div');
+      live.className = 'ask-si'; live.innerHTML = '<div class="ask-sr" style="cursor:default"><i class="ask-sp"></i><span class="tt">' + esc(t('Thinking') + '…') + '</span></div>'; sl.appendChild(live);
+      function nowHtml(x) { var m = /^Running (\w+)$/.exec(x); return m ? esc(t('Running')) + ' <code data-no-t>' + esc(m[1]) + '</code>' : esc(t(x)); }
+      function event(o) {
+        if (!a.isConnected) return;
+        if (o.step && o.step.title) {
+          var row = document.createElement('div'); row.className = 'ask-si';
+          row.innerHTML = '<div class="ask-sr" style="cursor:default"><span class="ok">' + I_OK + '</span><span class="tt">' + esc(t(o.step.title)) + '</span></div>';
+          sl.insertBefore(row, live);
+        }
+        if (o.status) { live.querySelector('.tt').innerHTML = nowHtml(o.status) + '…'; head.innerHTML = nowHtml(o.status) + '…'; status(o.status); }
+        down();
       }
-      tick(); var timer = setInterval(function () { if (!a.isConnected) clearInterval(timer); else tick(); }, 900);
       function finish(res) {
-        clearInterval(timer); if (mine === gen) busy = false;
+        if (mine === gen) busy = false;
+        status(null);
         if (!a.isConnected) return;
         var secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
         if (!res.parts) {
@@ -248,9 +279,12 @@
           var p = document.createElement('p'); p.className = 'ask-err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable) + (res.error ? ' (' + res.error + ')' : ''); a.appendChild(p);
           down(); return;
         }
-        var steps = (res.steps && res.steps.length) ? res.steps : guess.map(function (g) { return { title: g.replace('Reading', 'Read').replace('Writing', 'Wrote') }; });
-        st.innerHTML = stepsHtml(steps, false);
-        st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
+        // the steps the API reported, exactly; an API that reports none shows none
+        var steps = res.steps && res.steps.length ? res.steps : [];
+        if (steps.length) {
+          st.innerHTML = stepsHtml(steps, false);
+          st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
+        } else st.innerHTML = '<div class="ask-sh" style="cursor:default"><span>' + esc(t('Answered in') + ' ' + secs + 's') + '</span></div>';
         var refs = (res.refs || []).filter(function (r) { return okHref(r.href); });
         var body = document.createElement('div'); body.className = 'ask-body'; body.style.cssText = 'display:grid;gap:8px';
         var cited = [];
@@ -260,8 +294,9 @@
           var el = document.createElement('p');
           if (/:$/.test(pt.text) && !src.length && /\(\d+\):$/.test(pt.text)) el.className = 'ask-hd';
           else if (/^and \d+ more$/.test(pt.text)) el.className = 'ask-more';
-          el.setAttribute('data-no-t', '');
-          el.innerHTML = bold(linkify(pt.text, refs));
+          // the model writes in the student's language already; our list headings ("Assignments due this week (3):") are translated like the rest of the app
+          if (!el.className) el.setAttribute('data-no-t', '');
+          el.innerHTML = bold(linkify(pt.text, src.concat(refs)));   // its own sources first ("Ask A.I. settings" when a box is off)
           body.appendChild(el);
           src.forEach(function (x) { if (!cited.some(function (c) { return c.href === x.href && c.title === x.title; })) cited.push(x); });
         });
@@ -279,10 +314,22 @@
         while (myTurns.length > 4) myTurns.shift();
         down();
       }
-      fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: perms(), history: turns.slice(-4) }) })
-        .then(function (r) { return r.json().then(function (j) { return r.ok ? j : { error: (j && j.error) || 'ask_unavailable' }; }, function () { return { error: 'ask_unavailable' }; }); })
-        .catch(function () { return { error: 'network' }; })
-        .then(finish);
+      status('Thinking');
+      var post = function (list) {
+        return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4) }) })
+          .then(function (r) {
+            // streamed (one JSON line per event, then the answer); an API that answers once is read as before
+            if (r.ok && /x-ndjson/.test(r.headers.get('content-type') || '') && r.body && r.body.getReader) return lines(r, event);
+            return r.json().then(function (j) { return r.ok ? j : { error: (j && j.error) || 'ask_unavailable' }; }, function () { return { error: 'ask_unavailable' }; });
+          })
+          .catch(function () { return { error: 'network' }; });
+      };
+      var mine = perms();
+      post(mine).then(function (res) {
+        // an API from before the Drafts box (Dec 2026) refuses the word: asked again without it, once
+        if (res && res.error === 'invalid_body' && mine.indexOf('drafts') >= 0) return post(mine.filter(function (p) { return p !== 'drafts'; }));
+        return res;
+      }).then(finish);
     }
     form.addEventListener('submit', function (e) { e.preventDefault(); var v = q.value; q.value = ''; fit(); ask(v); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
@@ -300,7 +347,14 @@
   }
 
   // ---------- build ----------
-  var pop, pg, popChat, pgChat, btn, link, built = false;
+  var pop, pg, popChat, pgChat, btn, link, chip, built = false;
+  // what Ask A.I. is doing, in the top bar while its page is open ("Thinking", "Running find_assignments"); "Ready" when idle
+  function setChip(x) {
+    if (!chip) return;
+    var m = x && /^Running (\w+)$/.exec(x);
+    chip.classList.toggle('busy', !!x);
+    chip.querySelector('span').innerHTML = !x ? esc(t('Ready')) : m ? esc(t('Running')) + ' <code data-no-t>' + esc(m[1]) + '</code>' : esc(t(x)) + '…';
+  }
   function popOpen() { if (!on()) return; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); popChat.focus(); }
   function popClose() { if (!pop || pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); popChat.reset(); }
   // the page sits over the content only: the top bar and the sidebar stay
@@ -319,7 +373,9 @@
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ask-btn'; btn.id = 'askBtn'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Ask A.I.'); btn.title = t('Ask A.I.'); btn.innerHTML = LOGO; btn.hidden = true;
     if (nt && nt.parentNode) nt.parentNode.insertBefore(btn, nt); else { built = false; btn = null; return; }   // pages without the top bar (sign in) get nothing
     pop = shell('ask-pop', 'Ask A.I.'); document.body.appendChild(pop); popChat = Chat(pop);
-    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg); }
+    var qbox = document.querySelector('.qbox');
+    if (qbox) { chip = document.createElement('div'); chip.className = 'ask-stat'; chip.setAttribute('role', 'status'); chip.setAttribute('aria-live', 'polite'); chip.innerHTML = '<i></i><span></span>'; qbox.insertBefore(chip, qbox.firstChild); setChip(null); }
+    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg, setChip); }
     if (nav) {
       link = document.createElement('a'); link.href = '#'; link.id = 'sideAsk'; link.hidden = true; link.title = t('Ask A.I.');
       link.innerHTML = '<span style="display:inline-flex;width:20px;flex:none">' + LOGO.replace('width="20" height="20"', 'width="20" height="20"') + '</span><span class="fade">' + esc(t('Ask A.I.')) + '</span>';
@@ -346,6 +402,8 @@
       pageOpen(q);
     }, true);
   }
+  // to the student's other devices (Sync Across Devices, averages-fs-data.js): one push for Authorize's ticks and switch
+  function synced() { try { if (window.FSX && typeof window.FSX.syncPush === 'function') window.FSX.syncPush(); } catch (e) { /* fine */ } }
   function show() {
     if (!built || !btn) return;
     var o = on();
@@ -356,15 +414,16 @@
 
   window.AvAsk = {
     on: on, known: function () { return KNOWN; }, allowed: function () { return ALLOWED && !incog(); }, userOn: userOn,
-    setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); if (!v) LS.set('averages_ask_perms', '[]'); show(); },
+    setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); if (!v) LS.set('averages_ask_perms', '[]'); show(); synced(); },
     hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
-    setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); },
+    setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); synced(); },
     open: pageOpen, popup: popOpen, ready: function () { return check(); },
   };
   function start() {
     build();
     check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); });
     window.addEventListener('fs:ready', show);
+    window.addEventListener('askai:synced', show);   // turned on or off on another device
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
