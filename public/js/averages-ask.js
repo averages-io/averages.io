@@ -151,7 +151,7 @@
           });
         } else {
           det.remove();
-          var p = document.createElement('p'); p.className = 'err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable); a.appendChild(p);
+          var p = document.createElement('p'); p.className = 'err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable) + (res.error ? ' (' + res.error + ')' : ''); a.appendChild(p);
         }
         down();
       }

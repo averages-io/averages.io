@@ -4723,6 +4723,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const SGV = { q: '', open: innerWidth > 860 };
   // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
   Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
+  // a model's own page (?section=ai&model=ask-ai) opens straight on it after a refresh
+  { const m = FSX.q.get('model'), MS = { 'almost-intelligent-search': 'search', 'almost-intelligent-search-8-bit': 'search8', 'ask-ai': 'ask' }; if (SG.sec === 'ai' && m && MS[m]) SGV.aiModel = MS[m]; }
   window.addEventListener('askai:state', () => { sgNav(); if (SG.sec === 'ai' && !SGV.askSetup) sgPane(); });
   const sgSave = () => store.set('fsset', Object.assign(store.get('fsset') || {}, { theme: SG.theme, accent: SG.accent, sec: SG.sec }));
   // another device changed the theme or accent (FSX.syncPull): show it here, so the next save doesn't put the old one back
@@ -4841,64 +4843,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // ---------- A.I. search (public/js/averages-ai.js) ----------
   // AIX.ok: offered here (its switch, WebGPU); AIX.st: AvAI.status() ({ on, v, saved, any, bytes, busy, loaded, total, error })
-  // preview only: this page can't load the real model files, so a download is acted out (progress, then saved)
-  (function () {
-    const R = window.AvAI; if (!R) return;
-    const S = { on: false, saved: false, busy: false, testing: false, blocked: false, error: '', v: 'q4', loaded: 0, total: 0, phase: false, any: false, bytes: 0 };
-    let timer = 0, rej = null, T1 = 0, T2 = 0, T3 = 0, card = null;
-    const wipe = () => { clearInterval(timer); clearTimeout(T1); clearInterval(T2); clearTimeout(T3); if (card) { card.remove(); card = null; } };
-    const emit = () => window.dispatchEvent(new CustomEvent('avai:state'));
-    // when starting is done, the bouncing segment runs out to the right end and stops there
-    // keeps the same motion: if it's heading right it carries on to the end, if it's heading back it turns around, and either way it eases into the right end and stops (no jump)
-    const finishBar = () => {
-      const i = document.querySelector('.mc-bar.ind i'); if (!i) return 0;
-      const pb = i.parentNode.getBoundingClientRect(), ib = i.getBoundingClientRect();
-      const bw = pb.width, w = ib.width, from = ib.left - pb.left, end = bw;
-      i.style.animation = 'none'; i.style.left = from + 'px';
-      // wherever it is, it eases into the right end (even if that means a pass back first), rests there, then fills the bar
-      // CSS transitions, not element.animate(): the app's own animate() drops left and width on purpose, which left this frozen
-      const dur = Math.round(350 + 600 * Math.abs(end - from) / bw);
-      void i.offsetWidth;
-      i.style.transition = 'left ' + dur + 'ms cubic-bezier(.25, .35, .3, 1)'; i.style.left = end + 'px';
-      // fill with a soft start (it used to leap 90 to 190 px in its first frames), hold full, then fade out instead of vanishing
-      // the segment leaves off the right end, then the bar fills from the left edge to the right edge
-      setTimeout(() => { i.style.transition = 'none'; i.style.left = '0px'; i.style.width = '0px'; void i.offsetWidth; i.style.transition = 'width 420ms cubic-bezier(.45, 0, .2, 1)'; i.style.width = bw + 'px'; }, dur + 100);
-      setTimeout(() => { const p = i.parentNode; p.style.transition = 'opacity .25s ease-out'; p.style.opacity = '0'; }, dur + 100 + 420 + 250);
-      return dur + 100 + 420 + 250 + 260;
-    };
-    R.setOn = (on) => { S.on = !!on; emit(); return Promise.resolve(); };
-    R.offered = () => Promise.resolve({ ok: true });
-    R.status = () => Promise.resolve(Object.assign({}, S));
-    R.download = (v) => new Promise((res, rj) => {
-      wipe(); if (rej) rej(new Error('stopped'));
-      rej = rj; const total = R.VARIANTS[v].bytes;
-      Object.assign(S, { v, busy: true, error: '', phase: false, loaded: 0, total, on: false });
-      emit();
-      timer = setInterval(() => {
-        S.loaded = Math.min(total, S.loaded + total / 40);
-        if (S.loaded >= total) {
-          clearInterval(timer); S.phase = true; emit();
-          // it initializes (3 s), then tests that this browser can run it (1 to 10 s) with the card in the bottom right corner
-          const go = () => {
-            S.phase = false; S.testing = true; S.saved = true; S.any = true; S.bytes = total; emit();
-            const ms = 1000 + Math.round(Math.random() * 9000), t0 = Date.now();
-            card = document.createElement('div'); card.className = 'av-ai-init'; card.setAttribute('role', 'status');
-            card.innerHTML = '<span class="av-ai-load" aria-hidden="true"></span><span class="tx"><b>Almost Intelligent search is initializing</b><small></small><i class="bar"><i></i></i></span>';
-            document.body.appendChild(card);
-            const el = card, paint = () => { const left = Math.ceil((ms - (Date.now() - t0)) / 1000); el.querySelector('small').textContent = left > 1 ? 'About ' + left + ' s left' : 'Almost there…'; el.querySelector('.bar > i').style.width = Math.min(96, (Date.now() - t0) / ms * 100).toFixed(1) + '%'; };
-            paint(); T2 = setInterval(paint, 300);
-            T3 = setTimeout(() => {
-              clearInterval(T2); el.classList.add('ok'); el.querySelector('b').textContent = 'Almost Intelligent search is ready'; el.querySelector('small').textContent = 'Ask it anything about your classes in search.'; el.querySelector('.bar > i').style.width = '100%';
-              setTimeout(() => el.remove(), 2200); card = null;
-              Object.assign(S, { busy: false, testing: false, on: true }); rej = null; emit(); res();
-            }, ms);
-          };
-          T1 = setTimeout(() => { const w = finishBar(); T1 = setTimeout(go, w); }, 3000);
-        } else emit();
-      }, 120);
-    });
-    R.remove = () => { wipe(); if (rej) rej(new Error('stopped')); rej = null; Object.assign(S, { on: false, saved: false, busy: false, testing: false, phase: false, loaded: 0, any: false, bytes: 0, error: '' }); emit(); return Promise.resolve(); };
-  })();
   const AIX = { ok: false, st: null, why: '' };
   const askOk = () => !!(window.AvAsk && window.AvAsk.allowed());   // Ask A.I. (averages-ask.js): the switch is on and the account has Plus
   const secOn = s => s.id !== 'ai' || AIX.ok || askOk();
@@ -5182,14 +5126,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return d.tog ? `[data-tog="${d.tog}"]` : d.seg ? `[data-seg="${d.seg}"][data-v="${d.v}"]` : d.accent ? `[data-accent="${d.accent}"]` : d.mode ? `[data-mode="${d.mode}"]` : d.sel ? `[data-sel="${d.sel}"]`
       : d.act ? `[data-act="${d.act}"]${d.app ? `[data-app="${d.app}"]` : ''}${d.plan ? `[data-plan="${d.plan}"]` : ''}` : null;
   }
-  // a model's own page lives at /IS/settings/ai/<name>
+  // a model's own page lives at /IS/settings?section=ai&model=<name> (a path like /IS/settings/ai/<name> has no file, so a refresh was a 404)
   function aiGo(m, noPush) {
     const slugs = { search: 'almost-intelligent-search', search8: 'almost-intelligent-search-8-bit', ask: 'ask-ai' };
     SGV.aiModel = m || null;
-    if (!noPush) { try { history.pushState({ m: SGV.aiModel }, '', '/IS/settings/ai' + (m ? '/' + slugs[m] : '')); } catch (_) {} }
+    if (!noPush) { try { history.pushState({ m: SGV.aiModel }, '', location.pathname + '?section=ai' + (m ? '&model=' + slugs[m] : '')); } catch (_) {} }
     if (!window._aiPop) {
       window._aiPop = 1;
-      addEventListener('popstate', () => { const x = location.pathname.match(/\/IS\/settings\/ai\/([^/]+)\/?$/); aiGo(x ? (Object.keys(slugs).find(k => slugs[k] === x[1]) || null) : null, true); });
+      addEventListener('popstate', () => { const x = new URLSearchParams(location.search).get('model'); aiGo(x ? (Object.keys(slugs).find(k => slugs[k] === x) || null) : null, true); });
     }
     sgPane(true);
   }
@@ -5967,7 +5911,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       let pick = st.on ? 'off' : 'on';
       const opt = (id, t, d) => `<button type="button" class="sg-opt" data-dact="${id}" aria-pressed="${pick === id}" style="text-align:left"><b>${t}</b><small>${d}</small></button>`;
       const d = dlgOpen({ title: 'Options', ok: 'Apply', body: '<div class="sg-opts" role="radiogroup" style="grid-template-columns:1fr">' + (st.on ? opt('off', 'Turn this model off', 'Search stops using it. The download stays on this device, so turning it back on is instant.') : opt('on', 'Turn this model on', 'Search uses it again. It is already on this device.')) + opt('del', 'Delete it', 'Removes the download from this device (' + A.mb(st.bytes || 0) + '). You can download it again any time.') + '</div>',
-        onOk: () => { if (pick === 'del') A.remove().then(() => toast('Deleted. A.I. search is off until you turn it on again.')); else { const on = pick === 'on'; (A.setOn ? A.setOn(on) : Promise.resolve()).then(() => toast(on ? 'A.I. search is on.' : 'A.I. search is off. The download stays on this device.')); } } });
+        onOk: () => { if (pick === 'del') A.remove().then(() => toast('Deleted. A.I. search is off until you turn it on again.')); else { const on = pick === 'on'; (on ? A.download(st.v) : A.remove()).then(() => toast(on ? 'A.I. search is on.' : 'A.I. search is off. We deleted its download from this device.'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); }); } } });
       d.onAct = (id, el) => { pick = id; el.querySelectorAll('[data-dact]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dact === id)); };
     }
     else if (k === 'askauth') {
