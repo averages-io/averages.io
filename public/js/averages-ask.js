@@ -82,7 +82,7 @@
     '@media (prefers-reduced-motion:reduce){.ask-sp,.ask-pop{animation:none}}',
     '.ask-f{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:6px 12px 6px;padding:6px 6px 6px 16px;border-radius:18px;background:var(--field);box-shadow:inset 0 0 0 2px var(--inner)}',
     '.ask-f:focus-within{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 38%,transparent)}',
-    '.ask-q{border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;line-height:22px;max-height:120px;padding:6px 0;min-height:22px}',
+    '.ask-q{border:0;outline:0;resize:none;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;line-height:22px;max-height:120px;padding:6px 0;min-height:34px;box-sizing:border-box;display:block}',
     '.ask-q::placeholder{color:var(--muted)}',
     '.ask-s{width:34px;height:34px;border:0;border-radius:11px;background:var(--ink);color:var(--field);display:grid;place-items:center;cursor:pointer;visibility:hidden}',
     '.ask-s.has{visibility:visible}',
