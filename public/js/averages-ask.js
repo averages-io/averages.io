@@ -264,6 +264,7 @@
     [/^(dir|cat) \/schoology\/sections\/\d+\/enrollments\b/, 'Listed Teachers'],
     [/^(dir|cat) \/schoology\/sections\/\d+\/updates\b/, 'Listed Updates'],
     [/^(dir|cat) \/schoology\/sections\/\d+\/events\b/, 'Listed Calendar'],
+    [/^dir \/calendar\/school\b/, 'Listed School Calendar'],
     [/^(dir|cat) \/schoology\/sections\/\d+\/submissions\b/, 'Read Turn-in'],
     [/^cat \/schoology\/messages\//, 'Read Message'],
     [/^(dir|cat) \/schoology\/messages\//, 'Listed Messages'],
@@ -432,8 +433,13 @@
         down();
       }
       status('Thinking');
+      // the dates imported from the school's calendar (Calendar page; kept on this device): only with "Read your calendar" on
+      var schoolDates = function (list) {
+        if (!list || list.indexOf('calendar') < 0) return undefined;
+        try { var d = JSON.parse(LS.get('averages_calendar_dates') || '[]'); return Array.isArray(d) ? d.slice(-600).map(function (x) { return x && { t: x.t, kind: x.kind, date: x.date, desc: x.desc || '' }; }).filter(Boolean) : undefined; } catch (e) { return undefined; }
+      };
       var post = function (list) {
-        return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4) }) })
+        return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4), calendarDates: schoolDates(list) }) })
           .then(function (r) {
             // streamed (one JSON line per event, then the answer); an API that answers once is read as before
             if (r.ok && /x-ndjson/.test(r.headers.get('content-type') || '') && r.body && r.body.getReader) return lines(r, event);
