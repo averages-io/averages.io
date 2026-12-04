@@ -799,6 +799,7 @@
       var asked = looksAsked(q);
       var html = STATE.saved
         ? STARTING ? '' : '<button class="mi s-cmd av-ai-row" data-avai="ask">' + AI_SVG + '<span class="tx"><b>' + esc(t('Ask A.I.')) + '</b><small data-no-t>“' + esc(q.slice(0, 120)) + '”</small></span></button>'
+        : window.AvAsk && window.AvAsk.on() ? '<button class="mi s-cmd av-ai-row" data-avask="1" data-q="' + esc(q.slice(0, 300)) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Ask A.I.')) + '</b></span></button>'
         : asked ? '<button class="mi s-cmd av-ai-row" data-go="' + esc(window.FSX.url('settings', { section: 'ai' })) + '">' + AI_SVG + '<span class="tx"><b>' + esc(t('Search with A.I.')) + '</b><small>' + esc(t('Set it up in Settings. It runs on this device.')) + '</small></span></button>' : '';
       if (!html) return;
       var foot = b.res.querySelector(':scope > .pop-foot'), first = asked && STATE.saved;
