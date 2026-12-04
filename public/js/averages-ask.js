@@ -48,6 +48,7 @@
   var I_X = ic('<path d="M6 6l12 12M18 6 6 18"/>', 2);
   var I_SEND = ic('<path d="M12 19V5M5 12l7-7 7 7"/>', 2.2);
   var I_OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4);
+  var I_COPY = ic('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/>', 2);
 
   var CSS = [
     '.ask-btn{position:relative;display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--ink-2);cursor:pointer;flex:none}',
@@ -96,6 +97,7 @@
     '.ask-li:hover{background:var(--inner)}',
     '.ask-li .ask-ic,.ask-card .ask-ic{grid-row:span 2;align-self:center;width:30px;height:30px;padding:0;margin:0;border-radius:8px;display:flex;align-items:center;justify-content:center;line-height:0;background:var(--inner);color:var(--ink-2)}',
     '.ask-li .ask-ic svg,.ask-card .ask-ic svg{width:16px;height:16px;display:block;margin:0;flex:none}',
+    '.ask-li .ask-ic.ask-fi,.ask-card .ask-ic.ask-fi{background:none}.ask-li .ask-ic.ask-fi svg,.ask-card .ask-ic.ask-fi svg{width:26px;height:26px}',
     '.ask-li .ask-ic.ask-em1,.ask-card .ask-ic.ask-em1{background:color-mix(in srgb,var(--c,#9ca3af) 18%,#ffffff)}.ask-li .ask-ic.ask-em1 svg,.ask-card .ask-ic.ask-em1 svg{width:19px;height:19px;display:block}',
     '.ask-li b,.ask-card b{font-size:14px;font-weight:800;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--accent) 60%,transparent);overflow-wrap:anywhere}',
     '.ask-li small,.ask-card small{font-size:12.5px;font-weight:700;color:var(--muted);overflow-wrap:anywhere}',
@@ -124,6 +126,14 @@
     '.ask-sd{display:grid;gap:8px;padding:0 14px 14px}',
     '.ask-sd[hidden]{display:none}',
     '.ask-sd .run{padding:10px 12px;border-radius:10px;background:var(--panel);font:600 12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}',
+    // a step's commands, colored like a terminal: the prompt gray, the command blue, what's passed to it green
+    '.ask-sd .run{max-height:240px;overflow:auto;display:grid;grid-template-columns:2ch 1fr}.ask-sd .run .cmds{grid-column:2;min-width:0}.ask-sd .run .ln{display:block;padding-left:2ch;text-indent:-2ch}.ask-sd .run .pr{grid-column:1;position:sticky;top:0;align-self:start}',
+    '.ask-sd .run .pr{color:var(--muted)}.ask-sd .run .cm{color:#1a66d6}.ask-sd .run .ar{color:#2c7a36}',
+    'html[data-theme="dark"] .ask-sd .run .cm{color:#6cb6ff}html[data-theme="dark"] .ask-sd .run .ar{color:#a3d877}',
+    // under an answer, shown on hover: copy it, the tokens it used, when it was written
+    '.ask-ft{display:flex;align-items:center;gap:10px;min-height:24px;font-size:12.5px;font-weight:600;color:var(--muted);opacity:0;transition:opacity .15s}',
+    '.ask-a:hover .ask-ft,.ask-ft:focus-within{opacity:1}@media (hover:none){.ask-ft{opacity:1}}',
+    '.ask-cp{border:0;background:none;color:inherit;padding:3px;border-radius:6px;cursor:pointer;display:grid;place-items:center}.ask-cp:hover{color:var(--ink);background:var(--panel)}.ask-cp svg{width:16px;height:16px}',
     '.ask-sd .outs{display:grid;gap:3px;padding:0 2px;font:600 12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}',
     '.ask-sp{width:14px;height:14px;border-radius:50%;border:2px solid var(--inner);border-top-color:var(--ink-2);animation:askSp .8s linear infinite;flex:none}',
     '@keyframes askSp{to{transform:rotate(360deg)}}',
@@ -196,21 +206,50 @@
   function tile(r) {
     var c = classOf(r.href), color = c && /^#[0-9a-f]{3,8}$|^rgb|^hsl/i.test(String(c.color || '')) ? String(c.color) : '';
     if (r.kind === 'person' || r.kind === 'event') return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
-    var e = r.kind === 'class' ? (c && c.emoji) || '📚' : r.kind === 'file' || r.kind === 'material' ? '📁' : r.kind === 'message' || r.kind === 'post' ? '💬' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
+    // a file or course material: its file type's icon (PDF, Word, link, page…); a folder stays a folder
+    if ((r.kind === 'file' || r.kind === 'material') && window.AveragesFileIcons) {
+      var ty = String(r.type || ''), folder = ty === 'folder' || (!ty && /·\s*Folder\b/.test(String(r.sub || '')));
+      if (!folder && ty !== 'assignment') return '<span class="ask-ic ask-fi">' + window.AveragesFileIcons.html(ty || (r.kind === 'file' ? r.title : ''), { size: 26 }) + '</span>';
+    }
+    var e = r.kind === 'class' ? (c && c.emoji) || '📚' : r.kind === 'file' || r.kind === 'material' ? (r.type === 'assignment' ? '📝' : '📁') : r.kind === 'message' || r.kind === 'post' ? '💬' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
     var svg = emojiSvg(e) || (e === '🧪' ? TYPE_SVG['📝'] : '');
     if (!svg) return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
     return '<span class="ask-ic ask-em1"' + (color ? ' style="--c:' + esc(color) + '"' : '') + '>' + svg + '</span>';
   }
   function card(r, cls) {
     // the title stays as written; the line under it (our own words: due dates, scores) follows the app's language
-    return '<a class="' + cls + '" href="' + esc(r.href) + '">' + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : r.kind === 'assignment' ? 'Assignment' : '')) + '</small></a>';
+    // a file's card shows its type's label on hover, like the Files page
+    return '<a class="' + cls + (r.kind === 'file' || r.kind === 'material' ? ' avfi-host' : '') + '" href="' + esc(r.href) + '">' + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : r.kind === 'assignment' ? 'Assignment' : '')) + '</small></a>';
+  }
+  // taking the question in and writing the answer are the model thinking: one plain line each, nothing to open
+  function thinking(s) { return /^(Got your question|Wrote the answer)$/.test(String(s && s.title || '')); }
+  /** A step's command lines, colored: `$ use find_assignments class="Spanish 2A"`. Anything else stays as it is. */
+  function shellHtml(run) {
+    var cmds = false;
+    var body = String(run).split('\n').map(function (line) {
+      var m = /^\$ (\S+)(?: ([\s\S]*))?$/.exec(line);
+      if (!m) return '<span class="ln">' + esc(line) + '</span>';
+      cmds = true;
+      var name = m[1], rest = m[2] || '', tool = '';
+      if (name === 'use') { var k = /^(\S+)(?: ([\s\S]*))?$/.exec(rest) || []; tool = k[1] || ''; rest = k[2] || ''; }
+      return '<span class="ln"><span class="cm">' + esc(name) + '</span>' + (tool ? ' <span class="cm">' + esc(tool) + '</span>' : '') + (rest ? ' <span class="ar">' + esc(rest) + '</span>' : '') + '</span>';
+    }).join('');
+    // one $ at the top, in its own column: it moves down with the box as the commands scroll by
+    return cmds ? '<span class="pr">$</span><span class="cmds">' + body + '</span>' : '<span class="cmds">' + body + '</span>';
+  }
+  /** "now", "4 minutes ago", in the app's language. */
+  function ago(at) {
+    var s = Math.round((Date.now() - at) / 1000), lang = (window.AvI18n && window.AvI18n.lang) || 'en';
+    var u = s < 60 ? ['second', 0] : s < 3600 ? ['minute', Math.floor(s / 60)] : s < 86400 ? ['hour', Math.floor(s / 3600)] : ['day', Math.floor(s / 86400)];
+    try { return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-u[1], u[0]); } catch (e) { return u[1] ? u[1] + ' ' + u[0] + (u[1] === 1 ? '' : 's') + ' ago' : 'now'; }
   }
   function stepsHtml(list, open) {
     return '<button type="button" class="ask-sh" aria-expanded="' + !!open + '"><span></span>' + I_RIGHT + '</button><div class="ask-sl"' + (open ? '' : ' hidden') + '>' +
       list.map(function (s) {
+        if (thinking(s)) return '<div class="ask-si"><div class="ask-sr" style="cursor:default"><span class="tt">' + esc(t('Thinking')) + '</span></div></div>';
         var has = !!(s.run || (s.out && s.out.length));
         return '<div class="ask-si"><button type="button" class="ask-sr" aria-expanded="false"' + (has ? '' : ' disabled') + '><span class="tt">' + esc(t(s.title)) + '</span>' + I_RIGHT + '</button>' +
-          (has ? '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + esc(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + '</div>' : '') + '</div>';
+          (has ? '<div class="ask-sd" hidden data-no-t>' + (s.run ? '<div class="run">' + shellHtml(s.run) + '</div>' : '') + (s.out && s.out.length ? '<div class="outs">' + s.out.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>' : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>';
   }
   /** A streamed answer: each line's event as it comes, then the answer ({done}) or its error. */
@@ -239,8 +278,15 @@
     function adopt(c) { if (!c) return; log.innerHTML = ''; c.nodes.forEach(function (x) { log.appendChild(x); }); turns = c.turns || []; down(); }
     // the steps open and close; each step opens to what it ran
     log.addEventListener('click', function (e) {
-      var h = e.target.closest('.ask-sh'); if (h) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
-      var r = e.target.closest('.ask-sr'); if (r && !r.disabled) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
+      var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
+      // only a step that has something to open: the live rows and the Thinking rows have nothing under them
+      var r = e.target.closest('button.ask-sr'); if (r && !r.disabled && r.nextElementSibling) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
+      var cp = e.target.closest('.ask-cp');
+      if (cp) {
+        var said = cp.closest('.ask-a').querySelector('.ask-body');
+        if (said && navigator.clipboard) navigator.clipboard.writeText(said.innerText.trim()).then(function () { cp.innerHTML = I_OK; setTimeout(function () { cp.innerHTML = I_COPY; }, 1500); }, function () { /* not allowed */ });
+        return;
+      }
       var all = e.target.closest('.ask-all'); if (all) { all.parentNode.querySelectorAll('.ask-card[hidden]').forEach(function (x) { x.hidden = false; }); all.remove(); }
     });
     function ask(text) {
@@ -263,7 +309,7 @@
         if (!a.isConnected) return;
         if (o.step && o.step.title) {
           var row = document.createElement('div'); row.className = 'ask-si';
-          row.innerHTML = '<div class="ask-sr" style="cursor:default"><span class="ok">' + I_OK + '</span><span class="tt">' + esc(t(o.step.title)) + '</span></div>';
+          row.innerHTML = '<div class="ask-sr" style="cursor:default"><span class="ok">' + I_OK + '</span><span class="tt">' + esc(t(thinking(o.step) ? 'Thinking' : o.step.title)) + '</span></div>';
           sl.insertBefore(row, live);
         }
         if (o.status) { live.querySelector('.tt').innerHTML = nowHtml(o.status) + '…'; head.innerHTML = nowHtml(o.status) + '…'; status(o.status); }
@@ -308,6 +354,14 @@
             (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
           a.appendChild(box);
         }
+        // under the answer, shown on hover: copy it, the tokens the models used for it, and when
+        var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, at = Date.now();
+        var ft = document.createElement('div'); ft.className = 'ask-ft';
+        ft.innerHTML = '<button type="button" class="ask-cp" aria-label="' + esc(t('Copy')) + '" title="' + esc(t('Copy')) + '">' + I_COPY + '</button>' +
+          (used ? '<span title="' + esc(Number(u.tokensIn || 0).toLocaleString() + ' ' + t('in') + ' · ' + Number(u.tokensOut || 0).toLocaleString() + ' ' + t('out') + ' · ' + u.calls + ' ' + t(u.calls === 1 ? 'model call' : 'model calls')) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
+          '<span class="ask-ago">' + esc(ago(at)) + '</span>';
+        a.appendChild(ft);
+        a.addEventListener('mouseenter', function () { ft.querySelector('.ask-ago').textContent = ago(at); });
         // kept in this chat only, so a follow-up ("and in Biology?") knows what came before
         // (into this chat's own list, even if it moved from the window to the page meanwhile)
         myTurns.push({ q: text, a: res.parts.map(function (x) { return x.text; }).join('\n').slice(0, 1900) });
