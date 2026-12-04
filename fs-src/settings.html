@@ -3090,6 +3090,461 @@
   .sg-opt { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 64px; padding: 8px 16px; border-radius: 16px; background: var(--field); text-align: left; color: var(--ink); transition: box-shadow .15s ease; }
   .sg-opt b { font-size: 15px; font-weight: 800; }
   .sg-langs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } /* Language */
+  /* A.I. models as cards: icon, name and maker, what it does, tags, its cost, and a strip for the action. Each model brings its own icon. */
+  .mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .sg-opt.mc { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; min-height: 0; padding: 0; background: var(--panel); box-shadow: inset 0 0 0 2px var(--inner); overflow: hidden; }
+  .sg-opt.mc:hover { box-shadow: inset 0 0 0 2px var(--muted); }
+  .sg-opt.mc[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+  .sg-opt.mc[aria-disabled="true"] { cursor: default; }
+  .mc-top { display: flex; flex-direction: column; gap: 12px; padding: 16px; flex: 1; }
+  .mc-id { display: flex; align-items: center; gap: 12px; }
+  .mc-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--field); color: var(--ink); }
+  .mc-ic svg { width: 24px; height: 24px; }
+  .mc-ic.ph { background: none; box-shadow: inset 0 0 0 2px var(--inner); border-radius: 12px; opacity: .8; }
+  .sg-opt.mc { cursor: pointer; }
+  /* a model's page takes the whole app space: the Settings list steps aside */
+  .sg.model { grid-template-columns: minmax(0, 1fr); }
+  /* progress, as Apple's guidelines describe: a determinate bar that fills from the leading side while the size is known, an indeterminate one only while it isn't, a plain description (what, and how much), the same place every time, and a way to stop */
+  .mc-div { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 13px; font-weight: 800; color: var(--muted); }
+  .mc-div::before, .mc-div::after { content: ''; flex: 1; border-top: 2px solid var(--inner); }
+  .mc-grid + .sg-sec { margin-top: 20px; }
+  .mc-div.big { margin: 48px 0 16px; font-size: 14px; }
+  .mc-div.big::before, .mc-div.big::after { border-top-width: 3px; }
+  .sg-back.mc-back { display: inline-flex; }
+  .sg-box:has(.ax-grid) { width: min(640px, calc(100vw - 32px)); max-width: none; }
+  .ax-sub { margin: 0 0 20px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+  .ax-lbl { margin: 18px 0 10px; font-size: 15px; font-weight: 800; }
+  .ax-grid { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 6px 12px; align-items: center; }
+  .ax-grid.two { grid-template-columns: 1fr 3fr; }
+  .ax-h { margin-top: 8px; font-size: 13px; font-weight: 800; }
+  .ax-grid.two .ax-h { display: none; }
+  .ax-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px; background: var(--field); box-shadow: inset 0 0 0 2px var(--inner); font-weight: 700; }
+  .ax-f svg { flex: none; color: var(--muted); pointer-events: none; }
+  .ax-f { position: relative; cursor: pointer; }
+  .ax-f select { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; outline: none; }
+  .ax-f:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .sg-box:has(.ax-stage) { width: min(640px, calc(100vw - 32px)); max-width: none; }
+  .ax-link { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; color: #0b5fd7; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  .ax-stage { display: grid; place-items: center; min-height: 200px; padding: 24px; border-radius: 14px; background-color: #17181f; background-image: radial-gradient(rgba(255,255,255,.22) 1px, transparent 1.4px); background-size: 12px 12px; }
+  .ax-doc { font-family: ui-monospace, Menlo, monospace; font-size: 14px; line-height: 1.9; color: #fff; padding: 14px 18px; border-radius: 10px; background: rgba(23,24,31,.88); }
+  .ax-tk { padding: 0 2px; border-radius: 4px; transition: background-color .2s ease; }
+  .ax-tk.hot { background: rgba(255,255,255,.2); }
+  .ax-tk.done { background: rgba(255,255,255,.1); }
+  .ax-cap { margin: 10px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .ax-agree { margin: 18px 0 0; text-align: center; font-weight: 700; }
+  .ax-a { color: #0b5fd7; text-decoration: underline; text-underline-offset: 3px; }
+  .sg-box:has(.ax-stage) .sg-dh h2 { font-size: 21px; }
+  .sg-box:has(.ax-stage) .ax-sub { margin-bottom: 24px; }
+  .sg-box:has(.ax-stage) .ax-lbl { margin: 24px 0 10px; font-size: 16px; }
+  .ax-stage { display: block; min-height: 0; padding: 0; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: box-shadow .4s ease; }
+  .ax-stage.ok { box-shadow: inset 0 0 0 1px rgba(110,231,160,.55); }
+  .ax-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: rgba(23,24,31,.94); border-bottom: 1px solid rgba(255,255,255,.08); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+  .ax-lock { display: inline-flex; align-items: center; gap: 8px; }
+  .ax-n { font-variant-numeric: tabular-nums; transition: color .3s ease; }
+  .ax-stage.ok .ax-n { color: #6ee7a0; }
+  .ax-doc { display: grid; gap: 10px; padding: 22px 18px 26px; background: none; border-radius: 0; line-height: 1.3; }
+  .ax-doc > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 12px 14px; border-radius: 9px; background: rgba(23,24,31,.92); }
+  .ax-doc i { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.42); }
+  .ax-tk.hot { background: rgba(255,255,255,.22); box-shadow: 0 0 0 3px rgba(255,255,255,.1); }
+  .ax-tk.done { background: rgba(110,231,160,.16); color: #b8f5d0; letter-spacing: .04em; }
+  @media (max-width: 520px) { .ax-doc > div { grid-template-columns: 1fr; gap: 4px; } }
+  /* no boxes: the rows and the highlighted names sit straight on the dotted panel */
+  .ax-doc > div { background: none; padding: 4px 0; border-radius: 0; }
+  .ax-tk, .ax-tk.hot, .ax-tk.done { background: none; box-shadow: none; padding: 0; }
+  .ax-tk.hot { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,.8); }
+  .ax-bar { background: none; }
+  /* even padding all the way round: 28px sides, room above the title, Cancel on the left and Authorize on the right */
+  .sg-box:has(.ax-stage) .sg-dh { padding: 28px 28px 6px; }
+  .sg-box:has(.ax-stage) .sg-db { padding: 6px 28px 28px; }
+  .sg-box:has(.ax-stage) .sg-df { justify-content: space-between; align-items: center; padding: 16px 28px; background: var(--field); }
+  .sg-box:has(.ax-stage) .sg-df .btn { min-width: 0; }
+  .sg-box:has(.ax-stage) .sg-df .btn:not(.primary) { background: none; padding: 0 4px; }
+  .sg-box:has(.ax-stage) .sg-df .btn:not(.primary):hover { background: none; text-decoration: underline; }
+  .sg-box:has(.ax-stage) .sg-df .btn.primary { padding: 0 24px; }
+  .sg-box:has(.ax-stage) .ax-sub { margin: 0 0 28px; }
+  .sg-box:has(.ax-stage) .ax-lbl { margin: 0 0 12px; }
+  .ax-bar { padding: 14px 22px; }
+  .ax-doc { gap: 14px; padding: 24px 22px 30px; }
+  .ax-doc > div { padding: 2px 0; }
+  .sg-box:has(.ax-stage) .ax-agree { margin: 22px 0 0; }
+  /* the panel shows real record shapes, with the private part turning into asterisks */
+  .ax-doc > div { display: block; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.62); overflow-wrap: anywhere; }
+  .ax-tk { color: #fff; }
+  .sg-box:has(.ax-pop) { width: min(480px, calc(100vw - 32px)); }
+  .sg-box:has(.ax-pop) .sg-dh { padding: 28px 28px 6px; }
+  .sg-box:has(.ax-pop) .sg-dh h2 { font-size: 21px; }
+  .sg-box:has(.ax-pop) .sg-db { padding: 6px 28px 28px; }
+  .sg-box:has(.ax-pop) .sg-db p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; }
+  .sg-box:has(.ax-pop) .ax-agree { margin: 22px 0 0; text-align: left; color: var(--ink); }
+  .sg-box:has(.ax-pop) .sg-df { justify-content: space-between; align-items: center; padding: 16px 28px; background: var(--field); }
+  .sg-box:has(.ax-pop) .sg-df .btn { min-width: 0; }
+  .sg-box:has(.ax-pop) .sg-df .btn:not(.primary) { background: none; padding: 0 4px; }
+  .sg-box:has(.ax-pop) .sg-df .btn:not(.primary):hover { background: none; text-decoration: underline; }
+  .sg-box:has(.ax-pop) .sg-df .btn.primary { padding: 0 24px; }
+  .ax-pop .ax-ask { margin: 0 0 12px; font-weight: 800; color: var(--ink); }
+  .ax-perms { display: grid; gap: 8px; }
+  .ax-perm { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 16px; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--inner); font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; transition: box-shadow .15s ease; }
+  .ax-perm:hover { box-shadow: inset 0 0 0 2px var(--muted); }
+  .ax-perm input { position: absolute; opacity: 0; pointer-events: none; }
+  .ax-cb { position: relative; flex: none; width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 30%, var(--panel)); transition: background-color .15s ease, box-shadow .15s ease; }
+  .ax-cb::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg) scale(0); transition: transform .15s ease; }
+  .ax-perm input:checked + .ax-cb { background: var(--accent); box-shadow: none; }
+  .ax-perm input:checked + .ax-cb::after { transform: rotate(45deg) scale(1); }
+  .ax-perm input:focus-visible + .ax-cb { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ax-pop .ax-note { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  /* bigger popup: wider box, roomier padding and larger text */
+  .sg-box:has(.ax-pop) { width: min(680px, calc(100vw - 32px)); border-radius: 26px; }
+  .sg-box:has(.ax-pop) .sg-dh { padding: 40px 40px 8px; }
+  .sg-box:has(.ax-pop) .sg-dh h2 { font-size: 28px; }
+  .sg-box:has(.ax-pop) .sg-db { padding: 12px 40px 40px; }
+  .sg-box:has(.ax-pop) .ax-ask { margin-bottom: 16px; font-size: 17px; }
+  .ax-perms { gap: 12px; }
+  .ax-perm { min-height: 68px; padding: 0 22px; gap: 18px; border-radius: 16px; font-size: 18px; }
+  .ax-cb { width: 24px; height: 24px; border-radius: 7px; }
+  .ax-cb::after { left: 8px; top: 3px; width: 6px; height: 12px; }
+  .sg-box:has(.ax-pop) .ax-note { margin-top: 18px; font-size: 14px; }
+  .sg-box:has(.ax-pop) .ax-agree { margin-top: 28px; font-size: 15px; }
+  .sg-box:has(.ax-pop) .sg-df { padding: 22px 40px; }
+  .sg-box:has(.ax-pop) .sg-df .btn { height: 46px; font-size: 16px; }
+  .sg-box:has(.ax-pop) .sg-df .btn.primary { padding: 0 32px; }
+  /* smaller options: icon on the left, the checkbox on the right */
+  .ax-perms { gap: 8px; }
+  .ax-perm { min-height: 48px; padding: 0 16px; gap: 14px; border-radius: 12px; font-size: 15px; }
+  .ax-pi { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted); }
+  .ax-pi svg { width: 20px; height: 20px; }
+  .ax-pt { flex: 1; min-width: 0; }
+  .ax-cb { width: 22px; height: 22px; border-radius: 6px; margin-left: auto; }
+  .ax-cb::after { left: 7px; top: 3px; width: 5px; height: 10px; }
+  .sg-box:has(.ax-g) { width: min(1040px, calc(100vw - 32px)); border-radius: 28px; }
+  .sg-box:has(.ax-g) .sg-df { display: none; }
+  .sg-box:has(.ax-g) .sg-dh { padding: 16px 28px; border-bottom: 1px solid var(--inner); }
+  .sg-box:has(.ax-g) .sg-dh h2 { font-size: 15px; font-weight: 700; }
+  .ax-top { display: inline-flex; align-items: center; gap: 12px; }
+  .ax-top img { width: 22px; height: 22px; border-radius: 6px; }
+  .sg-box:has(.ax-g) .sg-db { padding: 0; }
+  .ax-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; padding: 44px 48px 48px; }
+  .ax-logo { width: 64px; height: 64px; border-radius: 14px; display: block; }
+  .ax-gl h3 { margin: 32px 0 28px; font-size: 34px; line-height: 1.2; font-weight: 700; color: var(--ink); }
+  .ax-acct { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .ax-av { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; }
+  .ax-gr h4 { margin: 0 0 22px; font-size: 22px; font-weight: 600; color: var(--ink); }
+  .ax-gr h4 b { color: var(--accent); font-weight: 700; }
+  .ax-gr h4.ax-trust { margin: 30px 0 12px; font-size: 20px; }
+  .ax-sa, .ax-r { display: flex; align-items: flex-start; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--inner); }
+  .ax-sa { align-items: center; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .ax-sa input, .ax-rc input { position: absolute; opacity: 0; pointer-events: none; }
+  .ax-sa .ax-cb { margin-left: 0; }
+  .ax-pi { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; color: var(--muted); }
+  .ax-pi svg { width: 22px; height: 22px; }
+  .ax-rt { flex: 1; min-width: 0; }
+  .ax-rt label { display: block; font-size: 15px; line-height: 1.45; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .ax-sd { display: inline-block; margin-top: 4px; padding: 0; font: inherit; font-size: 15px; font-weight: 700; color: var(--accent); cursor: pointer; }
+  .ax-sd:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ax-dt { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  .ax-dt[hidden] { display: none; }
+  .ax-rc { flex: none; position: relative; display: block; cursor: pointer; }
+  .ax-p { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+  .ax-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 36px; }
+  .ax-btn { height: 48px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--inner); font: inherit; font-size: 15px; font-weight: 700; color: var(--accent); cursor: pointer; transition: background-color .15s ease; }
+  .ax-btn:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .ax-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .ax-sa input:checked + .ax-cb, .ax-rc input:checked + .ax-cb { background: var(--accent); box-shadow: none; }
+  .ax-sa input:checked + .ax-cb::after, .ax-rc input:checked + .ax-cb::after { transform: rotate(45deg) scale(1); }
+  .ax-sa input:focus-visible + .ax-cb, .ax-rc input:focus-visible + .ax-cb { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (max-width: 800px) { .ax-g { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 24px 32px; } .ax-gl h3 { font-size: 26px; margin: 20px 0 18px; } }
+  .sg-box:has(.ax-pop) .ax-agree { margin: 52px 0 0; }
+  /* inspired by Google's consent screen, not a copy: one compact column in the app's own look */
+  .sg-box:has(.ax-g) { width: min(560px, calc(100vw - 32px)); border-radius: 22px; }
+  .sg-box:has(.ax-g) .sg-dh { padding: 28px 32px 6px; border-bottom: 0; }
+  .sg-box:has(.ax-g) .sg-dh h2 { font-size: 22px; font-weight: 900; }
+  .ax-top img, .ax-gl { display: none; }
+  .ax-g { display: block; padding: 8px 32px 28px; }
+  .ax-gr h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+  .ax-gr h4 b { color: inherit; font-weight: 800; }
+  .ax-gr h4.ax-trust { margin: 22px 0 8px; font-size: 14px; font-weight: 800; }
+  .ax-sa, .ax-r { gap: 14px; padding: 12px 0; }
+  .ax-rt label, .ax-sa { font-size: 15px; font-weight: 700; }
+  .ax-sd { font-size: 13px; }
+  .ax-p { font-size: 13px; }
+  .ax-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+  .ax-btn { height: 42px; padding: 0 24px; border-radius: 12px; box-shadow: none; background: var(--field); color: var(--ink); font-weight: 800; }
+  .ax-btn:hover { background: var(--inner); }
+  .ax-btn[data-dlg="ok"] { background: var(--accent); color: #fff; }
+  .ax-btn[data-dlg="ok"]:hover { background: var(--accent-hover); }
+  @media (max-width: 800px) { .ax-g { padding: 8px 20px 24px; } }
+  /* centered header, account card and one permissions box */
+  .sg-box:has(.ax-g) .sg-dh { justify-content: center; text-align: center; padding: 30px 32px 4px; }
+  .ax-top { flex-direction: column; gap: 14px; }
+  .ax-top img { display: block; width: 52px; height: 52px; border-radius: 14px; }
+  .sg-box:has(.ax-g) .sg-dh h2 { font-size: 20px; font-weight: 800; }
+  .ax-acctc { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--inner); border-radius: 14px; margin: 14px 0 22px; }
+  .ax-ai { display: flex; flex-direction: column; min-width: 0; }
+  .ax-ai b { font-size: 14px; font-weight: 800; color: var(--ink); }
+  .ax-ai small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ax-req { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ax-box { border: 1px solid var(--inner); border-radius: 14px; overflow: hidden; }
+  .ax-box .ax-r { gap: 12px; padding: 13px 14px; border-bottom: 1px solid var(--inner); }
+  .ax-box .ax-r:last-child { border-bottom: 0; }
+  .ax-box .ax-rc { margin-top: 1px; display: block; flex: none; width: 20px; height: 20px; }
+  .ax-box .ax-cb { display: block; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border-radius: 6px; }
+  .ax-box .ax-cb::after { left: 6px; top: 2px; width: 5px; height: 10px; }
+  .ax-rt .ax-sd { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; background: none; border: 0; }
+  .ax-rt .ax-sd:hover { text-decoration: none; }
+  .ax-sd svg { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .15s ease; }
+  .ax-sd[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .ax-box .ax-dt { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .ax-terms { margin: 30px 0 0; }
+  .ax-sd svg { display: none; }
+  /* a full page like Wrangler's authorize screen: header, one card with two columns, a line below */
+  .sg-box:has(.ax-g) .sg-dh { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  .sg-box:has(.ax-g) .sg-db { width: min(1000px, 100%); }
+  .sg-box:has(.ax-g) { justify-content: flex-start; }
+  .ax-g { padding: 0; }
+  .ax2-hd { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 26px; }
+  .ax2-c { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--field); }
+  .ax2-c img { width: 40px; height: 40px; border-radius: 10px; }
+  .ax2-mc { width: 38px; height: 38px; background: radial-gradient(circle at 50% 38%, #FF7A50 0%, #E5484D 68%); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .ax2-arr { width: 64px; height: 12px; color: var(--muted); }
+  .ax2-h { margin: 0 0 10px; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 800; color: var(--ink); }
+  .ax2-sub { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 28px; font-size: 14px; font-style: italic; color: var(--muted); }
+  .ax2-sub svg { display: none; }
+  .ax2-card { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 18px; overflow: hidden; }
+  .ax2-l { min-width: 0; padding-top: 24px; border-right: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ax2-top { display: flex; justify-content: space-between; gap: 12px; padding: 0 24px 18px; font-size: 14px; color: var(--muted); }
+  .ax2-lbl { padding: 0 24px 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ax2-lbl2 { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 16px; padding-bottom: 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ax2-ed { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+  .ax2-req { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 0 24px 4px; }
+  .ax2-chip { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .ax2-ti { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); color: var(--muted); }
+  .ax2-ti svg { width: 18px; height: 18px; }
+  .ax2-list { border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ax2-r { display: flex; align-items: center; gap: 14px; padding: 14px 24px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); cursor: pointer; }
+  .ax2-r:last-child { border-bottom: 0; }
+  .ax2-r:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .ax2-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ax2-t b { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ax2-t small { font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .ax2-r .ax-rc { position: relative; display: block; flex: none; width: 20px; height: 20px; margin: 0; }
+  .ax2-r .ax-cb { display: block; box-sizing: border-box; width: 20px; height: 20px; margin: 0; border-radius: 6px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent); }
+  .ax2-r .ax-cb::after { left: 6px; top: 2px; width: 5px; height: 10px; }
+  .ax2-rt { display: flex; flex-direction: column; gap: 14px; padding: 24px; min-width: 0; }
+  .ax2-acct { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 14px; font-size: 15px; font-weight: 600; color: var(--ink); min-width: 0; }
+  .ax2-acct > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ax2-sp { flex: 1; min-height: 48px; }
+  .ax2-trust { margin: 0; text-align: center; font-size: 14px; color: var(--ink-2); }
+  .ax2-fine { margin: 0 0 6px; text-align: center; font-size: 12px; font-style: italic; color: var(--muted); }
+  .ax2-ok, .ax2-no { height: 48px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+  .ax2-ok { background: var(--accent); color: #fff; }
+  .ax2-ok:hover { background: var(--accent-hover); }
+  .ax2-ok.wait, .ax2-ok.wait:hover { background: color-mix(in srgb, var(--accent) 62%, #000); cursor: default; pointer-events: none; }
+  .ax2-no:disabled { opacity: .5; cursor: default; }
+  .ax2-no { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 38%, transparent); }
+  .ax2-no:hover { background: var(--field); }
+  .ax2-ft { margin: 18px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+  .ax2-ft a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  /* the page really is the whole window: nothing narrower from the popup rules above can win */
+  .sg-box:has(.ax-g) { position: fixed !important; inset: 0 !important; width: 100vw !important; max-width: none !important; height: 100vh !important; max-height: none !important; box-sizing: border-box; justify-content: flex-start !important; align-items: center; padding: 48px 24px 40px !important; }
+  .sg-box:has(.ax-g) .sg-db { width: min(1000px, 100%) !important; max-width: none !important; flex: none; }
+  .ax-g, .ax2-card { width: 100%; box-sizing: border-box; }
+  .ax2-t b { white-space: normal; }
+  .ax2-ed { white-space: nowrap; }
+  /* the whole screen fits the window; only the Additional access list scrolls */
+  .sg-box:has(.ax-g) { overflow: hidden !important; padding: 28px 24px 20px !important; }
+  .sg-box:has(.ax-g) .sg-db { display: flex; flex-direction: column; flex: 1 1 auto !important; min-height: 0; overflow: hidden !important; }
+  .ax-g { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .ax2-hd { gap: 14px; margin-bottom: 14px; flex: none; }
+  .ax2-c { width: 64px; height: 64px; }
+  .ax2-c img { width: 32px; height: 32px; }
+  .ax2-mc { width: 30px; height: 30px; }
+  .ax2-h { font-size: 26px; margin-bottom: 6px; flex: none; }
+  .ax2-sub { margin-bottom: 16px; flex: none; }
+  .ax2-card { flex: 1 1 auto; min-height: 0; max-height: 640px; grid-template-rows: minmax(0, 1fr); }
+  .ax2-l { display: flex; flex-direction: column; min-height: 0; }
+  .ax2-top, .ax2-lbl, .ax2-req, .ax2-lbl2 { flex: none; }
+  .ax2-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .ax2-rt { overflow-y: auto; }
+  .ax2-ft { margin-top: 12px; flex: none; }
+  .sg-box:has(.ax-g) { padding: 12px 24px 12px !important; gap: 0 !important; }
+  .sg-box:has(.ax-g) .sg-db { padding: 0 !important; margin: 0 !important; gap: 0 !important; }
+  .ax-g { gap: 0 !important; }
+  .ax-g > * { margin-top: 0; }
+  .ax2-card { max-height: none !important; margin-top: 0 !important; }
+  .ax2-c { width: 56px; height: 56px; }
+  .ax2-h { font-size: 24px !important; }
+  /* the A.I. search "is initializing" card, copied from averages-ai.js */
+  .av-ai-load { flex: none; width: 22px; height: 22px; margin: 0 7px; background: linear-gradient(to top, #E5484D 0%, #E5484D 30%, #FF7A50 45%, #FFB08F 50%, #FF7A50 55%, #E5484D 70%, #E5484D 100%) 0 0/100% 300% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; animation: avAiUp 1.2s cubic-bezier(.45, 0, .35, 1) infinite; }
+  @keyframes avAiUp { from { background-position: 0 0; } to { background-position: 0 100%; } }
+  @media (prefers-reduced-motion: reduce) { .av-ai-load { animation: none; background: #E5484D; } }
+  .av-ai-init { position: fixed; right: 20px; bottom: 20px; z-index: 9999; display: flex; align-items: center; gap: 4px; width: min(340px, calc(100vw - 40px)); box-sizing: border-box; padding: 12px 16px 12px 8px; border-radius: 18px; background: #121318; color: #f4f4f7; box-shadow: 0 12px 36px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+  .av-ai-init .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .av-ai-init b { font-size: 14px; font-weight: 800; }
+  .av-ai-init small { color: #a9abb6; font-size: 12.5px; font-weight: 700; }
+  .av-ai-init .bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  .av-ai-init .bar > i { display: block; height: 100%; width: 0; border-radius: 2px; background: #FF7A50; transition: width .5s linear; }
+  .av-ai-init.ok .av-ai-load { animation: none; background: #E5484D; }
+  .av-ai-init.ok .bar > i { background: #2e9d5b; }
+  /* (old) when the set-up finishes the sliding bar fills in solid */
+  .mc-bar.ind.done > i { animation: none !important; left: 0 !important; right: 0 !important; width: 100% !important; transform: none !important; opacity: 1; }
+  .ax2-rt { min-height: 100%; box-sizing: border-box; }
+  .ax2-sp { min-height: 140px !important; }
+  .ax2-sp { min-height: 0 !important; flex: 0 0 auto !important; }
+  .ax2-trust { margin-top: auto !important; }
+  .ax2-fine { margin: -10px 0 10px !important; }
+  .ax2-sub { margin-bottom: 10px !important; }
+  .ax2-ft { margin-top: 8px !important; }
+  .ax2-hd { margin: 0 0 10px !important; }
+  .ax2-h { margin: 0 0 4px !important; padding: 0 !important; line-height: 1.15 !important; }
+  .ax2-sub { margin: 0 0 12px !important; padding: 0 !important; line-height: 1.3; }
+  @media (max-width: 800px) { .sg-box:has(.ax-g) { overflow-y: auto !important; } .ax2-card { max-height: none; } .ax2-list { max-height: 360px; } }
+  @media (max-width: 800px) { .ax2-card { grid-template-columns: minmax(0, 1fr); } .ax2-l { border-right: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); } .ax2-h { font-size: 24px; } }
+  .ax-g .ax-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  .ax-g .ax-btn { height: 46px; border-radius: 12px; font-size: 15px; }
+  .ax-g .ax-btn[data-dlg="no"] { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, var(--panel)); }
+  .ax-g .ax-btn[data-dlg="no"]:hover { background: var(--field); }
+  /* outlines that still show in dark mode */
+  .ax-acctc, .ax-box { border-color: color-mix(in srgb, var(--ink) 32%, transparent); }
+  .ax-box .ax-r { border-bottom-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ax-box .ax-r:last-child { border-bottom: 0; }
+  .ax-g .ax-btn[data-dlg="no"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 38%, transparent); }
+  .ax-box .ax-cb { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent); }
+  .ax-box .ax-rc input:checked + .ax-cb { box-shadow: none; }
+  .ax-foot { margin: 16px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+  /* full page instead of a popup */
+  .sg-box:has(.ax-g) { position: fixed; inset: 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0; border-radius: 0; transform: none; animation: none; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; box-shadow: none; background: var(--bg, var(--field)); }
+  .sg-box:has(.ax-g) .sg-dh, .sg-box:has(.ax-g) .sg-db { width: min(460px, 100%); flex: none; }
+  .sg-box:has(.ax-g) .sg-dh { padding: 0 0 4px; }
+  .sg-box:has(.ax-g) .sg-db { overflow: visible; }
+  .ax-g { padding: 8px 0 0; }
+  /* the on-device model that is in use wears the mascot in the logo colors (the one in the starting-up bar) */
+  /* Ask A.I. runs IBM's model: the mascot drawn in horizontal stripes, in a blue like IBM's */
+  .mc-ic.ph { background-image: none !important; display: grid; place-items: center; }
+  .mc-ic.ph::after { content: none !important; }
+  .mc-ic.ph::before { content: '' !important; display: block !important; position: static !important; inset: auto !important; width: 24px; height: 24px; margin: 0 !important; border: 0 !important; border-radius: 0 !important; transform: none !important; opacity: 1 !important; background: var(--muted) !important; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M0 0h24v1.9H0zM0 3h24v1.9H0zM0 6h24v1.9H0zM0 9h24v1.9H0zM0 12h24v1.9H0zM0 15h24v1.9H0zM0 18h24v1.9H0zM0 21h24v1.9H0zM8.2 9.4h7.6v6H8.2z'/%3E%3C/svg%3E") center/contain no-repeat; -webkit-mask-composite: source-in; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M0 0h24v1.9H0zM0 3h24v1.9H0zM0 6h24v1.9H0zM0 9h24v1.9H0zM0 12h24v1.9H0zM0 15h24v1.9H0zM0 18h24v1.9H0zM0 21h24v1.9H0zM8.2 9.4h7.6v6H8.2z'/%3E%3C/svg%3E") center/contain no-repeat; mask-composite: intersect; }
+  .mc-ic.ph.big::before { width: 30px; height: 30px; }
+  .mc-ic.ph.on::before { background: #0f62fe !important; }
+  /* while the browser checks that the model can run, the version list stays shut */
+  .mc-vc.lock { opacity: .55; cursor: default; }
+  .mc-vc.lock .mc-vb { pointer-events: none; }
+  body.crumb-lock .top .crumb, body.crumb-lock .top .crumb * { cursor: default !important; pointer-events: none !important; }
+  /* while the back button is locked (installing, or setting up Ask A.I.), the links in the top bar are locked too: no click, no hover */
+  body:has(.mc-back:disabled) .top .crumb a, body:has(.mc-back[disabled]) .crumb a, body:has(.mc-back[aria-disabled="true"]) .crumb a { pointer-events: none !important; cursor: default; background: none !important; text-decoration: none !important; }
+  /* the back button waits while a model is downloading, starting or being checked */
+  .mc-back:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .mc-ic.live { position: relative; }
+  .mc-ic.live svg { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+  .mc-ic .mc-live { display: block; width: 24px; height: 24px; background: radial-gradient(circle at 50% 38%, #FF7A50 0%, #E5484D 68%); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2zM10.35 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95zM13.65 10.6a.95.95 0 0 1 .95.95v1.5a.95.95 0 0 1-1.9 0v-1.5a.95.95 0 0 1 .95-.95z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .mc-ic.big .mc-live { width: 30px; height: 30px; }
+  .sg-box:has(.ax-pop) .sg-db { padding-bottom: 28px; }
+  .mc-grid[aria-label="Cloud models"] { grid-template-columns: minmax(0, 1fr); }
+  /* the card's outline is drawn on top of its bottom strip (an inset shadow sits under the strip, so the strip hid the outline along the bottom and its corners looked cut) */
+  #sgPane .sg-opt.mc, #sgPane .sg-opt.mc:hover, #sgPane .sg-opt.mc[aria-pressed="true"] { box-shadow: none; position: relative; }
+  #sgPane .sg-opt.mc::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--inner); pointer-events: none; transition: box-shadow .15s ease; }
+  #sgPane .sg-opt.mc:hover::after { box-shadow: inset 0 0 0 2px var(--muted); }
+  #sgPane .sg-opt.mc[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--accent); }
+  #sgPane .mc-vc { cursor: pointer; }
+  #sgPane .mc-vm { cursor: default; }
+  #sgPane .mc-code { display: flex; align-items: center; box-sizing: border-box; min-height: 38px; }
+  .mc-vc { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; width: 100%; box-sizing: border-box; }
+  .mc-vb { all: unset; cursor: pointer; display: inline-flex; margin-left: auto; padding: 4px 6px; border-radius: 6px; font: inherit; color: var(--muted, inherit); letter-spacing: -1px; }
+  .mc-vb:focus-visible { outline: 2px solid var(--punch-b); }
+  .mc-vm { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; display: grid; padding: 4px; background: var(--field); border: 1px solid var(--inner); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .mc-vm button { all: unset; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; padding: 7px 10px; border-radius: 7px; font: inherit; }
+  .mc-vm button:hover { background: var(--inner); }
+  .mc-vm button[aria-selected="true"] { font-weight: 600; }
+  .mc-vm small { opacity: .6; }
+  .ad { border-radius: 16px; box-shadow: inset 0 0 0 2px var(--inner); overflow: hidden; }
+  .ad-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--field); font-size: 15px; font-weight: 800; }
+  .ad-h span { font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+  .ad-tabs { display: flex; gap: 8px; padding: 0 16px; border-bottom: 2px solid var(--inner); }
+  .ad-tabs button { padding: 14px 16px 12px; font-size: 15px; font-weight: 800; color: var(--muted); box-shadow: inset 0 -3px 0 transparent; }
+  .ad-tabs button[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--accent); }
+  .ad-cols { display: grid; grid-template-columns: 1fr 1fr; }
+  .ad-cols.one { grid-template-columns: 1fr; }
+  .ad-col + .ad-col { border-left: 2px solid var(--inner); }
+  .ad-ch { padding: 14px 18px; font-size: 15px; font-weight: 800; border-bottom: 2px solid var(--inner); }
+  .ad-p { padding: 16px 18px 16px 28px; border-top: 1px solid var(--inner); }
+  .ad-ch + .ad-p { border-top: 0; }
+  .ad-n { font-family: ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .ad-t { margin-top: 4px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--muted); }
+  .ad-req { color: #b45309; }
+  .ad-new { color: var(--accent); font-weight: 700; }
+  .ad-p p { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); font-weight: 600; }
+  .ad-p p b { color: var(--ink); font-weight: 800; }
+  .ad-ex { font-weight: 700; }
+  .ad-tool { border-top: 1px solid var(--inner); }
+  .ad-ch + .ad-tool { border-top: 0; }
+  .ad-tool > summary { list-style: none; cursor: pointer; display: block; position: relative; padding: 16px 18px 16px 52px; }
+  .ad-tool > summary::-webkit-details-marker { display: none; }
+  .ad-tool > summary::before { content: ''; position: absolute; left: 24px; top: 22px; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+  .ad-tool:not([open]) > summary::before { transform: rotate(-45deg); }
+  .ad-exl { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); font-weight: 600; }
+  .ad-c { position: relative; padding: 14px 18px 14px 80px; border-top: 1px solid var(--inner); }
+  .ad-c::before { content: ''; position: absolute; left: 54px; top: 8px; width: 14px; height: 22px; border-left: 2px solid var(--inner); border-bottom: 2px solid var(--inner); border-bottom-left-radius: 6px; }
+  .ad-c .ad-t { overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .ad-cols { grid-template-columns: 1fr; } .ad-col + .ad-col { border-left: 0; } }
+  .mc-tbl { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+  .mc-tbl th, .mc-tbl td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; }
+  .mc-tbl th { font-weight: 800; padding-top: 4px; }
+  .mc-tbl td { border-top: 1px solid var(--inner); font-weight: 600; }
+  .mc-tbl td b { font-weight: 800; }
+  .mc-tbl td:first-child { width: 68%; }
+  .mc-pg { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 6px; align-items: center; width: 100%; margin-bottom: 12px; }
+  .mc-pgt { grid-column: 1; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mc-pgt .n { color: var(--ink); }
+  .mc-bar { grid-column: 1; position: relative; height: 6px; border-radius: 9999px; background: var(--inner); overflow: hidden; }
+  .mc-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9999px; background: var(--punch-b); transition: width .35s cubic-bezier(.22, 1, .36, 1); }
+  .mc-bar.ind i { width: 57%; animation: mcSweep 2s linear infinite; transition: none; }
+  .mc-pg .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .potato-mode .mc-bar.ind i { animation: none; left: 35%; }
+  @media (prefers-reduced-motion: reduce) { .mc-bar.ind i { animation: none; left: 35%; } }
+  .mc-codep { position: relative; overflow: hidden; border-radius: 3px; }
+  .mc-codep i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--punch-a), var(--punch-b)); transition: width .2s linear; }
+  .mc-codep .id { visibility: hidden; position: relative; }
+  /* initializing: a solid Punch-colored segment with square ends, bouncing back and forth along the bar */
+  .mc-codep.init i { width: 30% !important; border-radius: 0; background: var(--punch-b); animation: mcSweep 1.5s ease-in-out infinite alternate; transition: none; }
+  /* slingshot: eases back a little, then shoots across and slows into the far end (and the same on the way back) */
+  @keyframes mcSweep { 0% { left: -57%; animation-timing-function: linear; } 4% { left: -57%; animation-timing-function: cubic-bezier(.25, .35, .3, 1); } 46% { left: 100%; } 54% { left: 100%; animation-timing-function: cubic-bezier(.25, .35, .3, 1); } 96% { left: -57%; } 100% { left: -57%; } }
+  .potato-mode .mc-codep.init i { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .mc-codep.init i { animation: none; left: 25%; } }
+  .mc-codep .pc { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, .55), 0 1px 1px rgba(0, 0, 0, .4); }
+  .mc-prog { position: relative; width: min(100%, 420px); height: 32px; margin-bottom: 12px; border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 2px var(--inner); overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+  .mc-prog i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 35%, transparent); transition: width .2s linear; }
+  .mc-prog span { position: relative; font-variant-numeric: tabular-nums; }
+  .mc-acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-self: flex-start; }
+  .mc-acts .btn[disabled] { opacity: .6; cursor: default; }
+  .mc-acts .btn[aria-disabled="true"] { pointer-events: none; cursor: default; }
+  .sg.model .sg-nav { display: none; }
+  .sg.model .sg-in { max-width: none; }
+  .sg.model .sg-pane { min-height: calc(100vh - 120px); }
+  /* a model's own page: breadcrumb, big icon with name, maker and tags, its id, what it does, then panels */
+  .mc-crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 16px; }
+  .mc-crumb button { color: var(--muted); font-weight: 700; }
+  .mc-crumb button:hover { color: var(--ink); }
+  .mc-crumb b { color: var(--ink); }
+  .mc-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .mc-ic.big { width: 64px; height: 64px; border-radius: 16px; }
+  .mc-ic.big svg { width: 36px; height: 36px; }
+  .mc-hero h3 { font-size: 24px; font-weight: 900; margin: 0 0 6px; }
+  .mc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .mc-code { display: inline-block; font-family: ui-monospace, Menlo, monospace; font-size: 13px; padding: 6px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--inner); margin-bottom: 12px; }
+  .mc-lede { font-size: 14px; line-height: 1.55; font-weight: 600; color: var(--muted); margin: 0 0 16px; max-width: 70ch; }
+  .mc-panel { border-radius: 16px; box-shadow: inset 0 0 0 2px var(--inner); background: var(--panel); overflow: hidden; margin-bottom: 16px; }
+  .mc-ph { padding: 12px 16px; font-size: 13px; font-weight: 800; background: var(--field); color: var(--ink); }
+  .mc-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 16px; }
+  .mc-kv small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .mc-kv b { display: block; font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .mc-id b { display: block; font-size: 16px; font-weight: 800; }
+  .mc-id small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .mc-desc { font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .mc-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mc-tag { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--field); color: var(--ink); }
+  .mc-tag.line { background: none; box-shadow: inset 0 0 0 1.5px var(--inner); color: var(--muted); }
+  .mc-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-top: 1px solid var(--inner); }
+  .mc-stat small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .mc-stat b { font-size: 18px; font-weight: 800; }
+  .mc-foot { display: flex; align-items: center; justify-content: flex-end; padding: 10px 16px; background: var(--field); font-size: 13px; font-weight: 800; color: var(--muted); }
+  .sg-opt.mc[aria-pressed="true"] .mc-foot { color: var(--ink); }
   .sg-opt small { font-size: 13px; font-weight: 600; color: var(--muted); }
   .av-ai-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
   .av-ai-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s ease; }
@@ -4265,6 +4720,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications, early features
   const LIVE = { billing: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null };
   const SGV = { q: '', open: innerWidth > 860 };
+  // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
+  Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
+  window.addEventListener('askai:state', () => { sgNav(); if (SG.sec === 'ai' && !SGV.askSetup) sgPane(); });
   const sgSave = () => store.set('fsset', Object.assign(store.get('fsset') || {}, { theme: SG.theme, accent: SG.accent, sec: SG.sec }));
   // another device changed the theme or accent (FSX.syncPull): show it here, so the next save doesn't put the old one back
   addEventListener('fs:synced-settings', () => {
@@ -4286,7 +4744,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     { id: 'personal', t: 'Personalization', ic: 'sliders', c: '#b25600', d: 'Course order and Home shortcuts' },
     { id: 'apps', t: 'Connected apps', ic: 'link', c: '#2e7d4f', d: 'Google Drive, Canva, OneDrive and calendars' },
     // A.I. search (public/js/averages-ai.js): only listed where it's offered (AIX.ok)
-    { id: 'ai', t: 'A.I. search', ic: 'ai', c: '#3a3d4f', d: 'Ask in your own words, on this device' },
+    { id: 'ai', t: 'A.I. Models', ic: 'ai', c: '#3a3d4f', d: '' },
     { id: 'language', t: 'Language', ic: 'translate', c: '#2f5fb3', d: 'The app\'s language and Advanced translation' },
     { id: 'privacy', t: 'Privacy', ic: 'eyeoff', c: '#44465a', d: 'What we keep and where it syncs' },
     { id: 'plan', t: 'Plan', ic: 'star', c: '#b77d00', d: 'Averages Plus and the other plans' },
@@ -4339,7 +4797,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['account', 'avemail', 'Averages email', 'email address verify change add code'], ['account', 'start', 'Open to', 'start page open first home default landing'], ['account', 'tz', 'Time zone', 'timezone zone clock time due dates'], ['account', 'bgrefresh', 'Background refresh', 'background refresh auto update sync check new battery data'], ['account', 'signin', 'Signed in with Schoology', 'sign in password login account'], ['account', 'signout', 'Sign out', 'log out leave'], ['account', 'signoutall', 'Sign out everywhere', 'sign out all devices everywhere log out lost phone stolen other computer'],
     ['plan', 'current', 'Your plan', 'averages plus subscription renew billing'], ['plan', 'other', 'Other plans', 'free classic switch cancel downgrade get plus upgrade'], ['plan', 'payment', 'Payment and receipts', 'card billing cancel receipt'], ['plan', 'early', 'New features early', 'beta preview try'], ['plan', 'experiments', 'Experiments', 'beta labs try new features study planner grade goals focus timer weekly recap'],
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
-    ['ai', 'askOn', 'Ask A.I.', 'ask ai question answer plus messages server'], ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
+    ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
     ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'],
     ['notifications', 'notif', 'Browser notifications', 'alerts push notices'], ['notifications', 'nGrades', 'Grade updates', 'scores new grade'], ['notifications', 'nAssign', 'New assignments', 'work posted homework'],
@@ -4382,14 +4840,75 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // ---------- A.I. search (public/js/averages-ai.js) ----------
   // AIX.ok: offered here (its switch, WebGPU); AIX.st: AvAI.status() ({ on, v, saved, any, bytes, busy, loaded, total, error })
+  // preview only: this page can't load the real model files, so a download is acted out (progress, then saved)
+  (function () {
+    const R = window.AvAI; if (!R) return;
+    const S = { on: false, saved: false, busy: false, testing: false, blocked: false, error: '', v: 'q4', loaded: 0, total: 0, phase: false, any: false, bytes: 0 };
+    let timer = 0, rej = null, T1 = 0, T2 = 0, T3 = 0, card = null;
+    const wipe = () => { clearInterval(timer); clearTimeout(T1); clearInterval(T2); clearTimeout(T3); if (card) { card.remove(); card = null; } };
+    const emit = () => window.dispatchEvent(new CustomEvent('avai:state'));
+    // when starting is done, the bouncing segment runs out to the right end and stops there
+    // keeps the same motion: if it's heading right it carries on to the end, if it's heading back it turns around, and either way it eases into the right end and stops (no jump)
+    const finishBar = () => {
+      const i = document.querySelector('.mc-bar.ind i'); if (!i) return 0;
+      const pb = i.parentNode.getBoundingClientRect(), ib = i.getBoundingClientRect();
+      const bw = pb.width, w = ib.width, from = ib.left - pb.left, end = bw;
+      i.style.animation = 'none'; i.style.left = from + 'px';
+      // wherever it is, it eases into the right end (even if that means a pass back first), rests there, then fills the bar
+      // CSS transitions, not element.animate(): the app's own animate() drops left and width on purpose, which left this frozen
+      const dur = Math.round(350 + 600 * Math.abs(end - from) / bw);
+      void i.offsetWidth;
+      i.style.transition = 'left ' + dur + 'ms cubic-bezier(.25, .35, .3, 1)'; i.style.left = end + 'px';
+      // fill with a soft start (it used to leap 90 to 190 px in its first frames), hold full, then fade out instead of vanishing
+      // the segment leaves off the right end, then the bar fills from the left edge to the right edge
+      setTimeout(() => { i.style.transition = 'none'; i.style.left = '0px'; i.style.width = '0px'; void i.offsetWidth; i.style.transition = 'width 420ms cubic-bezier(.45, 0, .2, 1)'; i.style.width = bw + 'px'; }, dur + 100);
+      setTimeout(() => { const p = i.parentNode; p.style.transition = 'opacity .25s ease-out'; p.style.opacity = '0'; }, dur + 100 + 420 + 250);
+      return dur + 100 + 420 + 250 + 260;
+    };
+    R.setOn = (on) => { S.on = !!on; emit(); return Promise.resolve(); };
+    R.offered = () => Promise.resolve({ ok: true });
+    R.status = () => Promise.resolve(Object.assign({}, S));
+    R.download = (v) => new Promise((res, rj) => {
+      wipe(); if (rej) rej(new Error('stopped'));
+      rej = rj; const total = R.VARIANTS[v].bytes;
+      Object.assign(S, { v, busy: true, error: '', phase: false, loaded: 0, total, on: false });
+      emit();
+      timer = setInterval(() => {
+        S.loaded = Math.min(total, S.loaded + total / 40);
+        if (S.loaded >= total) {
+          clearInterval(timer); S.phase = true; emit();
+          // it initializes (3 s), then tests that this browser can run it (1 to 10 s) with the card in the bottom right corner
+          const go = () => {
+            S.phase = false; S.testing = true; S.saved = true; S.any = true; S.bytes = total; emit();
+            const ms = 1000 + Math.round(Math.random() * 9000), t0 = Date.now();
+            card = document.createElement('div'); card.className = 'av-ai-init'; card.setAttribute('role', 'status');
+            card.innerHTML = '<span class="av-ai-load" aria-hidden="true"></span><span class="tx"><b>Almost Intelligent search is initializing</b><small></small><i class="bar"><i></i></i></span>';
+            document.body.appendChild(card);
+            const el = card, paint = () => { const left = Math.ceil((ms - (Date.now() - t0)) / 1000); el.querySelector('small').textContent = left > 1 ? 'About ' + left + ' s left' : 'Almost there…'; el.querySelector('.bar > i').style.width = Math.min(96, (Date.now() - t0) / ms * 100).toFixed(1) + '%'; };
+            paint(); T2 = setInterval(paint, 300);
+            T3 = setTimeout(() => {
+              clearInterval(T2); el.classList.add('ok'); el.querySelector('b').textContent = 'Almost Intelligent search is ready'; el.querySelector('small').textContent = 'Ask it anything about your classes in search.'; el.querySelector('.bar > i').style.width = '100%';
+              setTimeout(() => el.remove(), 2200); card = null;
+              Object.assign(S, { busy: false, testing: false, on: true }); rej = null; emit(); res();
+            }, ms);
+          };
+          T1 = setTimeout(() => { const w = finishBar(); T1 = setTimeout(go, w); }, 3000);
+        } else emit();
+      }, 120);
+    });
+    R.remove = () => { wipe(); if (rej) rej(new Error('stopped')); rej = null; Object.assign(S, { on: false, saved: false, busy: false, testing: false, phase: false, loaded: 0, any: false, bytes: 0, error: '' }); emit(); return Promise.resolve(); };
+  })();
   const AIX = { ok: false, st: null, why: '' };
-  const askOk = () => !!(window.AvAsk && window.AvAsk.allowed());   // Ask A.I. (averages-ask.js): Plus, and its switch on
+  const askOk = () => !!(window.AvAsk && window.AvAsk.allowed());   // Ask A.I. (averages-ask.js): the switch is on and the account has Plus
   const secOn = s => s.id !== 'ai' || AIX.ok || askOk();
   function aiStat() {
     if (!window.AvAI) return;
-    return window.AvAI.status().then(st => { AIX.st = st; AI_LIT = !!(st.on && st.saved && !st.blocked); sgNav(); if (['ai', 'appearance'].includes(SG.sec) && !$('sgPane').contains(document.activeElement && document.activeElement.closest('input'))) sgPane(); });
+    return window.AvAI.status().then(st => { AIX.st = st; AI_LIT = !!(st.on && st.saved && !st.blocked);
+      // while bytes arrive, only the bar and the numbers change: change them in place so the Cancel button isn't replaced under your cursor (a redraw between press and release lost the click)
+      const sig = [st.busy, st.phase, st.testing, st.on, st.saved, st.v, st.error, st.any, st.blocked].join('|'), pg = $('sgPane').querySelector('.mc-pg');
+      if (pg && st.busy && !st.phase && AIX.sig === sig) { const pct = Math.min(99, Math.floor(st.loaded / (st.total || 1) * 100)), t = pg.querySelector('.mc-pgt span'), n = pg.querySelector('.mc-pgt .n'), b = pg.querySelector('.mc-bar'); if (t) t.textContent = 'Downloading ' + window.AvAI.mb(st.loaded) + ' of ' + window.AvAI.mb(st.total); if (n) n.textContent = pct + '%'; if (b) { b.setAttribute('aria-valuenow', pct); b.firstElementChild.style.width = pct + '%'; } return; }
+      AIX.sig = sig; sgNav(); if (['ai', 'appearance'].includes(SG.sec) && !$('sgPane').contains(document.activeElement && document.activeElement.closest('input'))) sgPane(); });
   }
-  window.addEventListener('askai:state', () => { sgNav(); if (SG.sec === 'ai') sgPane(); });
   if (window.AvAI) {
     window.AvAI.offered().then(o => { AIX.ok = o.ok; AIX.why = o.why || ''; if (!o.ok && !askOk() && SG.sec === 'ai') { SG.sec = 'account'; sgPane(); } return aiStat(); });
     // at most every 150 ms, and never put off by more events (it was a debounce, so a download's stream of updates
@@ -4498,27 +5017,62 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     // A.I. search (public/js/averages-ai.js): turn it on (downloads the model once), pick its size, delete it
     ai: () => {
-      const ask = askOk() ? grp('Ask A.I.', tog('askOn', 'Ask A.I.', 'Ask anything about your classes. Answers come from our server, and nothing you ask is kept. Included with Plus.', window.AvAsk.userOn()) +
-        tog('askMsgs', 'Use my messages', 'Let Ask A.I. read your messages to answer. Off unless you turn it on.', window.AvAsk.msgsOn(), !window.AvAsk.userOn()), 'Ask A.I. uses A.I. Check for mistakes.') : '';
-      return ask + (AIX.ok ? PANES.aiDev() : '');
-    },
-    aiDev: () => {
       const A = window.AvAI, st = AIX.st;
       if (!A || !st) return grp('A.I. search', row('aiOn', 'Checking…', ''));
       const V = A.VARIANTS, cur = st.busy ? (st.v) : st.v, on = st.on && st.saved;
       const pct = st.busy && st.phase ? 100 : st.busy && st.total ? Math.min(99, Math.floor(st.loaded / st.total * 100)) : 0;
       const pot = document.body.classList.contains('potato-mode');
+      // the model's API details, laid out like Cloudflare's: Parameters (Input and Output) and a Tools tab
+      const apiDetails = (rows) => {
+        const tab = SGV.aiTab === 'tools' ? 'tools' : 'params';
+        const names = ['find_work', 'find_grades', 'what_it_takes', 'find_posts', 'find_messages', 'find_files', 'open_page', 'word_search'];
+        const p = (n, ty, req, d) => '<div class="ad-p"><code class="ad-n">' + n + '</code><div class="ad-t">' + ty + (req ? ' <span class="ad-req">(required)</span>' : '') + '</div>' + (d ? '<p>' + d + '</p>' : '') + '</div>';
+        const col = (h, inner) => '<div class="ad-col"><div class="ad-ch">' + h + '</div>' + inner + '</div>';
+        // 8-bit (schema 17) adds options to three tools and makes class optional on what_it_takes; the 4-bit model doesn't know them
+        const v8 = SGV.aiModel === 'search8';
+        const D = '"today" | "this week" | "any"';
+        const T = [
+          ['find_work', [['class', 'string'], ['status', '"due" | "missing" | "late" | "turned in" | "turned in late" | "graded" | "any"'], ['when', '"today" | "tomorrow" | "this week" | "next week" | "last week" | "this month" | "this year" | "any"'], ['kind', '"test" | "quiz" | "homework" | "project" | "essay" | "lab" | "any"'], ['commented', 'boolean']].concat(v8 ? [['sort', '"earliest_due" | "latest_due" | "most_points"', 0, 1]] : [])],
+          ['find_grades', [['class', 'string'], ['sort', '"lowest" | "highest"'], ['show', '"grade" | "GPA" | "scores"'], ['letter', 'string']].concat(v8 ? [['kind', '"test" | "quiz" | "homework" | "project" | "essay" | "lab" | "any"', 0, 1], ['below', 'string', 0, 1], ['above', 'string', 0, 1]] : [])],
+          ['what_it_takes', [v8 ? ['class', 'string', 0, 'leave it out to check every class · 8-bit only'] : ['class', 'string', 1], ['target', 'string', 1], ['assignment', 'string']]],
+          ['find_posts', [['class', 'string'], ['teacher', 'string'], ['when', D]]],
+          ['find_messages', [['teacher', 'string'], ['class', 'string'], ['from', '"teachers" | "classmates" | "anyone"'], ['unread', 'boolean']]],
+          ['find_files', [['class', 'string'], ['kind', '"pdf" | "slides" | "doc" | "sheet" | "image" | "any"'], ['when', D]]],
+          ['open_page', [['page', '"home" | "grades" | "assignments" | "calendar" | "messages" | "files" | "contacts" | "settings" | "courses" | "class"', 1], ['class', 'string']]],
+          ['word_search', [['text', 'string', 1]]]
+        ];
+        if (SGV.aiModel === 'ask') return '<div class="ad"><div class="ad-h"><span>{ }</span> API Details</div><div class="ad-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">Parameters</button></div><div class="ad-cols">' + col('Input', p('prompt', 'string', true, '') + p('max_tokens', 'integer', false, '')) + col('Output', p('response', 'string', false, '') + p('usage', 'object', false, '')) + '</div></div>';
+        const inner = tab === 'params'
+          ? '<div class="ad-cols">' + col('Input', p('question', 'string', true, 'What to ask, in your own words.') + p('tools', 'any[]', false, '') + p('safetySettings', 'object[]', false, '')) + col('Output', p('calls', 'array', false, '')) + '</div>'
+          : '<div class="ad-cols one">' + col('Tools', T.map(([n, ps], i) => '<details class="ad-tool"><summary><code class="ad-n">' + n + '</code><div class="ad-t">object</div><p class="ad-exl">Example: ' + rows[i][1] + '</p></summary>' + ps.map(([k, ty, rq, nw]) => '<div class="ad-c"><code class="ad-n">' + k + '</code><div class="ad-t">' + ty + (rq ? ' <span class="ad-req">(required)</span>' : '') + (nw ? ' <span class="ad-new">' + (nw === 1 ? '8-bit only' : nw) + '</span>' : '') + '</div></div>').join('') + '</details>').join('')) + '</div>';
+        return '<div class="ad"><div class="ad-h"><span>{ }</span> API Details</div><div class="ad-tabs" role="tablist">' + [['params', 'Parameters'], ['tools', 'Tools']].map(([k, t]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" data-act="aitab" data-arg="' + k + '">' + t + '</button>').join('') + '</div>' + inner + '</div>';
+      };
+      const aiHead = (m) => {
+        const ask = m === 'ask', q = m === 'search8' ? 'q8' : 'q4', here = cur === q, nm = ask ? 'Ask A.I.' : 'Almost Intelligent Search' + (q === 'q8' ? ' 8-bit' : ' 4-bit'), by = ask ? 'IBM Granite 4.0' : 'Averages';
+        const icon = ask ? '<span class="mc-ic ph big' + (SGV.askAuth ? ' on' : '') + '" aria-hidden="true"></span>' : '<span class="mc-ic big' + (here && on ? ' live' : '') + '">' + (here && on ? '<span class="mc-live"></span>' : '') + '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><mask id="M4h"><rect width="24" height="24" fill="#fff"/><rect x="9.4" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/><rect x="12.7" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/></mask><path mask="url(#M4h)" fill="currentColor" d="M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2z"/></svg></span>';
+        const tags = (ask ? ['Cloud hosted', 'Text generation', 'Summarization', 'RAG'] : ['On device', 'Function calling', 'Question-answering', 'Free']).map((t, i) => '<span class="mc-tag' + (i ? ' line' : '') + '">' + t + '</span>').join('');
+        const act = '<div class="mc-acts">' + (ask ? (SGV.askAuth ? (SGV.askSetup ? '<button class="btn" aria-disabled="true">Starting…</button>' : '<button class="btn" data-act="askunauth">Unauthorize</button>') : '<button class="btn primary" data-act="askauth">Authorize</button>') : (st.busy ? ('<button class="btn" aria-disabled="true">' + (here ? (st.testing ? 'Checking…' : st.phase ? 'Starting…' : 'Downloading…') : 'Busy') + '</button>') : !here ? '<button class="btn primary" data-seg="aiQ" data-v="' + q + '">Download · ' + A.mb(V[q].bytes) + '</button>' : st.saved ? ((SGV.aiVer || {})[q] && (SGV.aiVer || {})[q] !== ((SGV.aiInst || {})[q] || V[q].model) ? '<button class="btn primary" data-act="aidown">' + ((SGV.aiVer || {})[q] === V[q].model ? 'Update' : 'Downgrade') + '</button>' : '<button class="btn" data-act="aiuninstall">Uninstall</button>') : '<button class="btn primary" data-tog="aiOn">Download · ' + A.mb(V[q].bytes) + '</button>')) + '</div>';
+        const kv = (rows) => rows.map(([k, v]) => '<div><small>' + k + '</small><b>' + v + '</b></div>').join('');
+        const id = ask ? '@cf/ibm-granite/granite-4.0-h-micro' : V[q].model;
+        const desc = ask ? 'Summarizes teacher posts and helps you study for upcoming work, when search alone cannot. It runs on our servers for that one question and nothing is saved.' : (q === 'q8' ? 'The more accurate 8-bit version of our 350M parameter model: it understands more kinds of questions, for twice the download. ' : 'Our 350M parameter model, completely on device and good for asking for data. ') + 'It turns a question into a read-only search of your classes, work and grades, and runs in your browser, so nothing you ask is sent to us.';
+        return '<button type="button" class="btn sg-back mc-back"' + (((!ask && st.busy && here) || (ask && SGV.askSetup)) ? ' disabled aria-disabled="true"' : ' data-act="aimodelback"') + ' style="align-self:flex-start">' + ico('chev-l') + 'A.I.</button>'
+          + '<div class="mc-hero">' + icon + '<div><h3 id="sgTitle" tabindex="-1">' + nm + '</h3><div class="mc-meta"><span>' + by + '</span>' + tags + '</div></div>' + act + '</div>'
+          + (!ask && st.busy && here && !st.testing ? '<div class="mc-pg" role="status"><div class="mc-pgt"><span>' + (st.phase ? 'Optimizing model for your device' : 'Downloading ' + A.mb(st.loaded) + ' of ' + A.mb(st.total)) + '</span>' + (st.phase ? '' : '<span class="n">' + pct + '%</span>') + '</div><div class="mc-bar' + (st.phase ? ' ind' : '') + '" role="progressbar" aria-label="' + (st.phase ? 'Starting the model' : 'Download progress') + '"' + (st.phase ? '' : ' aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"') + '><i' + (st.phase ? '' : ' style="width:' + pct + '%"') + '></i></div><button type="button" class="btn" data-act="aicancel">Cancel</button></div>' : (ask ? (SGV.askSetup ? '<div class="mc-pg" role="status"><div class="mc-pgt"><span>Getting it set up for your account</span></div><div class="mc-bar ind" role="progressbar" aria-label="Setting up Ask A.I."><i></i></div><button type="button" class="btn" data-act="askcancel">Cancel</button></div>' : '<code class="mc-code">' + id + '</code>') : (() => { const sel = (SGV.aiVer || {})[q] || id, list = [id].concat(['averages-search-q4-r6', 'averages-search-q8-r6'].filter(x => x.indexOf('-' + q + '-') > 0 && x !== id)); return '<code class="mc-code mc-vc' + (st.testing ? ' lock' : '') + '"' + (st.testing ? '' : ' data-act="aiver"') + '><span>' + sel + '</span><button type="button" class="mc-vb"' + (st.testing ? ' disabled' : ' data-act="aiver"') + ' aria-haspopup="listbox" aria-expanded="' + !!SGV.aiVerOpen + '" aria-label="Choose a version" title="Legacy versions"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.2 8 2.8l3.5 3.4M4.5 9.8 8 13.2l3.5-3.4"/></svg></button>' + (SGV.aiVerOpen && !st.testing ? '<span class="mc-vm" role="listbox">' + list.map((x, i) => '<button type="button" role="option" aria-selected="' + (x === sel) + '" data-act="aiverpick" data-arg="' + x + '"><span>' + x + '</span><small>' + (i ? 'Legacy' : 'Latest') + '</small></button>').join('') + '</span>' : '') + '</code>'; })())) + '<p class="mc-lede">' + desc + '</p>'
+          + '<div class="mc-panel"><div class="mc-kv">' + kv(ask ? [['Provider', 'Cloudflare'], ['Cost', 'Included with Plus']] : [['Provider', 'Averages'], ['Cost', 'Free']]) + '</div></div>'
+          + (false ? '<style>.axa{display:grid;gap:10px}.axa-q{justify-self:end;max-width:80%;background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-weight:600}.axa-a{background:var(--inner);border-radius:14px 14px 14px 4px;padding:12px 14px;display:grid;gap:8px}.axa-a p{margin:0;color:var(--ink);line-height:1.45}.axa-src{display:flex;flex-wrap:wrap;gap:6px}.axa-src span{background:var(--field);color:var(--ink);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700}.axa-ft{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:600}.axa-ft i{flex:1}.axa-ft b{background:var(--field);border-radius:8px;padding:3px 8px;font-weight:700;color:var(--ink)}.axa-n{display:flex;gap:10px;align-items:flex-start;background:var(--inner);border-radius:12px;padding:10px 12px;color:var(--muted);font-weight:600}.axa-n b{color:var(--ink)}.axa-l{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-top:4px}</style><div class="mc-panel"><div class="mc-ph">What an answer looks like (example)</div><div class="axa"><div class="axa-q">What do I need for Friday\'s chem test?</div><div class="axa-a"><p>Your Unit 3 chemistry test is Friday at 8:00 AM. It covers moles and molar mass.</p><p>Your teacher posted a study guide on Tuesday and said the last two practice sets are the best review.</p><div class="axa-src"><span>Unit 3 test</span><span>Study guide post</span></div><div class="axa-ft"><span>Answered by Ask A.I.</span><b>99 left today</b><i></i><span>Helpful?</span><b>Yes</b><b>No</b></div></div><div class="axa-l">When it can\'t answer</div><div class="axa-n"><span><b>Cooling down.</b> You\'ve used today\'s 100 questions. Search still works.</span></div><div class="axa-n"><span><b>Ask A.I. isn\'t answering right now.</b> Search works as before. Code ASK-503.</span></div></div></div>' : '') + '<div class="mc-panel"><div class="mc-ph">Model info</div><div class="mc-kv">' + kv(ask ? [['Runs', 'In the cloud'], ['Context', '131,000 tokens'], ['Limit', '100 questions a day']] : [['Runs', 'On this device'], ['Download', A.mb(V[q].bytes)], ['Precision', q === 'q8' ? '8-bit' : '4-bit'], ['Answers', 'Up to 3 read-only searches']]) + '</div></div>';
+      };
       return `
-      ${grp('', tog('aiOn', 'Almost Intelligent search', st.testing ? 'Checking that this browser can run it…' : st.busy && st.phase ? 'Downloaded. Getting it ready…' : st.busy ? `Downloading… ${pct}% of ${A.mb(st.total)}` : on && st.blocked ? 'Saved on this device, but this browser can\'t run it yet.' : `Our ${V[cur].params || '350M'} parameter model, completely on device and good for asking for data.`, on || st.busy, false, `<span class="sg-app">${ico('ai')}</span>`) +
+      ${SGV.aiModel ? aiHead(SGV.aiModel) : ''}
+      ${SGV.aiModel === 'ask' ? sec('API', apiDetails([])) : !String(SGV.aiModel).startsWith('search') ? '' : sec('Tools', apiDetails([['<b>class</b>; <b>status</b>: due, missing, late, turned in, turned in late, graded, any; <b>when</b>: today, tomorrow, this week, next week, last week, this month, this year, any; <b>kind</b>: test, quiz, homework, project, essay, lab, any; <b>commented</b>: only work a teacher commented on', '“What’s missing in chem?”'], ['<b>class</b>; <b>sort</b>: lowest, highest; <b>show</b>: grade, GPA, scores; <b>letter</b>: A to F, with + and − (B means B+, B and B−)', '“My lowest test scores”'], ['<b>class</b> (required); <b>target</b>: a letter like A− or a percent like 90% (required); <b>assignment</b>: the work it’s for, if named', '“What do I need on the final to get a B in Algebra?”'], ['<b>class</b>; <b>teacher</b>; <b>when</b>: today, this week, any', '“Posts from Ms. Park this week”'], ['<b>teacher</b>; <b>class</b> (that class’s teacher); <b>from</b>: teachers, classmates, anyone; <b>unread</b>', '“Unread messages from teachers”'], ['<b>class</b>; <b>kind</b>: pdf, slides, doc, sheet, image, any; <b>when</b>: today, this week, any', '“Slides from history this week”'], ['<b>page</b> (required): home, grades, assignments, calendar, messages, files, contacts, settings, courses, class; <b>class</b>: to open that class', '“Open my calendar”'], ['<b>text</b> (required): the exact words to look for', '“Mitochondria”']]) + '<p class="sg-fine">Built on IBM Granite 4.0 (Apache 2.0), trained by Averages. Made to run fully on device, and not use our servers. A.I. can make mistakes.</p>')}
+      ${!(st.error || (on && st.blocked)) || !String(SGV.aiModel).startsWith('search') ? '' : grp('On this device', tog('aiOn', 'Almost Intelligent search', st.testing ? 'Checking that this browser can run it…' : st.busy && st.phase ? 'Downloaded. Getting it ready…' : st.busy ? `Downloading… ${pct}% of ${A.mb(st.total)}` : on && st.blocked ? 'Saved on this device, but this browser can\'t run it yet.' : `Our ${V[cur].params || '350M'} parameter model, completely on device and good for asking for data.`, on || st.busy, false, `<span class="sg-app">${ico('ai')}</span>`) +
         (st.busy && !st.testing ? `<div class="sg-row" data-set="aiBar"><div class="av-ai-bar" role="progressbar" aria-label="Downloading A.I. search" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>` : '') +
         // a browser that tested and can't run it (Firefox's WebGPU, for now): the download stays, and it's tested again by
         // itself when the browser updates
         (on && st.blocked && !st.busy ? row('aiBlocked', 'This browser can\'t run A.I. search yet', 'Its graphics support can\'t run the model yet, so search works as before. Try Chrome or Edge. It checks again by itself when this browser updates.', btn('airetest', 'Check again')) :
         st.error && st.error !== 'browser_cant' && !st.busy ? row('aiErr', st.error === 'start_failed' ? 'A.I. search didn\'t start' : 'The download didn\'t finish', esc(AI_ERR[st.error] || 'Check your connection and try again.'), btn('airetry', 'Try again')) : ''),
         pot ? 'Potato mode is on, so A.I. search is hidden in search anything. Turn off Potato mode to use it.' : '')}
-      ${sec('Quality', `<div class="sg-opts" role="group" aria-label="A.I. quality" data-set="aiQ">${[['q4', 'Smaller download. Right almost every time.'], ['q8', 'More accurate, and understands more kinds of questions. Twice the download.']].map(([v, d]) => `<button class="sg-opt" data-seg="aiQ" data-v="${v}" aria-pressed="${cur === v}"${st.busy ? ' aria-disabled="true"' : ''}><b>${V[v].name}</b><small>${A.mb(V[v].bytes)} · ${d}</small></button>`).join('')}</div>`)}
-      ${grp('', row('aiSaved', 'Saved on this device', st.any ? `${A.mb(st.bytes)}. Only one version is kept.` : 'Nothing saved yet.', btn('aidel', 'Delete', st.any && !st.busy ? '' : ' disabled')),
-        'Built on IBM Granite 4.0 (Apache 2.0), trained by Averages. Made to run fully on device, and not use our servers. A.I. can make mistakes.')}`;
+      ${SGV.aiModel ? '' : sec('', `<div class="mc-grp"${AIX.ok ? '' : ' hidden'}><div class="mc-div"><span>Search</span></div><div class="mc-grid" role="group" aria-label="On-device models" data-set="aiQ">${[['q4', 'ai', 'Turns a question into a search of your classes, work and grades.'], ['q8', 'ai', 'The same search, with more ways to sort and filter.']].map(([v, ic, d]) => `<button class="sg-opt mc" data-act="aimodel" data-arg="${v === 'q8' ? 'search8' : 'search'}"><span class="mc-top"><span class="mc-id"><span class="mc-ic${on && cur === v ? ' live' : ''}">${on && cur === v ? '<span class="mc-live"></span>' : ''}<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><mask id="M4"><rect width="24" height="24" fill="#fff"/><rect x="9.4" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/><rect x="12.7" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/></mask><path mask="url(#M4)" fill="currentColor" d="M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2z"/></svg></span><span><b>Almost Intelligent Search${v === 'q8' ? ' 8-bit' : ' 4-bit'}</b><small>Averages</small></span></span><span class="mc-desc">${d}</span><span class="mc-tags"><span class="mc-tag">On device</span><span class="mc-tag line">Function calling</span><span class="mc-tag line">Question-answering</span><span class="mc-tag line">Free</span></span></span><span class="mc-stat"><small>Download</small><b>${A.mb(V[v].bytes)}</b></span><span class="mc-foot">${on && cur === v ? 'In use' : 'Not in use'} · View details ›</span></button>`).join('')}</div>${st.any ? grp('Storage', row('aiSaved', 'Saved on this device', `${A.mb(st.bytes)}. Only one version is kept.`, btn('aidel', 'Delete', !st.busy ? '' : ' disabled'))) : ''}</div><div class="mc-grp"${askOk() ? '' : ' hidden'}><div class="mc-div big"><span>Chat</span></div><div class="mc-grid" role="group" aria-label="Cloud models"><button class="sg-opt mc" data-act="aimodel" data-arg="ask"><span class="mc-top"><span class="mc-id"><span class="mc-ic ph${SGV.askAuth ? ' on' : ''}" aria-hidden="true"></span><span><b>Ask A.I.</b><small>IBM Granite 4.0</small></span></span><span class="mc-desc">Strong at following instructions and calling functions, so it can pull the right posts and work from your classes and summarize them.</span><span class="mc-tags"><span class="mc-tag">Cloud hosted</span><span class="mc-tag line">Text generation</span><span class="mc-tag line">Summarization</span><span class="mc-tag line">RAG</span></span></span><span class="mc-stat"><small>Cost</small><b>Included with Plus</b></span><span class="mc-foot">${SGV.askAuth ? 'In use' : 'Not in use'} · View details ›</span></button></div></div>`)}
+      ${SGV.aiModel !== 'ask' ? '' : '<p class="sg-fine">A.I. can make mistakes.</p>'}`;
     },
 
     // Language (public/js/averages-i18n.js): the app's words in 6 languages, free; Advanced
@@ -4627,14 +5181,56 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return d.tog ? `[data-tog="${d.tog}"]` : d.seg ? `[data-seg="${d.seg}"][data-v="${d.v}"]` : d.accent ? `[data-accent="${d.accent}"]` : d.mode ? `[data-mode="${d.mode}"]` : d.sel ? `[data-sel="${d.sel}"]`
       : d.act ? `[data-act="${d.act}"]${d.app ? `[data-app="${d.app}"]` : ''}${d.plan ? `[data-plan="${d.plan}"]` : ''}` : null;
   }
+  // a model's own page lives at /IS/settings/ai/<name>
+  function aiGo(m, noPush) {
+    const slugs = { search: 'almost-intelligent-search', search8: 'almost-intelligent-search-8-bit', ask: 'ask-ai' };
+    SGV.aiModel = m || null;
+    if (!noPush) { try { history.pushState({ m: SGV.aiModel }, '', '/IS/settings/ai' + (m ? '/' + slugs[m] : '')); } catch (_) {} }
+    if (!window._aiPop) {
+      window._aiPop = 1;
+      addEventListener('popstate', () => { const x = location.pathname.match(/\/IS\/settings\/ai\/([^/]+)\/?$/); aiGo(x ? (Object.keys(slugs).find(k => slugs[k] === x[1]) || null) : null, true); });
+    }
+    sgPane(true);
+  }
+  // while the back button is locked, the top-bar links look locked too: arrow cursor, no highlight
+  (function () {
+    function lockCrumb() {
+      const on = !!document.querySelector('.mc-back:disabled, .mc-back[aria-disabled="true"]');
+      document.body.classList.toggle('crumb-lock', on);
+      document.querySelectorAll('.top .crumb a').forEach(a => { a.style.pointerEvents = on ? 'none' : ''; a.style.cursor = on ? 'default' : ''; a.style.background = on ? 'none' : ''; });
+      const c = document.querySelector('.top .crumb'); if (c) c.style.cursor = on ? 'default' : '';
+    }
+    new MutationObserver(lockCrumb).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
+    lockCrumb();
+  })();
   function sgPane(fresh) {
+    // the top-bar Ask A.I. button is there only while Ask A.I. is authorized and set up
+    // the top-bar button stays hidden while Ask A.I. is still starting up
+    if (window.AvAsk) window.AvAsk.hold(!!SGV.askSetup);
     const s = SEC[SG.sec], k = focusKey(document.activeElement);
-    $('sgPane').innerHTML = `<div class="sg-in${fresh && !calm() ? ' fresh' : ''}"><button class="btn sg-back" data-act="back">${ico('chev-l')}Settings</button>
+    const mdl = s.id === 'ai' && SGV.aiModel;
+    $('sg').classList.toggle('model', !!mdl);
+    const cr = document.querySelector('.top .crumb');
+    if (cr) {
+      cr.innerHTML = mdl ? '<a href="#" data-crumb="set">Settings</a><span class="crumb-sep">/</span><strong data-crumb="ai" style="cursor:pointer">A.I.</strong>' : '<strong>Settings</strong>';
+      if (!cr._w) {
+        cr._w = 1;
+        cr.addEventListener('click', ev => {
+          const l = ev.target.closest('[data-crumb]'); if (!l) return; ev.preventDefault(); if (document.querySelector('.mc-back:disabled')) return;
+          if (l.dataset.crumb === 'ai') aiGo(null);
+          else { SGV.aiModel = null; SGV.open = false; try { history.pushState({}, '', '/IS/settings'); } catch (_) {} sgAll(); }
+        });
+      }
+    }
+    $('sgPane').innerHTML = mdl ? `<div class="sg-in mc-page">${PANES[s.id]()}</div>` : `<div class="sg-in${fresh && !calm() ? ' fresh' : ''}"><button class="btn sg-back" data-act="back">${ico('chev-l')}Settings</button>
       <div class="sg-ph"><div><h2 id="sgTitle">${s.t}</h2><p>${s.d}</p></div></div>${PANES[s.id]()}</div>`;
     avSync(); segSync($('sgPane'), false);
     if (SGV.flip) { const sw = $('sgPane').querySelector(`[data-tog="${SGV.flip}"] .sw`); SGV.flip = null; if (sw && !calm()) { const on = sw.classList.contains('on'); sw.classList.toggle('on', !on); void sw.offsetWidth; sw.classList.toggle('on', on); } }
     if (k) { const n = $('sgPane').querySelector(k); if (n) n.focus({ preventScroll: true }); else if (document.activeElement === document.body) $('sgTitle').focus?.(); }
   }
+  // the version list closes when you click anywhere off it, or press Escape
+  document.addEventListener('click', ev => { if (SGV.aiVerOpen && !ev.target.closest('.mc-vc')) { SGV.aiVerOpen = false; sgPane(); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && SGV.aiVerOpen) { SGV.aiVerOpen = false; sgPane(); } });
   // put each segmented control's pill under the picked option; animate only when you pick something
   function segSync(root, animate) {
     root.querySelectorAll('.sg-seg').forEach(g => {
@@ -5250,11 +5846,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         else toast('Turn on browser notifications first.');
         return;
       }
-      if (k === 'askOn' || k === 'askMsgs') {
-        const A = window.AvAsk, on = k === 'askOn' ? !A.userOn() : !A.msgsOn();
-        if (k === 'askOn') A.setOn(on); else A.setMsgs(on);
-        sgPane(); toast(k === 'askOn' ? (on ? 'Ask A.I. is on' : 'Ask A.I. is off') : (on ? 'Ask A.I. can read your messages' : 'Ask A.I. won\'t read your messages')); return;
-      }
+      if (k === 'askOn' || k === 'askMsgs') { if (k === 'askOn') SGV.askOn = SGV.askOn === false; else SGV.askMsgs = !SGV.askMsgs; SGV.flip = k; sgPane(); return; }
       if (k === 'bgrefresh') {
         // Background refresh: the 30-second check for anything new while Averages is open
         const on = optGet().backgroundRefresh === false; saveOpt('backgroundRefresh', on);
@@ -5326,8 +5918,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (s.getAttribute('aria-disabled') === 'true') { toast(s.dataset.seg === 'openIn' ? `Connect ${APPS[s.dataset.v]} first.` : 'Turn on browser notifications first.'); return; }
       if (s.dataset.seg === 'aiQ') {
         const A = window.AvAI, v = s.dataset.v; if (!A || !AIX.st || AIX.st.busy || AIX.st.v === v) return;
-        if (AIX.st.on && AIX.st.saved) { A.download(v).then(() => toast(`Switched to ${A.VARIANTS[v].name}.`), e => toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.')); }
-        else { try { const o = JSON.parse(localStorage.getItem('averages_ai') || '{}') || {}; o.v = v; localStorage.setItem('averages_ai', JSON.stringify(o)); } catch (_) {} aiStat(); }
+        const nm = x => 'Almost Intelligent Search ' + (x === 'q8' ? '8-bit' : '4-bit'), old = AIX.st.v;
+        const go = () => {
+          if (!(AIX.st.on && AIX.st.saved)) { try { const o = JSON.parse(localStorage.getItem('averages_ai') || '{}') || {}; o.v = v; localStorage.setItem('averages_ai', JSON.stringify(o)); } catch (_) {} }
+          A.download(v).then(() => toast(`Installed ${nm(v)}.`), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
+        };
+        // only one version is kept: installing the other deletes the one on this device, so ask first
+        if (AIX.st.any || AIX.st.saved || AIX.st.on) dlgOpen({ title: 'Replace your current model?', ok: 'Delete and install', danger: true, body: `<p>Only one on device model can be selected at a time. Installing <b>${nm(v)}</b> will uninstall <b>${nm(old)}</b>.</p><p>You can download it again any time.</p>`, onOk: go });
+        else go();
         return;
       }
       if (s.dataset.seg === 'lang') { const L = window.AvI18n; if (L && L.choice !== s.dataset.v) { s.parentElement.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-pressed', b === s)); L.switchTo(s.dataset.v); } return; }   // the logo while the page comes back in the new language; syncs to your other devices
@@ -5348,7 +5946,103 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const md = e.target.closest('[data-mode]'); if (md) { if (md.getAttribute('aria-disabled') === 'true') { toast(FSD.me.incognito ? 'Accounts under 13 stay in Incognito.' : `Incognito turns off sync across devices, so it can't be used with ${PLANS[SG.plan].t}. Cancel it in Plan first.`); return; } setMode(md.dataset.mode); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const k = a.dataset.act;
-    if (k === 'back') { SGV.open = false; sgAll(); const r = $('sgNav').querySelector(`[data-sec="${SG.sec}"]`); if (r) r.focus({ preventScroll: true }); }
+    if (k === 'aimodel') aiGo(a.dataset.arg);
+    else if (k === 'aimodelback') aiGo(null);
+    else if (k === 'askcancel') window.axCancel();
+    else if (k === 'askunauth') dlgOpen({ title: 'Unauthorize Ask A.I.?', body: '<p>Are you sure? Ask A.I. will be removed from the app, and you will need to authorize it again to use it.</p>', ok: 'Unauthorize', danger: true, onOk: () => { SGV.askAuth = false; sgPane(); toast('Ask A.I. is unauthorized.'); } });
+    else if (k === 'aidown') {
+      const A = window.AvAI, st = AIX.st; if (!A || !st) return;
+      const q = SGV.aiModel === 'search8' ? 'q8' : 'q4', to = (SGV.aiVer || {})[q], up = to === A.VARIANTS[q].model, verb = up ? 'Update' : 'Downgrade';
+      dlgOpen({ title: verb + ' to this version?', body: '<p>Are you sure? This replaces the version on this device with <b>' + esc(to) + '</b>. It downloads again (' + A.mb(A.VARIANTS[q].bytes) + ').</p>', ok: verb, danger: !up,
+        onOk: () => { SGV.aiInst = Object.assign(SGV.aiInst || {}, { [q]: to }); A.remove().then(() => A.download(q)).then(() => toast((up ? 'Updated to ' : 'Downgraded to ') + to + '.'), e => { if (e && e.message === 'stopped') return; toast('The download didn\'t finish. Try again.'); }); } });
+    }
+    else if (k === 'aiuninstall') {
+      const A = window.AvAI, st = AIX.st; if (!A || !st) return;
+      dlgOpen({ title: 'Uninstall this model?', body: '<p>Are you sure? This removes the download from this device (' + A.mb(st.bytes || 0) + '). You can download it again any time.</p>', ok: 'Uninstall', danger: true,
+        onOk: () => A.remove().then(() => toast('Uninstalled. A.I. search is off until you download it again.')) });
+    }
+    else if (k === 'aiopts') {
+      const A = window.AvAI, st = AIX.st; if (!A || !st) return;
+      let pick = st.on ? 'off' : 'on';
+      const opt = (id, t, d) => `<button type="button" class="sg-opt" data-dact="${id}" aria-pressed="${pick === id}" style="text-align:left"><b>${t}</b><small>${d}</small></button>`;
+      const d = dlgOpen({ title: 'Options', ok: 'Apply', body: '<div class="sg-opts" role="radiogroup" style="grid-template-columns:1fr">' + (st.on ? opt('off', 'Turn this model off', 'Search stops using it. The download stays on this device, so turning it back on is instant.') : opt('on', 'Turn this model on', 'Search uses it again. It is already on this device.')) + opt('del', 'Delete it', 'Removes the download from this device (' + A.mb(st.bytes || 0) + '). You can download it again any time.') + '</div>',
+        onOk: () => { if (pick === 'del') A.remove().then(() => toast('Deleted. A.I. search is off until you turn it on again.')); else { const on = pick === 'on'; (A.setOn ? A.setOn(on) : Promise.resolve()).then(() => toast(on ? 'A.I. search is on.' : 'A.I. search is off. The download stays on this device.')); } } });
+      d.onAct = (id, el) => { pick = id; el.querySelectorAll('[data-dact]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dact === id)); };
+    }
+    else if (k === 'askauth') {
+      // laid out like a Google sign-in consent: who is asking on the left, what it can read on the right
+      // like a model starting up after its download: the sliding bar for 3 s, then it eases to the end and fills solid
+      window.axCancel = () => { clearTimeout(window.axT1); clearTimeout(window.axT2); SGV.askAuth = false; SGV.askSetup = false; sgPane(); };
+      const axStart = () => {
+        clearTimeout(window.axT1); clearTimeout(window.axT2);
+        window.axT1 = setTimeout(() => {
+          const i = document.querySelector('.mc-bar.ind i'); let w = 0;
+          if (i) {
+            const pb = i.parentNode.getBoundingClientRect(), ib = i.getBoundingClientRect(), bw = pb.width, wd = ib.width, from = ib.left - pb.left, end = bw - wd, dur = 350 + 600 * Math.abs(end - from) / bw;
+            i.style.animation = 'none'; i.style.left = from + 'px'; void i.offsetWidth;
+            i.style.transition = 'left ' + dur + 'ms cubic-bezier(.25, .35, .3, 1)'; i.style.left = end + 'px';
+            setTimeout(() => { i.style.transition = 'left .32s cubic-bezier(.22, 1, .36, 1), width .32s cubic-bezier(.22, 1, .36, 1)'; i.style.left = '0px'; i.style.setProperty('width', bw + 'px', 'important'); }, dur + 260);
+            w = dur + 260 + 320 + 300;
+          }
+          window.axT2 = setTimeout(() => { SGV.askSetup = false; if (SG.sec === 'ai') sgPane(); }, w);
+        }, 3000);
+      };
+      // (not used now) the "is initializing" card from A.I. search (public/js/averages-ai.js)
+      const axCard = () => {
+        const el = document.createElement('div'); el.className = 'av-ai-init'; el.setAttribute('role', 'status');
+        el.innerHTML = '<span class="av-ai-load" aria-hidden="true"></span><span class="tx"><b>Getting it set up for your account</b><small></small><i class="bar"><i></i></i></span>';
+        document.body.appendChild(el);
+        const t0 = Date.now(), est = 3000, fill = el.querySelector('.bar > i'), sm = el.querySelector('small');
+        const paint = () => { const g = Date.now() - t0, left = Math.ceil((est - g) / 1000); sm.textContent = left > 1 ? 'About ' + left + ' s left' : 'Almost there…'; fill.style.width = Math.min(96, g / est * 100).toFixed(1) + '%'; };
+        paint(); const tick = setInterval(paint, 250);
+        setTimeout(() => {
+          clearInterval(tick); el.classList.add('ok'); el.querySelector('b').textContent = 'Ask A.I. is ready'; sm.textContent = 'Ask it anything about your classes in search.'; fill.style.width = '100%';
+          SGV.askSetup = false; if (SG.sec === 'ai') sgPane();
+          setTimeout(() => { el.style.transition = 'opacity .2s ease'; el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2200);
+        }, est);
+      };
+      const AX2 = (R) => {
+        const arrow = '<svg class="ax2-arr" viewBox="0 0 64 12" aria-hidden="true"><path d="M1 6h52" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 3" stroke-linecap="round"/><path d="M54 1.8 59.5 6 54 10.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const shield = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/><path d="m8.6 12 2.4 2.4 4.4-4.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const school = (FSD && FSD.me && FSD.me.school) || 'Averages.io';
+        return '<div class="ax-g"><div class="ax2-hd"><span class="ax2-c"><span class="ax2-mc"></span></span>' + arrow + '<span class="ax2-c"><img src="' + LOGO_SRC + '" alt=""></span></div>'
+          + '<h1 class="ax2-h">Ask A.I. wants to access your account</h1><p class="ax2-sub">' + shield + 'This feature is built and run by Averages.io</p>'
+          + '<div class="ax2-card"><div class="ax2-l"><div class="ax2-top"><span>Permissions this feature will be granted</span><span class="ax2-cnt">1 total</span></div>'
+          + '<div class="ax2-lbl">Required</div><div class="ax2-req"><span class="ax2-chip"><span class="ax2-ti">' + ico('user') + '</span>Your account details</span></div>'
+          + '<div class="ax2-lbl ax2-lbl2"><span>Additional access</span><button type="button" class="ax2-ed" data-dact="all">Select all</button></div>'
+          + '<div class="ax2-list">' + R.map(([ic, t, det]) => '<label class="ax2-r"><span class="ax2-ti">' + ico(ic) + '</span><span class="ax2-t"><b>' + t + '</b><small>' + det + '</small></span><span class="ax-rc"><input type="checkbox"><span class="ax-cb" aria-hidden="true"></span></span></label>').join('') + '</div></div>'
+          + '<div class="ax2-rt"><div class="ax2-acct"><span class="ax-av">' + esc(String(PROFILE.name || '?').charAt(0)) + '</span><span>' + esc(EMAIL || PROFILE.name || '') + '</span></div>'
+          + '<div class="ax2-acct"><span class="ax2-ti">' + ico('binder') + '</span><span>' + esc(school) + '</span></div><div class="ax2-sp"></div>'
+          + '<p class="ax2-trust">Only authorize access if you trust this feature.</p><p class="ax2-fine">You can change this any time in A.I. Settings.</p>'
+          + '<button type="button" class="ax2-ok" data-dact="auth">Authorize</button><button type="button" data-dlg="ok" hidden></button><button type="button" class="ax2-no" data-dlg="no">Cancel</button></div></div>'
+          + '<p class="ax2-ft">By clicking &quot;Authorize&quot; I agree to the Ask A.I. <a class="ax-a" href="https://averages.io/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p></div>';
+      };
+      const R = [['binder', 'Read your courses', 'Class names, periods, teachers and your current grade in each.', 1], ['chart', 'Read your grades', 'Scores, letter grades and category weights.', 1], ['inbox', 'Read your assignments', 'Titles, descriptions, due dates and whether you turned them in.', 1], ['cal', 'Read your calendar', 'Events and due dates on your calendar.', 1], ['folder', 'Read your files and folders', 'File and folder names. Never what is inside them.', 0], ['folder', 'Read your course materials', 'Titles, descriptions and units of what your teachers post, not the files themselves.', 0], ['star', 'Read your GPA and predictions', 'Your GPA and the grades you are on track for.', 0], ['ok', 'Read your turn-ins', 'What you turned in, and when.', 0], ['users', 'Read your teachers and contacts', 'Teacher names, classes and contact details.', 0], ['bell', 'Read updates from your teachers', 'Posts your teachers make in your classes.', 1], ['msg', 'Read your messages', 'Conversations with your teachers.', 0]];
+      const d = dlgOpen({ title: '<span class="ax-top"><img src="' + LOGO_SRC + '" alt="">Authorize Ask A.I.</span>', ok: 'Authorize', body: AX2(R), _old: '<div class="ax-g"><div class="ax-acctc"><span class="ax-av">' + esc(String(PROFILE.name || '?').charAt(0)) + '</span><span class="ax-ai"><b>' + esc(PROFILE.name || 'You') + '</b><small>' + esc(EMAIL || '') + '</small></span></div>'
+        + '<p class="ax-req">Ask A.I. is requesting access to:</p><div class="ax-box">'
+        + R.map(([ic, t, det, on], i) => '<div class="ax-r"><label class="ax-rc"><input id="axr' + i + '" type="checkbox"><span class="ax-cb" aria-hidden="true"></span></label><div class="ax-rt"><button type="button" class="ax-sd" data-dact="sd' + i + '" aria-expanded="false"><span>' + t + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><ul class="ax-dt" hidden><li>' + det + '</li></ul></div></div>').join('')
+        + '</div><p class="ax-p ax-terms">By authorizing, you also agree to the Ask A.I. <a class="ax-a" href="https://averages.io/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a class="ax-a" href="https://averages.io/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>'
+        + '<div class="ax-btns"><button type="button" class="ax-btn" data-dlg="no">Cancel</button><button type="button" class="ax-btn" data-dlg="ok">Authorize</button></div><p class="ax-foot">You can change this any time in A.I. Settings.</p></div>',
+        onOk: () => { if (window.AvAsk) window.AvAsk.setPerms(axBx.map(b => b.checked)); SGV.askAuth = true; SGV.askSetup = true; sgPane(); axStart(); } });
+      const axBx = [...d.el.querySelectorAll('.ax2-r input')], axUp = () => { const n = 1 + axBx.filter(b => b.checked).length, c = d.el.querySelector('.ax2-cnt'), t = d.el.querySelector('[data-dact="all"]'); if (c) c.textContent = n + (n === 1 ? ' permission' : ' total permissions'); if (t) t.textContent = axBx.every(b => b.checked) ? 'Clear all' : 'Select all'; };
+      d.onAct = (id) => {
+        if (id === 'auth') {
+          // the button goes darker while the choice is saved to the account on our servers, then the popup closes
+          const ok = d.el.querySelector('.ax2-ok'); if (ok.classList.contains('wait')) return;
+          ok.classList.add('wait'); ok.textContent = 'Authorizing…'; d.el.querySelector('.ax2-no').disabled = true;
+          setTimeout(() => { const h = d.el.querySelector('[data-dlg="ok"]'); if (h) h.click(); }, 2000);
+          return;
+        }
+        const all = axBx.every(b => b.checked); axBx.forEach(b => { b.checked = !all; }); axUp();
+      };
+      axBx.forEach(b => b.addEventListener('change', axUp)); axUp();
+      
+    }
+    else if (k === 'aiver') { SGV.aiVerOpen = !SGV.aiVerOpen; sgPane(); }
+    else if (k === 'aiverpick') { const q = SGV.aiModel === 'search8' ? 'q8' : 'q4'; SGV.aiVer = SGV.aiVer || {}; SGV.aiVer[q] = a.dataset.arg; SGV.aiVerOpen = false; sgPane(); }
+    else if (k === 'aitab') { SGV.aiTab = a.dataset.arg; sgPane(); }
+    else if (k === 'aicancel') dlgOpen({ title: 'Stop the download?', ok: 'Stop download', danger: true, body: '<p>What has downloaded so far is deleted from this device. You can start it again any time.</p>', onOk: () => { window.AvAI.remove(); } });
+    else if (k === 'back') { SGV.aiModel = null; SGV.open = false; sgAll(); const r = $('sgNav').querySelector(`[data-sec="${SG.sec}"]`); if (r) r.focus({ preventScroll: true }); }
     else if (k === 'startdd') ddOpen(a);
     else if (k === 'profile') editProfile();
     else if (k === 'kbset') kbRecord(a.dataset.arg);

@@ -4,8 +4,8 @@
 //   2. an "Ask A.I." page (the sidebar link, or the window's expand button),
 //   3. the "Ask A.I." row in search anything (public/js/averages-ai.js draws it, this opens it).
 // Nothing is kept: closing the window or leaving the page clears the chat. Free students see none of it.
-// On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and Settings > A.I. has it on.
-// Kept on this device: averages_ask_on ("0" = off), averages_ask_msgs ("1" = may read my messages).
+// On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and it was authorized in Settings > A.I. Models.
+// Kept on this device: averages_ask_on ("1" = authorized in Settings > A.I. Models), averages_ask_perms (what was ticked there).
 (function () {
   'use strict';
   if (window.AvAsk) return;
@@ -16,11 +16,16 @@
 
   // ---------- is it on? ----------
   var ALLOWED = false, KNOWN = false;
-  function userOn() { return LS.get('averages_ask_on') !== '0'; }
+  var HELD = false;   // Settings holds it back while Ask A.I. is still starting up after Authorize
+  function userOn() { return LS.get('averages_ask_on') === '1'; }
   function incog() { try { return !!(window.FSD && window.FSD.me && window.FSD.me.incognito); } catch (e) { return false; } }
-  function on() { return ALLOWED && userOn() && !incog(); }
+  function on() { return ALLOWED && userOn() && !incog() && !HELD; }
   // what this student lets it read; messages only when they turned that on
-  function perms() { return ['courses', 'grades', 'assignments', 'calendar', 'materials', 'gpa'].concat(LS.get('averages_ask_msgs') === '1' ? ['contacts'] : []); }
+  // what the student ticked in Authorize, in the order the list is shown there; the API gets only these
+  var PERM_IDS = ['courses', 'grades', 'assignments', 'calendar', 'files', 'materials', 'gpa', 'turnins', 'contacts'];   // then updates, then messages
+  function ticks() { try { var a = JSON.parse(LS.get('averages_ask_perms') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function perms() { var t = ticks(); return PERM_IDS.filter(function (id, i) { return t[i] === true; }); }
+  function msgsOn() { return ticks()[10] === true; }
   function check() {
     try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000) return Promise.resolve(k.ok); } catch (e) { /* none */ }
     var j = function (p) { return fetch(API + p, { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
@@ -150,7 +155,7 @@
         }
         down();
       }
-      fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text, useMessages: LS.get('averages_ask_msgs') === '1', lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: perms() }) })
+      fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: perms() }) })
         .then(function (r) { return r.json().then(function (j) { return r.ok ? j : { error: (j && j.error) || 'ask_unavailable' }; }, function () { return { error: 'ask_unavailable' }; }); })
         .catch(function () { return { error: 'network' }; })
         .then(finish);
@@ -221,9 +226,9 @@
 
   window.AvAsk = {
     on: on, known: function () { return KNOWN; }, allowed: function () { return ALLOWED && !incog(); }, userOn: userOn,
-    setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); show(); },
-    msgsOn: function () { return LS.get('averages_ask_msgs') === '1'; },
-    setMsgs: function (v) { LS.set('averages_ask_msgs', v ? '1' : '0'); },
+    setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); if (!v) LS.set('averages_ask_perms', '[]'); show(); },
+    hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
+    setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); },
     open: pageOpen, popup: popOpen, ready: function () { return check(); },
   };
   function start() {
