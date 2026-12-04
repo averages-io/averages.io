@@ -324,10 +324,11 @@
           })
           .catch(function () { return { error: 'network' }; });
       };
-      var mine = perms();
-      post(mine).then(function (res) {
+      // (not `mine`: that's this question's chat, which finish() checks before taking the next question)
+      var boxes = perms();
+      post(boxes).then(function (res) {
         // an API from before the Drafts box (Dec 2026) refuses the word: asked again without it, once
-        if (res && res.error === 'invalid_body' && mine.indexOf('drafts') >= 0) return post(mine.filter(function (p) { return p !== 'drafts'; }));
+        if (res && res.error === 'invalid_body' && boxes.indexOf('drafts') >= 0) return post(boxes.filter(function (p) { return p !== 'drafts'; }));
         return res;
       }).then(finish);
     }
