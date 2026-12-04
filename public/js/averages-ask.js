@@ -107,6 +107,8 @@
     not_available_under_13: 'Ask A.I. is off in Incognito mode.',
     not_available_in_demo: 'Ask A.I. isn\'t available in the demo.',
     not_authenticated: 'Sign in again to use Ask A.I.',
+    ask_data_unavailable: 'Ask A.I. couldn\'t read your classes just now. Try again in a moment.',
+    ask_not_configured: 'Ask A.I. isn\'t available right now.',
     invalid_body: 'That question is too long or empty. Try a shorter one.',
     network: 'Couldn\'t reach Averages. Check your connection and try again.',
   };
