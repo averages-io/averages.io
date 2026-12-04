@@ -248,15 +248,51 @@
     // one $ at the top, in its own column: it moves down with the box as the commands scroll by
     return cmds ? '<span class="pr">$</span><span class="cmds">' + body + '</span>' : '<span class="cmds">' + body + '</span>';
   }
-  /** What the API answered each command, as it came: the status and the start of the data, opened for the whole reply. */
+  /** What a reply is, in a few words, from the command it answers: "Listed Courses", "Access denied". */
+  var REPLY_NAMES = [
+    [/^(dir|cat) \/schoology\/users\/\d+\/sections\b/, 'Listed Courses'],
+    [/^(dir|cat) \/schoology\/users\/\d+\/grades\b/, 'Listed Grades'],
+    [/^(dir|cat) \/schoology\/users\/\d+\/events\b/, 'Listed Calendar'],
+    [/^(dir|cat) \/schoology\/users\/\d+$/, 'Read Profile'],
+    [/^cat \/schoology\/sections\/\d+\/assignments\/\d+/, 'Read Assignment'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/assignments\b/, 'Listed Assignments'],
+    [/^cat \/schoology\/sections\/\d+\/documents\/\d+/, 'Read File'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/documents\b/, 'Listed Files'],
+    [/^(dir|cat) \/schoology\/courses\/\d+\/folder\b/, 'Listed Materials'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/grading_categories\b/, 'Listed Grade Categories'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/discussions\b/, 'Listed Discussions'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/enrollments\b/, 'Listed Teachers'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/updates\b/, 'Listed Updates'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/events\b/, 'Listed Calendar'],
+    [/^(dir|cat) \/schoology\/sections\/\d+\/submissions\b/, 'Read Turn-in'],
+    [/^cat \/schoology\/messages\//, 'Read Message'],
+    [/^(dir|cat) \/schoology\/messages\//, 'Listed Messages'],
+    [/^(dir|cat) \/drive\/drafts\b/, 'Listed Drafts'],
+    [/^dir \/ai\/tools\b/, 'Listed Matching Tools'],
+    [/^ls \/ai\/outputs\b/, 'Listed Lookups'],
+    [/^use /, 'Got Access'],
+    [/^grant /, 'Got a Pass'],
+    [/^date\b/, 'Got the Date'],
+    [/^calc\b/, 'Worked It Out'],
+    [/^perms\b/, 'Listed Permissions'],
+  ];
+  function replyName(x) {
+    if (x.status === 403) return 'Access denied';
+    if (x.status === 429) return 'Schoology is busy';
+    if (!(x.status >= 200 && x.status < 300)) return 'Failed';
+    var c = String(x.cmd || '').replace(/^\$\s*/, '');
+    for (var i = 0; i < REPLY_NAMES.length; i++) if (REPLY_NAMES[i][0].test(c)) return REPLY_NAMES[i][1];
+    return 'Done';
+  }
+  /** What the API answered each command: the status and what it was, opened for the whole reply as it came. */
   function repliesHtml(res) {
     if (!res || !res.length) return '';
     return '<div class="ask-rs">' + res.map(function (x) {
       var raw = String(x.body || ''), body = raw;
       try { body = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) { /* not JSON: as it came */ }
       var bad = !(x.status >= 200 && x.status < 300);
-      // the row shows what came back (the data, on one line); the command it answers is in the box above, in the same order
-      return '<details class="ask-rp" title="' + esc(x.cmd) + '"><summary><span class="st' + (bad ? ' bad' : '') + '">' + esc(x.status) + '</span><span class="c">' + esc(raw.replace(/\s+/g, ' ').slice(0, 400)) + '</span></summary><pre>' + esc(body) + '</pre>' +
+      // the row says what came back ("Listed Courses"); open it for the data itself. The command is on hover.
+      return '<details class="ask-rp" title="' + esc(x.cmd) + '"><summary><span class="st' + (bad ? ' bad' : '') + '">' + esc(x.status) + '</span><span class="c">' + esc(t(replyName(x))) + '</span></summary><pre>' + esc(body) + '</pre>' +
         (x.cut ? '<small>' + esc(x.cut.toLocaleString()) + ' ' + esc(t('more characters not shown')) + '</small>' : '') + '</details>';
     }).join('') + '</div>';
   }
