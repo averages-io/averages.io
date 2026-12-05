@@ -2045,7 +2045,9 @@
     seen.ages(updates.map(function (u) { return { kind: 'u', raw: u.id, ago: agoMin(u.when) }; }));
 
     // ---------- profile ----------
-    var prof = window.FSX.lget('averages_profile') || {};
+    // Incognito (under 13, or picked): the default name and photo only
+    var incog = me.incognito; try { incog = incog || localStorage.getItem('averages_account_mode') === 'incognito'; } catch (e) { incog = true; }
+    var prof = incog ? {} : window.FSX.lget('averages_profile') || {};
     var name = (typeof prof.name === 'string' && prof.name.trim()) || (me.name || '').trim() || 'You';
     var photo = typeof prof.photo === 'string' && /^data:image\//.test(prof.photo) ? prof.photo : '';
     var schoolSaved = ((window.FSX.lget('averages_login_school') || {})[me.provider === 'google' ? 'classroom' : 'schoology']) || {};

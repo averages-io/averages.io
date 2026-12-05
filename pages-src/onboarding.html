@@ -1845,18 +1845,23 @@
     const stepTabs = document.querySelectorAll('.step-tab');
     const sections = document.querySelectorAll('.step-section');
     const STEP_ORDER = ['mode', 'theme', 'features', 'profile'];
+    // Incognito (Dec 2026): no Profile step. The name and photo are the defaults (the name from Schoology, the initial),
+    // so Features is the last step and its button finishes.
+    let obIncog = false;
+    const stepOrder = () => (obIncog ? STEP_ORDER.filter(x => x !== 'profile') : STEP_ORDER);
     const progressDots = document.querySelectorAll('.step-progress-dot');
     const progressLabel = document.getElementById('stepProgressLabel');
 
     const panelEl = document.querySelector('.panel');
 
     function goToStep(step) {
+      if (step === 'profile' && obIncog) step = 'features';
       stepTabs.forEach(t => t.classList.toggle('active', t.dataset.step === step));
       sections.forEach(s => s.classList.toggle('active', s.dataset.section === step));
       progressDots.forEach(d => d.classList.toggle('active', d.dataset.stepDot === step));
       if (panelEl) panelEl.classList.toggle('compact', step === 'profile');
-      const stepNum = STEP_ORDER.indexOf(step) + 1;
-      if (progressLabel && stepNum > 0) progressLabel.textContent = `Step ${stepNum} of ${STEP_ORDER.length}`;
+      const stepNum = stepOrder().indexOf(step) + 1;
+      if (progressLabel && stepNum > 0) progressLabel.textContent = `Step ${stepNum} of ${stepOrder().length}`;
 
       // On a narrow viewport the step-nav scrolls horizontally (see .step-nav
       // above). The browser's default click-to-scroll snaps the tab flush to
@@ -1882,7 +1887,7 @@
     stepTabs.forEach(t => t.addEventListener('click', () => goToStep(t.dataset.step)));
 
     document.querySelectorAll('.btn-next').forEach(btn => {
-      btn.addEventListener('click', () => goToStep(btn.dataset.next));
+      btn.addEventListener('click', () => { if (btn.dataset.next === 'profile' && obIncog) submitBtn.click(); else goToStep(btn.dataset.next); });
     });
 
     document.querySelectorAll('.btn-back').forEach(btn => {
@@ -2798,6 +2803,10 @@
     let accountMode = null;
     function setMode(mode) {
       accountMode = mode;
+      obIncog = mode === 'incognito';
+      document.querySelectorAll('.step-tab[data-step="profile"], .step-progress-dot[data-step-dot="profile"]').forEach(el => { el.hidden = obIncog; });
+      document.querySelectorAll('.btn-next[data-next="profile"]').forEach(b => { b.textContent = obIncog ? 'Finish' : 'Next'; });
+      { const cur = document.querySelector('.step-tab.active'); const n = cur ? stepOrder().indexOf(cur.dataset.step) + 1 : 0; if (progressLabel && n > 0) progressLabel.textContent = `Step ${n} of ${stepOrder().length}`; }
       modeButtons.forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
       modeNext.disabled = !mode;
       modeHint.hidden = !!mode;
@@ -3052,21 +3061,22 @@
 
     submitBtn.addEventListener('click', () => {
       if (submitBtn.disabled) return; // already submitting
-      if (!nameInput.value.trim()) {
+      const incogDone = (accountMode || 'incognito') === 'incognito';
+      if (!incogDone && !nameInput.value.trim()) {
         nameError.classList.add('show');
         nameInput.focus();
         return;
       }
       nameError.classList.remove('show');
       const emailVal = emailInput.value.trim();
-      if (emailVal && !isValidEmail(emailVal)) {
+      if (!incogDone && emailVal && !isValidEmail(emailVal)) {
         emailError.textContent = 'Enter a valid email address.';
         emailError.classList.add('show');
         emailInput.focus();
         return;
       }
       emailError.classList.remove('show');
-      if (emailBlocking()) { submitHint.classList.remove('is-hidden'); return; }
+      if (!incogDone && emailBlocking()) { submitHint.classList.remove('is-hidden'); return; }
 
       try {
         const savedMode = accountMode === 'plus' ? 'classic' : (accountMode || 'incognito');
@@ -3083,12 +3093,14 @@
           if (opts.windowType === 'fullscreen') opts.fsTheme = 'is';
           localStorage.setItem('averages_settings_options', JSON.stringify(opts));
         }
-        localStorage.setItem('averages_profile', JSON.stringify({
+        // Incognito: the default name and photo, and no email (it has no Profile step)
+        localStorage.setItem('averages_profile', JSON.stringify(incogDone ? {} : {
           name: nameInput.value.trim(),
           email: emailVal,
           emailVerified: !!emailVal && emailVerified,
           photo: fsChosenPhoto,
         }));
+        if (incogDone) { try { ['averages_profile_name', 'fsmock_profile2'].forEach(k => localStorage.removeItem(k)); } catch (e) {} }
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
         if (accent) {
           const themesOn = !!(window.AveragesFeatures && window.AveragesFeatures.on('windowed-themes'));
@@ -3147,7 +3159,8 @@
       const allowed = () => !!(window.AveragesFeatures && window.AveragesFeatures.on('fullscreen'));
       const FS_DRAFT = 'averages_onboard_fs';
       const WIN_PICKED = 'averages_onboard_win';   // they went back to Windowed: don't open Fullscreen for them again
-      const STEPS = [['mode', 'Mode'], ['look', 'Look'], ['apps', 'Apps'], ['you', 'You']];
+      const ALL_STEPS = [['mode', 'Mode'], ['look', 'Look'], ['apps', 'Apps'], ['you', 'You']];
+      const STEPS = () => (obIncog ? ALL_STEPS.filter(x => x[0] !== 'you') : ALL_STEPS);   // Incognito: no You step
       const TO_LIVE = { mode: 'mode', look: 'theme', apps: 'features', you: 'profile' };
       const FROM_LIVE = { mode: 'mode', theme: 'look', features: 'apps', profile: 'you' };
       const ACCENTS = [['punch', 'Punch', '#b8352f'], ['blue', 'Blue', '#2f5fb3'], ['green', 'Green', '#2e7d4f'], ['plum', 'Plum', '#7a3fa0'],
@@ -3164,17 +3177,17 @@
       let accentBefore = null;
 
       function toast(text) { const t = $('fsToast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
-      const idx = s => STEPS.findIndex(x => x[0] === s);
+      const idx = s => STEPS().findIndex(x => x[0] === s);
 
       // ---------- the steps across the top ----------
       function stepsDraw() {
         const cur = idx(step), done = step === 'done';
-        $('fsSteps').innerHTML = STEPS.map(([k, t], i) => {
+        $('fsSteps').innerHTML = STEPS().map(([k, t], i) => {
           const st = done || i < cur ? 'done' : i === cur ? 'now' : '';
           const can = seen.includes(k) && !done && i !== cur && (k === 'mode' || !!accountMode);
           return `<li class="${st}"${i === cur ? ' aria-current="step"' : ''}><button class="ob-seg" type="button" data-fs-to="${k}"${can ? '' : ' disabled'} aria-label="Step ${i + 1}, ${t}${st === 'done' ? ', done' : st === 'now' ? ', you are here' : ''}" title="${t}"><i></i></button></li>`;
         }).join('');
-        $('fsCount').innerHTML = done ? '<b>All done</b>' : `Step ${cur + 1} of ${STEPS.length}<span aria-hidden="true">·</span><b>${STEPS[cur][1]}</b>`;
+        $('fsCount').innerHTML = done ? '<b>All done</b>' : `Step ${cur + 1} of ${STEPS().length}<span aria-hidden="true">·</span><b>${STEPS()[cur][1]}</b>`;
       }
 
       // ---------- 1. mode (the cards above decide what's offered) ----------
@@ -3413,13 +3426,13 @@
 
       // ---------- moving between steps ----------
       function navDraw() {
-        const last = step === 'you';
+        const last = step === STEPS()[STEPS().length - 1][0], you = step === 'you';
         $('fsNav').hidden = step === 'done';
         $('fsBack').hidden = step === 'mode';
         const need = step === 'mode' && !accountMode;
         const next = $('fsNext');
         if (!finishing) { next.innerHTML = last ? `Finish${ico('ok')}` : `Next${ico('chev-r')}`; next.disabled = need; }
-        const em = emailInput.value.trim(), waitEmail = last && !!em && !verified;
+        const em = emailInput.value.trim(), waitEmail = you && !!em && !verified;
         next.classList.toggle('wait', waitEmail && !finishing);
         $('fsHint').classList.remove('bad');
         $('fsHint').textContent = need ? 'Pick one to continue.' : step === 'apps' ? 'You can skip these and connect later.' : '';
@@ -3427,6 +3440,7 @@
       function draw(s) { if (s === 'mode') modesDraw(); else if (s === 'look') lookDraw(); else if (s === 'apps') appsDraw(); else if (s === 'you') youDraw(); else if (s === 'done') doneDraw(); }
       function go(s, focus = true) {
         if (s !== 'mode' && s !== 'done' && !accountMode) s = 'mode';
+        if (s === 'you' && obIncog) s = 'apps';   // Incognito has no You step
         step = s;
         if (!seen.includes(s) && s !== 'done') seen.push(s);
         if (TO_LIVE[s]) goToStep(TO_LIVE[s]);   // keeps the page's own step (and its draft) in step
@@ -3440,11 +3454,17 @@
         if (focus) { const h = view.querySelector(`.ob-step[data-fs-step="${s}"] h1`); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
       }
       $('fsSteps').addEventListener('click', e => { const b = e.target.closest('[data-fs-to]'); if (b && !b.disabled) go(b.dataset.fsTo); });
-      $('fsBack').addEventListener('click', () => go(STEPS[Math.max(0, idx(step) - 1)][0]));
+      $('fsBack').addEventListener('click', () => go(STEPS()[Math.max(0, idx(step) - 1)][0]));
       $('fsNext').addEventListener('click', () => {
         if (finishing) return;
         if (step === 'mode' && !accountMode) return;
-        if (step !== 'you') { go(STEPS[idx(step) + 1][0]); return; }
+        const last = STEPS()[STEPS().length - 1][0];
+        if (step !== last) { go(STEPS()[idx(step) + 1][0]); return; }
+        if (last !== 'you') {   // Incognito: Apps is the last step; the default name and photo
+          finishing = true; const nx = $('fsNext'); nx.disabled = true; nx.textContent = 'Finishing…'; $('fsBack').disabled = true;
+          try { sessionStorage.removeItem(FS_DRAFT); } catch (e) {}
+          submitBtn.click(); return;
+        }
         if (!nameInput.value.trim()) { $('fsName').classList.add('bad'); const m = $('fsNameMsg'); m.textContent = 'Add your first name.'; m.classList.add('bad'); $('fsName').focus(); return; }
         const em = emailInput.value.trim();
         if (em && !emailOk(em)) { $('fsEmail').classList.add('bad'); const m = $('fsEmailMsg'); m.textContent = "That doesn't look like an email address yet."; m.classList.add('bad'); $('fsEmail').focus(); return; }
@@ -3461,7 +3481,7 @@
       function doneDraw() {
         const ok = $('fsOk'); ok.classList.remove('ob-pop'); if (!calm()) { void ok.offsetWidth; ok.classList.add('ob-pop'); }
         const checkout = accountMode === 'plus' && !(billingStatus && billingStatus.plus);
-        $('fsDoneP').textContent = checkout ? 'Taking you to Plus checkout next.' : `Welcome to Averages, ${nameInput.value.trim()}. Taking you to Home.`;
+        $('fsDoneP').textContent = checkout ? 'Taking you to Plus checkout next.' : (obIncog || !nameInput.value.trim() ? 'Welcome to Averages. Taking you to Home.' : `Welcome to Averages, ${nameInput.value.trim()}. Taking you to Home.`);
         const modeName = { incognito: 'Incognito', classic: 'Classic', plus: 'Plus' }[accountMode] || 'Incognito';
         const th = currentTheme();
         const apps = [...document.querySelectorAll('#integrationsCategory .integ-status.on')].length;
@@ -3489,7 +3509,7 @@
         if (opts.seen) seen = opts.seen;
         const live = (document.querySelector('.step-tab.active') || {}).dataset;
         const s = opts.step || FROM_LIVE[live && live.step] || 'look';
-        STEPS.slice(0, Math.max(0, idx(s)) + 1).forEach(([k]) => { if (!seen.includes(k)) seen.push(k); });
+        STEPS().slice(0, Math.max(0, idx(s)) + 1).forEach(([k]) => { if (!seen.includes(k)) seen.push(k); });
         go(s, opts.focus !== false);
         return true;
       }
@@ -3537,8 +3557,8 @@
         if (!d || typeof d !== 'object') return;
         if (d.theme === 'auto') setTheme('auto'); else if (d.theme === 'light' || d.theme === 'dark') theme = d.theme;
         if (typeof d.photo === 'string' && /^data:image\/(png|jpe?g|webp);base64,/.test(d.photo)) { photo = d.photo; fsChosenPhoto = d.photo; }
-        if (d.on && STEPS.some(x => x[0] === d.step)) {
-          enter({ step: d.step, seen: Array.isArray(d.seen) ? d.seen.filter(k => STEPS.some(x => x[0] === k)) : undefined, focus: false });
+        if (d.on && STEPS().some(x => x[0] === d.step)) {
+          enter({ step: d.step, seen: Array.isArray(d.seen) ? d.seen.filter(k => STEPS().some(x => x[0] === k)) : undefined, focus: false });
           const hex = /^#[0-9a-f]{6}$/i;
           if (typeof d.accentBefore === 'string' && hex.test(d.accentBefore)) accentBefore = d.accentBefore;
           if (on && typeof d.accent === 'string' && ACCENTS.some(x => x[2] === d.accent.toLowerCase())) { applyAccent(d.accent.toLowerCase()); draw(step); }

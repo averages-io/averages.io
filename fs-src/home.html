@@ -2369,7 +2369,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   if (store.get('fsmock_potato') === true) document.body.classList.add('potato-mode');
 
   // ---------- sample data (mock only) ----------
-  const PROFILE = Object.assign({ name: FSD.me.name, photo: FSD.me.photo }, store.get('fsmock_profile2') || {});
+  // Incognito: the default name and photo, locked
+  const PROF_LOCKED = !!FSD.me.incognito || (() => { try { return localStorage.getItem('averages_account_mode') === 'incognito'; } catch (_) { return false; } })();
+  const PROFILE = Object.assign({ name: FSD.me.name, photo: FSD.me.photo }, PROF_LOCKED ? {} : store.get('fsmock_profile2') || {});
   const firstName = () => (PROFILE.name.trim().split(/\s+/)[0] || 'there');
 
   // Subject table and Twemoji SVGs, copied from pages-src/courses.html (Twemoji: CC-BY 4.0, see THIRD-PARTY-NOTICES)
@@ -3702,7 +3704,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       return { label: 'Profile and settings', html:
         `<div class="pv"><span class="av-wrap"><span class="av" data-av></span></span><span class="t" style="min-width:0"><b style="display:block;font-weight:800">${esc(PROFILE.name)}</b><small style="color:var(--muted);font-weight:600">${esc(FSD.me.school || FSD.me.email || 'Schoology')}</small></span></div>
         <div class="hr"></div>
-        ${mi({ attrs: 'data-go="profile"', lead: ico('user'), t: 'Edit profile', sub: 'Name and photo' })}
+        ${PROF_LOCKED ? mi({ attrs: 'disabled aria-disabled="true"', lead: ico('user'), t: 'Edit profile', sub: 'Locked in Incognito' }) : mi({ attrs: 'data-go="profile"', lead: ico('user'), t: 'Edit profile', sub: 'Name and photo' })}
         ${mi({ attrs: 'data-go="customize"', lead: ico('sliders'), t: 'Customize Home', sub: 'Choose which sections show' })}
         ${mi({ attrs: `data-act="potato" role="switch" aria-checked="${potato}"`, lead: ico('bolt'), t: 'Potato mode', sub: 'System font, no animation', end: `<span class="sw${potato ? ' on' : ''}"></span>` })}
         <div class="hr"></div>

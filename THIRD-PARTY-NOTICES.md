@@ -48,8 +48,9 @@ SOFTWARE.
 
 ## Twemoji graphics
 
-The emoji icons in the app (for example on course pages, Materials and
-Messages) are Twemoji graphics, embedded as inline SVG in `pages-src/`.
+The emoji icons in the app (for example on course pages, Materials, Messages
+and in Ask A.I.'s answers) are Twemoji graphics, embedded as inline SVG in
+`pages-src/`, `fs-src/` and `public/js/` (`averages-ask.js`, `averages-note.js`).
 
 Copyright 2019 Twitter, Inc and other contributors.
 Copyright 2024 Twemoji contributors (https://github.com/jdecked/twemoji).
@@ -227,6 +228,14 @@ student's device. Downloaded only when the student turns it on.
   via the `naughty-words` npm package, minus our allowlist. **CC-BY-4.0**.
 - `constrain.mjs` and `safety.mjs` are our own (written for the model's training), under this project's license.
 - The A.I. mascot ("A buddy", `public/brand/ai-mascot.svg`) is our own.
+
+---
+
+## Ask A.I.
+
+Ask A.I. (`public/js/averages-ask.js`, 2026-12) runs on our server, not in the app: the A.I. models it uses (IBM
+Granite 4.0 H Micro, Apache-2.0, and BGE-M3, MIT) run on Cloudflare Workers AI and are credited in the API's
+`THIRD-PARTY-NOTICES.md`. The app redistributes none of their files.
 
 ---
 

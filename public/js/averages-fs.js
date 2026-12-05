@@ -103,7 +103,13 @@
   put('fsset', JSON.stringify(fsset));
   put('fsmock_potato', JSON.stringify(opts.potatoMode === true));
   var prof = json('averages_profile') || {};
-  var name = (typeof prof.name === 'string' && prof.name.trim()) || (get('averages_profile_name') || '').trim();
+  // Incognito (Dec 2026): the name and photo are the defaults (the name from Schoology, the initial) and can't be changed,
+  // so a name or photo set before is cleared here, on every page, before any page reads it
+  if (mode === 'incognito') {
+    if (prof.name !== undefined || prof.photo !== undefined) { delete prof.name; delete prof.photo; put('averages_profile', JSON.stringify(prof)); }
+    drop('averages_profile_name'); drop('fsmock_profile2');
+  }
+  var name = mode === 'incognito' ? '' : (typeof prof.name === 'string' && prof.name.trim()) || (get('averages_profile_name') || '').trim();
   if (name) {
     var photo = typeof prof.photo === 'string' && /^data:image\//.test(prof.photo) ? prof.photo : '';
     put('fsmock_profile2', JSON.stringify({ name: name, photo: photo }));
