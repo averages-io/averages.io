@@ -5,6 +5,7 @@
 //   3. the "Ask A.I." row in search anything (public/js/averages-ai.js draws it, this opens it).
 // Nothing is kept: closing the window or leaving the page clears the chat. Free students see none of it.
 // On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and it was authorized in Settings > A.I. Models.
+// Incognito (under 13, or picked in Settings): never on, and its choice is deleted from our servers, since Incognito stores nothing.
 // Kept by the API (GET/PUT /ai/perms: each question's pass is for only these), with a copy on this device and in the account's
 // Sync Across Devices copy (settings.askAi): averages_ask_on ("1" = authorized in Settings > A.I. Models), averages_ask_perms
 // (what was ticked there).
@@ -17,10 +18,11 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   // ---------- is it on? ----------
-  var ALLOWED = false, KNOWN = false;
+  var ALLOWED = false, KNOWN = false, FEAT = false;   // FEAT: the `ai-ask` switch is on (Settings shows Ask A.I. as Unavailable in Incognito)
   var HELD = false;   // Settings holds it back while Ask A.I. is still starting up after Authorize
   function userOn() { return LS.get('averages_ask_on') === '1'; }
-  function incog() { try { return !!(window.FSD && window.FSD.me && window.FSD.me.incognito); } catch (e) { return false; } }
+  // under 13 (sealed into the sign-in), or Incognito picked in Settings (kept on this device only)
+  function incog() { try { return !!(window.FSD && window.FSD.me && window.FSD.me.incognito) || LS.get('averages_account_mode') === 'incognito'; } catch (e) { return false; } }
   function on() { return ALLOWED && userOn() && !incog() && !HELD; }
   // what this student lets it read; messages only when they turned that on
   // what the student ticked in Authorize, in the order the list is shown there; the API gets only these
@@ -31,12 +33,13 @@
   function who() { try { return String((window.FSD && window.FSD.me && window.FSD.me.uid) || ''); } catch (e) { return ''; } }
   // kept 10 minutes in this tab, for this account only; a failed or signed-out answer is never kept
   function check() {
-    try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000 && k.who === who()) return Promise.resolve(k.ok); } catch (e) { /* none */ }
+    try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000 && k.who === who() && typeof k.feat === 'boolean') { FEAT = k.feat; return Promise.resolve(k.ok); } } catch (e) { /* none */ }
     var j = function (p) { return fetch(API + p, { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
     return Promise.all([j('/config/features'), j('/billing/status')]).then(function (r) {
       var f = r[0] && r[0].features, b = r[1];
-      var ok = !!(f && f['ai-ask'] && b && (b.plus === true || b.enabled === false));
-      if (r[0] && r[1]) try { sessionStorage.setItem('averages_ask_ok', JSON.stringify({ ok: ok, at: Date.now(), who: who() })); } catch (e) { /* storage off */ }
+      FEAT = !!(f && f['ai-ask']);
+      var ok = !!(FEAT && b && (b.plus === true || b.enabled === false));
+      if (r[0] && r[1]) try { sessionStorage.setItem('averages_ask_ok', JSON.stringify({ ok: ok, feat: FEAT, at: Date.now(), who: who() })); } catch (e) { /* storage off */ }
       return ok;
     });
   }
@@ -560,12 +563,22 @@
 
   window.AvAsk = {
     on: on, known: function () { return KNOWN; }, allowed: function () { return ALLOWED && !incog(); }, userOn: userOn,
+    incognito: incog, featureOn: function () { return FEAT; }, forget: forget,
     setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); if (!v) LS.set('averages_ask_perms', '[]'); show(); synced(); },
     hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
     setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); synced(); },
     open: pageOpen, popup: popOpen, ready: function () { return check(); },
   };
+  // Incognito stores nothing on our servers: delete Ask A.I.'s choice there (once a device, until it's back in Classic) and here
+  function forget() {
+    LS.set('averages_ask_on', '0'); LS.set('averages_ask_perms', '[]');
+    try { sessionStorage.removeItem('averages_ask_ok'); } catch (e) { /* storage off */ }
+    return fetch(API + '/ai/perms', { method: 'DELETE', credentials: 'include', headers: { 'content-type': 'application/json' } })
+      .then(function (r) { if (r.ok) LS.set('averages_ask_gone', '1'); return r.ok; }).catch(function () { return false; });
+  }
   function start() {
+    if (incog()) { if (LS.get('averages_ask_gone') !== '1') forget(); }
+    else if (LS.get('averages_ask_gone')) { try { localStorage.removeItem('averages_ask_gone'); } catch (e) { /* storage off */ } }
     build();
     check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); });
     window.addEventListener('fs:ready', show);
