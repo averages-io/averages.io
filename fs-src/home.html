@@ -3114,6 +3114,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   function saveShortcuts() { store.set('fsmock_shortcuts2', state.scRows); renderChips(); }
+  // rows read back from the editor leave out a hidden Ask A.I. (it's off): put it back where it was
+  function keepHidden(rows) {
+    if (askOn() || rows.flat().includes('ask')) return rows;
+    state.scRows.forEach((r, i) => { const k = r.indexOf('ask'); if (k >= 0 && rows[i] && rows[i].length < rowMax(i)) rows[i].splice(Math.min(k, rows[i].length), 0, 'ask'); });
+    return rows;
+  }
   // Ask A.I. turned on or off (here, or synced from another device): its shortcut shows or hides with it
   window.addEventListener('askai:state', () => { askShortcutOnce(); renderChips(); });
   // Drag and drop for the shortcut list. Mouse drags from anywhere on a row; touch drags from the grip so the list can still scroll.
@@ -3133,7 +3139,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       movers().forEach(r => { if (r.classList.contains('dragging') || !before.has(r)) return; const d = before.get(r) - r.getBoundingClientRect().top; if (d) r.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.22, .61, .36, 1)' }); });
     };
     const counts = () => lists.forEach((l, i) => { const c = box.querySelector(`.sc-count[data-row="${i}"]`); if (c) c.textContent = `Row ${i + 1} · ${rows(l).length} of ${rowMax(i)}`; });
-    const commit = () => { if (opts.commit) { opts.commit(lists.map(l => rows(l).map(r => r.dataset.id))); return; } state.scRows = lists.map(l => rows(l).map(r => r.dataset.id)); saveShortcuts(); counts(); };
+    const commit = () => { if (opts.commit) { opts.commit(lists.map(l => rows(l).map(r => r.dataset.id))); return; } state.scRows = keepHidden(lists.map(l => rows(l).map(r => r.dataset.id))); saveShortcuts(); counts(); };
     const room = (l, row) => l === row.parentNode || opts.commit || rows(l).length < rowMax(lists.indexOf(l));
     rows().forEach(row => {
       row.addEventListener('pointerdown', e => {
@@ -3773,11 +3779,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         } };
     },
     shortcuts(from) {
-      const nRows = state.scRows.length, total = scFlat().length, full = state.scRows.every((r, i) => r.length >= rowMax(i));
+      // Ask A.I. is left out while it's off, as in the bar under search (it keeps its place for when it's back)
+      const nRows = state.scRows.length, total = scFlat().filter(scShown).length, full = state.scRows.every((r, i) => r.length >= rowMax(i));
       const lead = s => s.cls ? badge(s.cls) : ico(s.icon);
       const item = s => `<div class="sc-row on" data-id="${s.id}"><button class="grip" aria-label="Move ${esc(s.label)}. Use the up and down arrow keys." title="Drag to reorder">${ico('grip')}</button>${lead(s)}<b>${esc(s.label)}</b>
           <button class="scx" data-act="sctoggle" data-arg="${s.id}" aria-label="Remove ${esc(s.label)}">${ico('x')}</button></div>`;
-      const lists = state.scRows.map((r, ri) => `<div class="sc-rowh"><span class="lbl sc-count" data-row="${ri}">Row ${ri + 1} · ${r.length} of ${rowMax(ri)}</span>${ri ? `<button class="sc-rowx" data-act="scrowdel" data-arg="${ri}">Remove row</button>` : ''}</div>
+      const lists = state.scRows.map(r => r.filter(scShown)).map((r, ri) => `<div class="sc-rowh"><span class="lbl sc-count" data-row="${ri}">Row ${ri + 1} · ${r.length} of ${rowMax(ri)}</span>${ri ? `<button class="sc-rowx" data-act="scrowdel" data-arg="${ri}">Remove row</button>` : ''}</div>
         <div class="sc-on" data-row="${ri}">${r.map(id => item(scOf(id))).join('')}<div class="sc-empty">${ri ? 'Drag shortcuts here, or add one below' : 'No shortcuts yet. Add some from the list below.'}</div></div>`).join('');
       const groups = SC_GROUPS.map(([g, name]) => {
         const items = scAll().filter(s => s.g === g && !scFlat().includes(s.id));
