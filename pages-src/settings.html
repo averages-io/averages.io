@@ -3989,11 +3989,17 @@
     }
 
     const AVERAGES_PROFILE_KEY = 'averages_profile';
+    // Incognito: the default name and photo, no email, and none of them can be changed
+    const PROF_LOCKED = (() => { const I = window.__AVERAGES_INCOGNITO__; if (I && I.on) return true; try { return localStorage.getItem('averages_account_mode') === 'incognito'; } catch { return false; } })();
     function loadProfileState() {
       const defaults = { name: '', email: '', emailVerified: false, photo: null };
       try {
         const raw = localStorage.getItem(AVERAGES_PROFILE_KEY);
-        if (raw) return Object.assign(defaults, JSON.parse(raw));
+        if (raw) {
+          const saved = JSON.parse(raw) || {};
+          if (PROF_LOCKED) { delete saved.name; delete saved.email; delete saved.emailVerified; delete saved.photo; }
+          return Object.assign(defaults, saved);
+        }
       } catch {}
       return defaults;
     }
@@ -4045,9 +4051,14 @@
         profileCardEmail.classList.remove('empty');
         profileCardVerifyNote.hidden = profileState.emailVerified;
       } else {
-        profileCardEmail.textContent = 'No email added';
+        profileCardEmail.textContent = PROF_LOCKED ? 'No email in Incognito' : 'No email added';
         profileCardEmail.classList.add('empty');
         profileCardVerifyNote.hidden = true;
+      }
+      if (PROF_LOCKED) {
+        const b = document.getElementById('profileEditBtn');
+        b.disabled = true; b.setAttribute('aria-disabled', 'true'); b.textContent = 'Locked in Incognito';
+        b.title = 'Your name and photo are the defaults in Incognito mode, and there is no email';
       }
       renderAvatarBubble(profileCardAvatar, profileState.photo, profileState.name);
       renderAvatarBubble(profileBtn, profileState.photo, profileState.name); // top-right corner, same photo
@@ -4064,6 +4075,7 @@
     let editingPhoto = null; // staged in the modal, only committed to profileState on Save
 
     function openProfileEditor(focusEmail) {
+      if (PROF_LOCKED) return;
       profileEditNameInput.value = profileState.name;
       profileEditEmailInput.value = profileState.email;
       profileEditEmailError.hidden = true;
@@ -4438,6 +4450,7 @@
       finally { emailVerifyConfirm.disabled = emailVerifyCode.value.length !== 6; emailVerifyCode.disabled = false; emailVerifyConfirm.textContent = 'Verify'; }
     }
     function openEmailVerifyModal() {
+      if (PROF_LOCKED) return;
       emailVerifyAddress.textContent = profileState.email;
       evSent = false; emailVerifyResend.textContent = 'Send verification code';
       emailVerifyCode.value = ''; emailVerifyCode.disabled = true; emailVerifyConfirm.disabled = true; evSay('');
@@ -5257,6 +5270,9 @@
         }
         try {
           localStorage.setItem('averages_account_mode', 'incognito');
+          { const p = JSON.parse(localStorage.getItem('averages_profile') || '{}') || {}; delete p.name; delete p.email; delete p.emailVerified; delete p.photo; localStorage.setItem('averages_profile', JSON.stringify(p)); }
+          localStorage.removeItem('averages_profile_name');
+          localStorage.removeItem('fsmock_profile2');
           localStorage.removeItem('averages_cloud_accounts');
           localStorage.removeItem('averages_drive_drafts');
           localStorage.removeItem('averages_drive_opened');

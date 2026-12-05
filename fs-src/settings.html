@@ -4910,7 +4910,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function sgNav() {
     const q = SGV.q;
     if (!q) { $('sgNav').innerHTML = SECS.filter(secOn).map(s => `<button class="sg-nr${s.id === 'plan' ? ' sg-nsep' : ''}" data-sec="${s.id}"${SG.sec === s.id ? ' aria-current="true"' : ''}>${tile(s)}<span class="tx"><b>${s.t}</b><small>${summary(s.id)}</small></span>${ico('chev-r', 'i chev')}</button>`).join(''); return; }
-    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
+    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
     $('sgNav').innerHTML = hits.length ? `<p class="sg-lbl">${hits.length} ${hits.length === 1 ? 'setting' : 'settings'}</p>` + hits.map(x => `<button class="sg-nr" data-go="${x.s}|${x.id}">${tile(SEC[x.s])}<span class="tx"><b>${cmark(x.t, q)}</b><small>${SEC[x.s].t}</small></span>${ico('chev-r', 'i chev')}</button>`).join('')
       : `<div class="sg-none"><b>No settings match</b>Try a word like "dark", "Canva" or "block".</div>`;
   }
@@ -5682,7 +5682,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         Promise.all([del('/sync/settings'), del('/ai/perms'), del('/canva/connection'), del('/calendar'), window.AveragesPush ? window.AveragesPush.disable().catch(() => {}) : null,
           FST.disconnect('drive').catch(() => {}), FST.disconnect('onedrive').catch(() => {})]).then(() => {
           saveOpt('syncAcrossDevices', false);
-          try { ['averages_cloud_accounts', 'averages_drive_drafts', 'averages_drive_opened', 'averages_calendar_on', 'averages_calendar_touched', 'averages_sync_meta'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('averages_ask_on', '0'); localStorage.setItem('averages_ask_perms', '[]'); ['fsmock_profile2', 'averages_profile_name'].forEach(k => localStorage.removeItem(k)); { const p = store.get('averages_profile') || {}; delete p.name; delete p.photo; store.set('averages_profile', p); } sessionStorage.removeItem('averages_cloud_tokens'); sessionStorage.removeItem('averages_ask_ok'); localStorage.setItem('averages_account_mode', 'incognito'); } catch (_) {}
+          try { ['averages_cloud_accounts', 'averages_drive_drafts', 'averages_drive_opened', 'averages_calendar_on', 'averages_calendar_touched', 'averages_sync_meta'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('averages_ask_on', '0'); localStorage.setItem('averages_ask_perms', '[]'); ['fsmock_profile2', 'averages_profile_name'].forEach(k => localStorage.removeItem(k)); { const p = store.get('averages_profile') || {}; delete p.name; delete p.photo; delete p.email; delete p.emailVerified; store.set('averages_profile', p); } sessionStorage.removeItem('averages_cloud_tokens'); sessionStorage.removeItem('averages_ask_ok'); localStorage.setItem('averages_account_mode', 'incognito'); } catch (_) {}
           location.reload();
         });
       } });
@@ -6019,7 +6019,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'profile') { if (!PROF_LOCKED) editProfile(); }
     else if (k === 'kbset') kbRecord(a.dataset.arg);
     else if (k === 'kbreset') { if (window.AveragesShortcuts) window.AveragesShortcuts.set(a.dataset.arg, null); sgPane(); toast('Back to the usual keys.'); }
-    else if (k === 'avemail') editEmail();
+    else if (k === 'avemail') { if (!incog()) editEmail(); }
     else if (k === 'signout') {
       a.outerHTML = `<div class="sg-soc" role="group" aria-label="Sign out"><span class="t"><b>Sign out of Averages.io?</b><small>You can sign back in with Schoology any time.</small></span><button class="btn" data-act="socancel">Cancel</button><button class="btn sg-soyes" data-act="soyes">Sign out</button></div>`;
       document.querySelector('.sg-soc [data-act="socancel"]').focus({ preventScroll: true });
@@ -6199,7 +6199,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   if (FSX.q.get('billing') === 'success') toast('Welcome to Averages Plus.');
 
   // search anything: every setting
-  window.CMDK_HERE = q => ({ label: 'Settings', rows: IDX.filter(x => chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t)).map(x => ({ key: x.s + '|' + x.id, lead: tile(SEC[x.s]), t: cmark(x.t, q), sub: SEC[x.s].t })) });
+  window.CMDK_HERE = q => ({ label: 'Settings', rows: IDX.filter(x => (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t)).map(x => ({ key: x.s + '|' + x.id, lead: tile(SEC[x.s]), t: cmark(x.t, q), sub: SEC[x.s].t })) });
   window.CMDK_GO = key => { const [s, id] = key.split('|'); go(s, id); };
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====
    The tilt, nudge and overlap come from the item's text, so a sticker lands the same way every time the list redraws.
