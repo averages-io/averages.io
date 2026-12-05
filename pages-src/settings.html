@@ -4133,6 +4133,8 @@
       profileState.photo = editingPhoto;
       profileState.email = email;
       if (emailChanged) profileState.emailVerified = false; // a new/changed address always needs re-verifying
+      // the verified copy kept for account updates goes too; verifying the new one keeps that one instead
+      if (emailChanged) fetch(averagesApiBase() + '/email', { method: 'DELETE', credentials: 'include' }).catch(() => {});
       renderProfileCard();
       closeProfileEditor();
       if (email && !profileState.emailVerified) openEmailVerifyModal();
@@ -5263,6 +5265,7 @@
           // Canva: tokens and Drafts list deleted on our server (designs stay in Canva).
           try { await fetch(averagesApiBase() + '/canva/connection', { method: 'DELETE', credentials: 'include' }); } catch {}
           try { await fetch(averagesApiBase() + '/calendar', { method: 'DELETE', credentials: 'include' }); } catch {}
+          try { await fetch(averagesApiBase() + '/email', { method: 'DELETE', credentials: 'include' }); } catch {}
           try { localStorage.removeItem('averages_calendar_on'); localStorage.removeItem('averages_calendar_touched'); } catch {}
           // Google Drive / OneDrive: forgotten here (and Google's access withdrawn).
           const C = window.AveragesCloud;
