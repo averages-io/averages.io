@@ -98,6 +98,8 @@
     // a line of a list our code made: the item, linked, and its class / due date / score under it
     '.ask-li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;padding:8px 12px;border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none}',
     '.ask-li + .ask-li{margin-top:-4px}',
+    'button.ask-li{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}.ask-li.ask-ex b{text-decoration:none}.ask-li.ask-ex.off{opacity:.7}',
+    '.ask-li.ask-ex:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
     '.ask-li:hover{background:var(--inner)}',
     '.ask-li .ask-ic,.ask-card .ask-ic{grid-row:span 2;align-self:center;width:30px;height:30px;padding:0;margin:0;border-radius:8px;display:flex;align-items:center;justify-content:center;line-height:0;background:var(--inner);color:var(--ink-2)}',
     '.ask-li .ask-ic svg,.ask-card .ask-ic svg{width:16px;height:16px;display:block;margin:0;flex:none}',
@@ -167,10 +169,19 @@
     '#side .nav a#sideAsk[hidden]{display:none}',
   ].join('');
 
+  // ---------- today's allowance, in neurons (Workers AI's unit), as the last answer reported it ----------
+  // kept on this device for Settings > A.I. Models > Ask A.I.: just the numbers and the day (UTC, when the API resets them)
+  function fmtN(n) { n = Number(n) || 0; return n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString(); }
+  function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, who: who() })); }
+  function usageToday() {
+    try { var d = JSON.parse(LS.get('averages_ask_day') || 'null'); if (d && d.day === new Date().toISOString().slice(0, 10) && d.who === who()) return d; } catch (e) { /* none */ }
+    return null;
+  }
+
   // ---------- one conversation (the window and the page each have one) ----------
   // what the server is doing while it works (its real steps replace these when the answer comes back)
   var ERR = {
-    cooling_down: 'Ask A.I. is cooling down. You have reached today\'s limit, so try again tomorrow.',
+    cooling_down: 'You\'ve used all of today\'s Ask A.I. neurons. They refill tomorrow.',
     plus_required: 'Ask A.I. comes with Averages Plus.',
     feature_off: 'Ask A.I. isn\'t available right now.',
     ask_unavailable: 'Ask A.I. couldn\'t answer just now. Try again in a moment.',
@@ -225,12 +236,18 @@
       var ty = String(r.type || ''), folder = ty === 'folder' || (!ty && /·\s*Folder\b/.test(String(r.sub || '')));
       if (!folder && ty !== 'assignment') return '<span class="ask-ic ask-fi">' + window.AveragesFileIcons.html(ty || (r.kind === 'file' ? r.title : ''), { size: 26 }) + '</span>';
     }
-    var e = r.kind === 'class' ? (c && c.emoji) || '📚' : r.kind === 'file' || r.kind === 'material' ? (r.type === 'assignment' ? '📝' : '📁') : r.kind === 'message' || r.kind === 'post' ? '💬' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
+    var e = r.kind === 'example' ? '💬' : r.kind === 'class' ? (c && c.emoji) || '📚' : r.kind === 'file' || r.kind === 'material' ? (r.type === 'assignment' ? '📝' : '📁') : r.kind === 'message' || r.kind === 'post' ? '💬' : /\b(test|quiz|quizzes|exam|midterm|final|assessment|prueba|examen)\b/i.test(r.title) ? '📋' : /\blabs?\b|laboratory/i.test(r.title) ? '🧪' : '📝';
     var svg = emojiSvg(e) || (e === '🧪' ? TYPE_SVG['📝'] : '');
     if (!svg) return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
     return '<span class="ask-ic ask-em1"' + (color ? ' style="--c:' + esc(color) + '"' : '') + '>' + svg + '</span>';
   }
+  // "What Ask A.I. can do": each row's example (Try: "…") goes into the question box when clicked, not sent
+  function exampleOf(r) { var m = /^Try:\s*"(.+)"\s*$/.exec(String(r.sub || '')); return m ? m[1] : ''; }
   function card(r, cls) {
+    if (r.kind === 'example') {
+      var ex = exampleOf(r);
+      return (ex ? '<button type="button" class="' + cls + ' ask-ex" data-ex="' + esc(ex) + '">' : '<div class="' + cls + ' ask-ex off">') + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || '') + '</small>' + (ex ? '</button>' : '</div>');
+    }
     // the title stays as written; the line under it (our own words: due dates, scores) follows the app's language
     // a file's card shows its type's label on hover, like the Files page
     return '<a class="' + cls + (r.kind === 'file' || r.kind === 'material' ? ' avfi-host' : '') + '" href="' + esc(r.href) + '">' + tile(r) + '<b data-no-t>' + esc(r.title) + '</b><small>' + esc(r.sub || (r.kind === 'class' ? 'Class' : r.kind === 'assignment' ? 'Assignment' : '')) + '</small></a>';
@@ -346,6 +363,8 @@
       var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
       // a step opens to what it ran (the live row, what it's doing now, has nothing under it)
       var r = e.target.closest('button.ask-sr'); if (r && !r.disabled && r.nextElementSibling) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
+      var ex = e.target.closest('button.ask-ex');
+      if (ex) { q.value = ex.getAttribute('data-ex') || ''; fit(); q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (x) { /* not a text box */ } return; }
       var cp = e.target.closest('.ask-cp');
       if (cp) {
         var said = cp.closest('.ask-a').querySelector('.ask-body');
@@ -402,7 +421,7 @@
         var body = document.createElement('div'); body.className = 'ask-body'; body.style.cssText = 'display:grid;gap:8px';
         var cited = [];
         res.parts.forEach(function (pt) {
-          var src = (pt.sources || []).filter(function (x) { return okHref(x.href); });
+          var src = (pt.sources || []).filter(function (x) { return x.kind === 'example' || okHref(x.href); });   // an example has no link
           if (pt.item && src[0]) { body.insertAdjacentHTML('beforeend', card(src[0], 'ask-li')); return; }
           var el = document.createElement('p');
           if (/:$/.test(pt.text) && !src.length && /\(\d+\):$/.test(pt.text)) el.className = 'ask-hd';
@@ -421,11 +440,15 @@
             (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
           a.appendChild(box);
         }
-        // under the answer, shown on hover: copy it, the tokens the models used for it, and when
-        var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, at = Date.now();
+        // under the answer, shown on hover: copy it, the neurons it used and today's share of the allowance (the tokens on
+        // hover), and when. An older API without neurons shows the tokens, as before.
+        var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, at = Date.now(), nr = res.neurons;
+        var tokTip = u ? Number(u.tokensIn || 0).toLocaleString() + ' ' + t('in') + ' · ' + Number(u.tokensOut || 0).toLocaleString() + ' ' + t('out') + ' · ' + u.calls + ' ' + t(u.calls === 1 ? 'model call' : 'model calls') : '';
+        if (nr) saveDay(nr);
         var ft = document.createElement('div'); ft.className = 'ask-ft';
         ft.innerHTML = '<button type="button" class="ask-cp" aria-label="' + esc(t('Copy')) + '" title="' + esc(t('Copy')) + '">' + I_COPY + '</button>' +
-          (used ? '<span title="' + esc(Number(u.tokensIn || 0).toLocaleString() + ' ' + t('in') + ' · ' + Number(u.tokensOut || 0).toLocaleString() + ' ' + t('out') + ' · ' + u.calls + ' ' + t(u.calls === 1 ? 'model call' : 'model calls')) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
+          (nr ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + Number(nr.left).toLocaleString() + ' ' + t('neurons left today')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + nr.pct + '% ' + t('of today\'s used')) + '</span>'
+            : used ? '<span title="' + esc(tokTip) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
           '<span class="ask-ago">' + esc(ago(at)) + '</span>';
         a.appendChild(ft);
         a.addEventListener('mouseenter', function () { ft.querySelector('.ask-ago').textContent = ago(at); });
@@ -563,7 +586,7 @@
 
   window.AvAsk = {
     on: on, known: function () { return KNOWN; }, allowed: function () { return ALLOWED && !incog(); }, userOn: userOn,
-    incognito: incog, featureOn: function () { return FEAT; }, forget: forget,
+    incognito: incog, featureOn: function () { return FEAT; }, forget: forget, today: usageToday,
     setOn: function (v) { LS.set('averages_ask_on', v ? '1' : '0'); if (!v) LS.set('averages_ask_perms', '[]'); show(); synced(); },
     hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
     setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); synced(); },
