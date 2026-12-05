@@ -172,7 +172,18 @@
   // ---------- today's allowance, in neurons (Workers AI's unit), as the last answer reported it ----------
   // kept on this device for Settings > A.I. Models > Ask A.I.: just the numbers and the day (UTC, when the API resets them)
   function fmtN(n) { n = Number(n) || 0; return n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString(); }
-  function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, who: who() })); }
+  function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, who: who() })); showLeft(); }
+  // under the question box (the window and the page): "· 13 neurons left today"
+  function showLeft() {
+    var d = usageToday(), txt = d ? ' · ' + Number(d.left).toLocaleString() + ' ' + t(d.left === 1 ? 'neuron left today' : 'neurons left today') : '';
+    [].forEach.call(document.querySelectorAll('.ask-left'), function (el) { el.textContent = txt; });
+  }
+  // what the API says is left today, before the first question (and when the window opens)
+  function loadLeft() {
+    if (!on()) return;
+    fetch(API + '/ai/usage', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (u) { if (u && typeof u.left === 'number') saveDay(u); }).catch(function () { /* stays as it was */ });
+  }
   function usageToday() {
     try { var d = JSON.parse(LS.get('averages_ask_day') || 'null'); if (d && d.day === new Date().toISOString().slice(0, 10) && d.who === who()) return d; } catch (e) { /* none */ }
     return null;
@@ -492,7 +503,7 @@
       (cls === 'ask-pop' ? '<button type="button" class="ask-ib" data-a="big" aria-label="Open as a page" title="Open as a page">' + I_BIG + '</button><button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>' : '<button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>') + '</div>' +
       '<div class="ask-log"><div class="ask-em"><span class="lg">' + LOGO + '</span><span>' + esc(t(cls === 'ask-pop' ? 'Ask anything' : 'Ask anything about your classes')) + '</span></div></div>' +
       '<form class="ask-f"><textarea class="ask-q" rows="1" placeholder="' + esc(t('Ask anything')) + '" aria-label="' + esc(t('Ask anything')) + '"></textarea><button type="submit" class="ask-s" aria-label="Send">' + I_SEND + '</button></form>' +
-      '<p class="ask-note">' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '</p>';
+      '<p class="ask-note">' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '<span class="ask-left"></span></p>';
     return d;
   }
 
@@ -505,12 +516,13 @@
     chip.classList.toggle('busy', !!x);
     chip.querySelector('span').innerHTML = !x ? esc(t('Ready')) : m ? esc(t('Running')) + ' <code data-no-t>' + esc(m[1]) + '</code>' : esc(t(x)) + '…';
   }
-  function popOpen() { if (!on()) return; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); popChat.focus(); }
+  function popOpen() { if (!on()) return; showLeft(); loadLeft(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); popChat.focus(); }
   function popClose() { if (!pop || pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); popChat.reset(); }
   // the page sits over the content only: the top bar and the sidebar stay
   function place() { var sc = document.getElementById('scroller'), ap = pg.offsetParent || pg.parentNode; if (!sc || !ap) return; var a = sc.getBoundingClientRect(), b = ap.getBoundingClientRect(); pg.style.left = (a.left - b.left) + 'px'; pg.style.top = (a.top - b.top) + 'px'; pg.style.width = a.width + 'px'; pg.style.height = a.height + 'px'; }
   function pageOpen(q, fromPop) {
     if (!on() || !pg) return;
+    showLeft(); loadLeft();
     var moved = fromPop && pop && !pop.hidden ? popChat.take() : null;
     popClose(); pg.hidden = false; if (moved) pgChat.adopt(moved); place(); document.body.classList.add('ask-on'); if (link) { link.classList.add('on'); }
     if (q) pgChat.ask(q); else pgChat.focus();
