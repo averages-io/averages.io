@@ -4733,7 +4733,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
   // a model's own page (?section=ai&model=ask-ai) opens straight on it after a refresh
   { const m = FSX.q.get('model'), MS = { 'almost-intelligent-search': 'search', 'almost-intelligent-search-8-bit': 'search8', 'ask-ai': 'ask' }; if (SG.sec === 'ai' && m && MS[m]) SGV.aiModel = MS[m]; }
-  window.addEventListener('askai:state', () => { sgNav(); if (aiLeave()) return; if (SG.sec === 'ai' && !SGV.askSetup) sgPane(); });
+  window.addEventListener('askai:state', () => { sgNav(); if (aiLeave()) return; if ((SG.sec === 'ai' && !SGV.askSetup) || SG.sec === 'personal') sgPane(); });
   // A.I. Models with nothing in it for this student: back to Account (only when both answers are in)
   function aiLeave() {
     if (SG.sec !== 'ai' || !AIX.known || !(window.AvAsk ? window.AvAsk.known() : true) || AIX.ok || askShown()) return false;
@@ -5492,14 +5492,25 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const SC_DEF = ['turnin', 'whatif', 'teachers', 'takes', 'edit'], SC_ROW_MAX = [8, 6], SC_ROWS = 2, SC_MAX = 14;   // as on Home: 8 on top, 6 below
   const scInfo = id => { const k = SC_CAT.find(x => x[0] === id); if (k) return { id, t: k[1], icon: k[2] }; const c = id.startsWith('c-') && CLASSES.find(x => x.id === id.slice(2)); return c ? { id, t: c.name, cls: c } : null; };
   // Home's rows of shortcuts (fsmock_shortcuts2: up to 2 rows), read the way Home reads them
-  const scRows = () => {
+  const scRowsAll = () => {
     let r = store.get('fsmock_shortcuts2'); if (!Array.isArray(r) || !r.every(Array.isArray)) r = [store.get('fsmock_shortcuts') || SC_DEF];
     r = r.slice(0, SC_ROWS).map((x, i) => x.filter(id => typeof id === 'string' && scInfo(id)).slice(0, SC_ROW_MAX[i]));
     return r.length ? r : [SC_DEF.slice()];   // as on Home: an empty list stays empty
   };
+  // Ask A.I. shows only while it's on, as on Home: while it's off it's left out here, and kept where it was on save
+  const askLive = () => !!(window.AvAsk && window.AvAsk.on());
+  const scRows = () => askLive() ? scRowsAll() : scRowsAll().map(r => r.filter(id => id !== 'ask'));
   const scList = () => scRows().flat();
-  const scSaveRows = rows => { store.set('fsmock_shortcuts2', rows.slice(0, SC_ROWS).map((x, i) => x.slice(0, SC_ROW_MAX[i]))); store.set('fsmock_sc_edit', true); };
-  const scSave = l => scSaveRows([l.slice(0, SC_ROW_MAX[0])].concat(l.length > SC_ROW_MAX[0] ? [l.slice(SC_ROW_MAX[0], SC_MAX)] : []));
+  const scSaveRows = (rows, fresh) => {
+    rows = rows.map(r => r.slice());
+    if (!fresh && !askLive() && !rows.flat().includes('ask')) scRowsAll().forEach((r, i) => {
+      const k = r.indexOf('ask'); if (k < 0) return;
+      const row = rows[i] || (rows[i] = []);
+      if (row.length < SC_ROW_MAX[i]) row.splice(Math.min(k, row.length), 0, 'ask');   // a full row: what you can see wins
+    });
+    store.set('fsmock_shortcuts2', rows.slice(0, SC_ROWS).map((x, i) => x.slice(0, SC_ROW_MAX[i]))); store.set('fsmock_sc_edit', true);
+  };
+  const scSave = (l, fresh) => scSaveRows([l.slice(0, SC_ROW_MAX[0])].concat(l.length > SC_ROW_MAX[0] ? [l.slice(SC_ROW_MAX[0], SC_MAX)] : []), fresh);
   // one shortcut as Home draws it: a class is its colored pill, Edit is outlined and short, Message a teacher has its
   // caret. In the pool a class also shows its name. (A shortcut comes off Home by dragging it out, or Delete.)
   const scChip = (id, pool) => {
@@ -5510,7 +5521,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   };
   function scRowsHTML() {
     const rows = scRows(), have = new Set(rows.flat());
-    const pool = SC_CAT.map(k => k[0]).concat(CLASSES.map(c => 'c-' + c.id)).filter(id => !have.has(id) && scInfo(id) && (id !== 'ask' || askOk()));   // Ask A.I. to add only while it's on, as on Home
+    const pool = SC_CAT.map(k => k[0]).concat(CLASSES.map(c => 'c-' + c.id)).filter(id => !have.has(id) && scInfo(id) && (id !== 'ask' || askLive()));   // Ask A.I. to add only while it's on, as on Home
     // each line of Home's bar, with one faint empty slot while it has room (filling it shows the next, up to the
     // line's limit); once the top line has one, the second line shows its box too, so it's clear where a second row goes
     const line = (r, i) => `<div class="sg-hrow${r.length > 6 ? ' dense' : ''}${r.length ? '' : ' empty'}" data-row="${i}"><div class="sg-hfit" role="list" aria-label="${i ? 'Second' : 'Top'} row of Home shortcuts">`
@@ -6054,7 +6065,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'cmove') courseMove(a.dataset.cid, +a.dataset.d);
     else if (k === 'scdel') { let rows = scRows().map(r => r.filter(x => x !== a.dataset.sc)); if (!rows[0].length && rows[1]) rows = [rows[1]]; rows = rows.filter((r, i) => i === 0 || r.length); scSaveRows(rows); redraw(); toast('Shortcut removed from Home.'); }
     else if (k === 'scadd') scAdd(a.dataset.sc);
-    else if (k === 'screset') { scSave(SC_DEF.slice()); redraw(); toast('Home shortcuts are back to the default.'); }
+    else if (k === 'screset') { scSave(SC_DEF.slice(), true); redraw(); toast('Home shortcuts are back to the default.'); }
     else if (k === 'creset') { FSX.courseOrder.clear(); CLASSES.sort((a, b) => a.period - b.period); renderSide(); redraw(); toast('Back to period order.'); }
     else if (k === 'credits') FSX.newTab('https://github.com/averages-io/averages.io/blob/main/THIRD-PARTY-NOTICES.md');
     else if (k === 'aidel') { if (window.AvAI) window.AvAI.remove().then(() => toast('Deleted. A.I. search is off until you turn it on again.')); }
