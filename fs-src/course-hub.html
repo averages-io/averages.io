@@ -7691,12 +7691,14 @@ window.AveragesHelp = {
     else if (e.key === 'Escape' && mpAct) { mpActClose(true); }
   });
   // Save to: send the picked files straight to a cloud drive, in a folder named after the class
-  const MP_CLOUDS = ['drive', 'onedrive']; // the Averages.io folder in each (Canva doesn't keep files)
+  // Drive and OneDrive: into the Averages.io folder. Canva: pictures into its uploads, PDFs and Office files as designs.
+  const MP_CLOUDS = ['drive', 'onedrive', 'canva'];
+  const MP_WHERE = { drive: 'Into the Averages.io folder', onedrive: 'Into the Averages.io folder', canva: 'Pictures to uploads, files as designs' };
   function mpSaveMenu(btn, byKey) {
     if (mpAct) { mpActClose(); return; }
     mpActFrom = btn; btn.setAttribute('aria-expanded', 'true');
     const n = mpPickedFiles().length;
-    document.body.insertAdjacentHTML('beforeend', `<div class="mp-act mp-save" role="menu" aria-label="Save to"><h4>Save ${plural(n, 'file')} to</h4>${MP_CLOUDS.map(k => `<button role="menuitem" data-mpsave="${k}">${srcMark(k)}<span class="tx"><b>${SOURCES[k].name}</b><small>Into the Averages.io folder</small></span></button>`).join('')}</div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="mp-act mp-save" role="menu" aria-label="Save to"><h4>Save ${plural(n, 'file')} to</h4>${MP_CLOUDS.map(k => `<button role="menuitem" data-mpsave="${k}">${srcMark(k)}<span class="tx"><b>${SOURCES[k].name}</b><small>${MP_WHERE[k]}</small></span></button>`).join('')}</div>`);
     mpAct = document.body.lastElementChild; mpActPlace();
     if (!calm() && mpAct.animate) mpAct.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     mpAct.addEventListener('click', e => { const b = e.target.closest('[data-mpsave]'); if (b) { mpActClose(); mpSaveTo(b.dataset.mpsave); } });
@@ -7704,7 +7706,8 @@ window.AveragesHelp = {
   }
   function mpSaveTo(k) {
     const fs = mpPickedFiles(), name = SOURCES[k].name, bar = $('mpBox').querySelector('.mp-selbar'); if (!bar || !fs.length) return;
-    const job = FST.saveTo(k, fs.map(x => Object.assign({}, x.f, { name: x.name })), n => { const fill = bar.querySelector('.mp-prog i'); if (fill) fill.style.width = Math.round(n / fs.length * 100) + '%'; const lt = bar.querySelector('.mp-lt'); if (lt) lt.textContent = `Saving ${n + 1 > fs.length ? fs.length : n + 1} of ${fs.length} to ${name}`; });
+    const pick = fs.map(x => Object.assign({}, x.f, { name: x.name }));
+    const job = k === 'canva' ? FST.canvaSave(pick, ME.name, n => { const fill = bar.querySelector('.mp-prog i'); if (fill) fill.style.width = Math.max(4, Math.round(n / fs.length * 100)) + '%'; const lt = bar.querySelector('.mp-lt'); if (lt && n < fs.length) lt.textContent = `Saving ${n + 1} of ${fs.length} to Canva`; }) : FST.saveTo(k, pick, n => { const fill = bar.querySelector('.mp-prog i'); if (fill) fill.style.width = Math.round(n / fs.length * 100) + '%'; const lt = bar.querySelector('.mp-lt'); if (lt) lt.textContent = `Saving ${n + 1 > fs.length ? fs.length : n + 1} of ${fs.length} to ${name}`; });
     MP.sel.clear();
     bar.className = 'mp-latest saving'; bar.setAttribute('role', 'status');
     bar.innerHTML = `${srcMark(k)}<span class="mp-lt">Saving ${plural(fs.length, 'file')} to ${name}</span><span class="mp-prog" aria-hidden="true"><i style="width:4%"></i></span>`;
@@ -7712,11 +7715,19 @@ window.AveragesHelp = {
     $('mpBox').querySelectorAll('.mp-row.sel').forEach(r => r.classList.remove('sel'));
     const later = () => setTimeout(() => { if (bar.isConnected && !MP.sel.size) { const box = $('mpBox'), y = $('scroller').scrollTop; box.innerHTML = mpListHTML(); $('scroller').scrollTop = y; } }, 6000);
     job.then(out => {
-      if (!bar.isConnected) return; const link = (out[0] && (out[0].webViewLink || out[0].webUrl)) || (k === 'drive' ? 'https://drive.google.com/drive/my-drive' : 'https://onedrive.live.com/');
+      if (!bar.isConnected) return;
+      if (k === 'canva') {
+        const ok = out.done || 0, bad = (out.items || []).find(it => it.state === 'failed');
+        bar.className = ok ? 'mp-latest saved' : 'mp-latest';
+        const what = !ok ? esc(FST.canvaMessage(bad && bad.error)) : ok === out.total ? `${ico('ok')}Saved to Canva` : `${ico('ok')}Saved ${ok} of ${out.total} to Canva. ${esc(bad ? bad.name || 'One file' : 'The rest')}: ${esc(FST.canvaMessage(bad && bad.error))}`;
+        bar.innerHTML = `${srcMark(k)}<span class="mp-lt">${what}</span>${ok ? `<button class="btn sm" data-mpsaved="https://www.canva.com/projects">Open Canva</button>` : ''}`;
+        later(); return;
+      }
+      const link = (out[0] && (out[0].webViewLink || out[0].webUrl)) || (k === 'drive' ? 'https://drive.google.com/drive/my-drive' : 'https://onedrive.live.com/');
       bar.className = 'mp-latest saved';
       bar.innerHTML = `${srcMark(k)}<span class="mp-lt">${ico('ok')}Saved to ${name}, in the Averages.io folder</span><button class="btn sm" data-mpsaved="${esc(link)}">Open ${name}</button>`;
       later();
-    }, err => { if (!bar.isConnected) return; bar.className = 'mp-latest'; bar.innerHTML = `${srcMark(k)}<span class="mp-lt">${esc(FST.cloudMessage(err))}</span>`; later(); });
+    }, err => { if (!bar.isConnected) return; bar.className = 'mp-latest'; bar.innerHTML = `${srcMark(k)}<span class="mp-lt">${esc(k === 'canva' ? FST.canvaMessage(err && err.code) : FST.cloudMessage(err))}</span>`; later(); });
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-mpsaved]'); if (b) FSX.newTab(b.dataset.mpsaved); });
   // what was posted most recently

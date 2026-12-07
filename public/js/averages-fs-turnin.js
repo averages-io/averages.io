@@ -288,6 +288,29 @@
         }, Promise.resolve()).then(function () { return out; });
       });
     },
+    /**
+     * Save to > Canva: Schoology files ({ id, name, course, kind, parent }) sent to the student's Canva on the API's
+     * queue (POST /canva/save-folder): pictures go to their uploads, PDFs and Office files become designs. Resolves
+     * with the finished job ({ done, failed, total, items }); onEach(finished so far) as it goes.
+     */
+    canvaSave: function (files, name, onEach) {
+      var body = { name: String(name || 'Averages.io').slice(0, 100), files: files.map(function (f) { return { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) }; }) };
+      return post('/canva/save-folder', body).then(function (first) {
+        var misses = 0;
+        function look(s) {
+          if (onEach) onEach((s.done || 0) + (s.failed || 0));
+          if (s.finished) return s;
+          return new Promise(function (r) { setTimeout(r, 3000); }).then(function () {
+            return get('/canva/save-folder/' + encodeURIComponent(first.job)).then(function (n) { misses = 0; return look(n); }, function (err) {
+              if (err && err.code === 'not_found') throw { code: 'save_gone' };
+              if (++misses > 5) throw err;
+              return look(s);
+            });
+          });
+        }
+        return look(first);
+      });
+    },
     cloudMessage: function (err) { var c = C(); return c ? c.messageFor(err) : 'Something went wrong. Try again in a moment.'; },
     canvaMessage: function (code) {
       return ({
@@ -296,6 +319,9 @@
         canva_duplicate_import: 'That file is already in your Canva.', canva_rate_limited: 'Canva is busy. Try again in a minute.',
         canva_invalid_file: 'Canva can’t open this file. Download it instead.', file_too_large: 'Files over 25 MB can’t open in Canva.',
         file_not_found: 'That file was removed. Reload to see what’s attached.', canva_design_gone: 'That design was deleted in Canva.',
+        too_many_save_jobs: 'Two saves to Canva are already running. Try again when one finishes.', too_many_files: 'Pick at most 50 files to save to Canva.',
+        save_unavailable: 'Saving to Canva isn’t available right now. Try again later.', incognito_mode: 'Canva is off in Incognito.',
+        not_available_in_demo: 'Canva isn’t available in the demo.', save_gone: 'Couldn’t follow the save. Check your Canva.',
       })[code] || 'Couldn’t open this in Canva. Try again in a moment.';
     },
     message: function (err) {
