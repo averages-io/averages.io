@@ -4722,7 +4722,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const darkPref = () => { try { const v = localStorage.getItem('averages_dark_mode'); return v === 'dark' || v === 'light' ? v : 'auto'; } catch (_) { return 'auto'; } };
   const savedFs = store.get('fsset') || {};
   const SG = { sec: (savedFs.sec && /^[a-z]+$/.test(savedFs.sec)) ? savedFs.sec : 'account', plan: 'free', mode: FSD.me.incognito || (() => { try { return localStorage.getItem('averages_account_mode') === 'incognito'; } catch (_) { return false; } })() ? 'incognito' : 'classic',
-    layout: 'full', skin: 'is', theme: darkPref(), accent: savedFs.accent || 'punch', previews: OPTS().filePreviews !== false, officePdf: OPTS().officePdfPreviews !== false, ctSchool: OPTS().contactsSearch !== 'everyone',
+    layout: 'full', skin: 'is', theme: darkPref(), accent: savedFs.accent || 'punch', previews: OPTS().filePreviews !== false, officePdf: OPTS().officePdfPreviews !== false, tnPop: OPTS().turnInSummary !== false, ctSchool: OPTS().contactsSearch !== 'everyone',
     notif: false, nGrades: true, nAssign: true, nDue: true, nMsgs: true, nAnn: true,
     drive: false, canva: false, onedrive: false, openIn: (() => { try { const v = localStorage.getItem('averages_default_editor'); return v === 'onedrive' ? 'onedrive' : v === 'gdrive' ? 'drive' : 'canva'; } catch (_) { return 'canva'; } })(), cal: false };
   { const q = FSX.q.get('section'); if (q && ['account', 'plan', 'appearance', 'language', 'ai', 'personal', 'notifications', 'apps', 'privacy', 'about'].includes(q)) SG.sec = q; }
@@ -4815,7 +4815,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
-    ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'],
+    ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
     ['notifications', 'notif', 'Browser notifications', 'alerts push notices'], ['notifications', 'nGrades', 'Grade updates', 'scores new grade'], ['notifications', 'nAssign', 'New assignments', 'work posted homework'],
     ['notifications', 'nDue', 'Due date reminders', 'due soon remind tomorrow'], ['notifications', 'nMsgs', 'Messages', 'inbox chat'], ['notifications', 'nAnn', 'Announcements', 'updates posts course'], ['notifications', 'quiet', 'Quiet during class', 'school hours do not disturb silence'], ['notifications', 'test', 'Send a test notification', 'try check'],
     ['account', 'term', 'Grading period', 'term quarter semester change'], ['apps', 'drive', 'Google Drive', 'docs files connect disconnect'], ['apps', 'canva', 'Canva', 'designs connect disconnect'], ['apps', 'onedrive', 'OneDrive', 'microsoft files connect'],
@@ -4982,7 +4982,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         tog('previews', 'File previews', 'Small previews of images and PDFs in Files and your courses.', SG.previews) +
         tog('officePdf', 'Office files as PDFs', 'Previews Word, PowerPoint and Excel files using the PDF copy Schoology makes. Opening one in a new tab then shows the PDF, not the original.', SG.officePdf) +
         row('cache', 'Saved on this device', cacheKB() ? `${cacheTxt()}, so pages open faster.` : 'Nothing saved right now.', btn('cache', cacheKB() ? 'Clear' : 'Cleared', cacheKB() ? '' : ' disabled')) +
-        (AIX.st && AIX.st.any && !AIX.st.busy ? row('aitools', 'A.I. tools', `${window.AvAI.mb(AIX.st.bytes)}. The A.I. search model, saved so it doesn't download again. Delete it to free the space.`, btn('aidel', 'Delete')) : ''))}`;
+        (AIX.st && AIX.st.any && !AIX.st.busy ? row('aitools', 'A.I. tools', `${window.AvAI.mb(AIX.st.bytes)}. The A.I. search model, saved so it doesn't download again. Delete it to free the space.`, btn('aidel', 'Delete')) : ''))}
+      ${grp('Turning in',
+        tog('tnPop', 'Summary after turning in', 'After you turn in work on its own page: what it does to your grade, your missing work and your on-time streak.', SG.tnPop))}`;
     },
 
     // A.I. search (public/js/averages-ai.js): turn it on (downloads the model once), pick its size, delete it
@@ -5704,13 +5706,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     dlgOpen({ title: 'Switch to Incognito?', ok: 'Switch to Incognito', danger: true, body: `<p>Incognito stores nothing about you on our servers. It turns off Sync across devices and deletes what it stored, disconnects Canva, Google Drive and OneDrive, deletes your calendar link and turns off browser notifications.</p><p>Files you saved to those apps stay in your accounts. You can come back to Classic anytime.</p>`,
       onOk: () => {
         toast('Switching to Incognito…');
-        const del = path => FSX.api(path, { method: 'DELETE' }).catch(() => {});
-        Promise.all([del('/sync/settings'), del('/ai/perms'), del('/email'), del('/canva/connection'), del('/calendar'), window.AveragesPush ? window.AveragesPush.disable().catch(() => {}) : null,
-          FST.disconnect('drive').catch(() => {}), FST.disconnect('onedrive').catch(() => {})]).then(() => {
+        // this browser's own pieces first (notifications, Drive and OneDrive sign-ins), then the API deletes everything it
+        // keeps about the student in one go (POST /account/incognito). Only switch once that says ok: nothing left behind.
+        Promise.all([window.AveragesPush ? window.AveragesPush.disable().catch(() => {}) : null, FST.disconnect('drive').catch(() => {}), FST.disconnect('onedrive').catch(() => {})])
+          .then(() => FSX.api('/account/incognito', { method: 'POST', json: {} }))
+          .then(() => {
           saveOpt('syncAcrossDevices', false);
           try { ['averages_cloud_accounts', 'averages_drive_drafts', 'averages_drive_opened', 'averages_calendar_on', 'averages_calendar_touched', 'averages_sync_meta'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('averages_ask_on', '0'); localStorage.setItem('averages_ask_perms', '[]'); ['fsmock_profile2', 'averages_profile_name'].forEach(k => localStorage.removeItem(k)); { const p = store.get('averages_profile') || {}; delete p.name; delete p.photo; delete p.email; delete p.emailVerified; store.set('averages_profile', p); } sessionStorage.removeItem('averages_cloud_tokens'); sessionStorage.removeItem('averages_ask_ok'); localStorage.setItem('averages_account_mode', 'incognito'); } catch (_) {}
           location.reload();
-        });
+        }, () => toast("Couldn't delete everything, so you're still in Classic. Try again in a moment."));
       } });
   }
   function disconnect(k) {
@@ -5899,6 +5903,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         return;
       }
       if (k === 'ctSchool') { SG.ctSchool = !SG.ctSchool; saveOpt('contactsSearch', SG.ctSchool ? 'school' : 'everyone'); t.setAttribute('aria-checked', SG.ctSchool); t.querySelector('.sw').classList.toggle('on', SG.ctSchool); sgNav(); toast(SG.ctSchool ? 'Add contacts searches just your school now.' : 'Add contacts searches all of Schoology now.'); return; }
+      if (k === 'tnPop') { SG.tnPop = !SG.tnPop; saveOpt('turnInSummary', SG.tnPop); t.setAttribute('aria-checked', SG.tnPop); t.querySelector('.sw').classList.toggle('on', SG.tnPop); toast(SG.tnPop ? 'The summary shows after you turn in.' : 'No summary after you turn in.'); return; }
       if (k === 'officePdf') { SG.officePdf = !SG.officePdf; saveOpt('officePdfPreviews', SG.officePdf); t.setAttribute('aria-checked', SG.officePdf); t.querySelector('.sw').classList.toggle('on', SG.officePdf); toast(SG.officePdf ? 'Office files preview as PDFs.' : 'Office files open as the original.'); return; }
       if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); toast(SG.previews ? 'File previews on.' : 'File previews off.'); return; }
       if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (!r.ok) toast('Couldn\'t save that. Try again in a moment.'); }); return; }

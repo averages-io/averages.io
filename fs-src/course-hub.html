@@ -3211,6 +3211,86 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   .me-pop .confirm .btn.primary { background: var(--accent); color: #fff; }
   .arow > .btn.sm:not(.primary) { background: var(--field); box-shadow: inset 0 0 0 2px var(--inner); }
   .arow > .btn.sm:not(.primary):hover { background: var(--inner); }
+  /* ---------- After turning in (draft): where this class's grade could go next ----------
+     Opens once work is turned in on an assignment's own page. Every number comes from the same math as What-if
+     grades; nothing is made up, and it says plainly that the grade only moves once the teacher grades it. */
+  .tn-scrim { position: fixed; inset: 0; z-index: 96; background: var(--scrim); display: flex; justify-content: center; align-items: center; padding: 24px 16px; animation: tiScrim .2s ease backwards; }
+  .tn-pop { width: min(440px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; border-radius: 20px; background: var(--field); box-shadow: var(--pop-shadow); overflow: hidden; animation: tiIn .3s cubic-bezier(.2, .9, .25, 1.05) backwards; }
+  .tn-top { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 12px 12px 20px; background: color-mix(in srgb, var(--good) 12%, var(--field)); }   /* edge to edge: the popup's own corners round it */
+  html[data-theme="dark"] .tn-top { background: #273535; }
+  html[data-theme="dark"] .tn-top .tn-ok { background: color-mix(in srgb, var(--good) 24%, #273535); }
+  html[data-theme="dark"] .tn-top .tn-x:hover { background: color-mix(in srgb, #fff 8%, #273535); }
+  .tn-ok { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--good) 14%, var(--field)); color: var(--good); }
+  .tn-ok svg.i { width: 18px; height: 18px; stroke-width: 2.6; }
+  .tn-top h2 { margin: 0; font-size: 18px; font-weight: 900; line-height: 1.15; }
+  .tn-top small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .tn-top small b { color: var(--good); font-weight: 800; }
+  .tn-top small b.late { color: var(--bad); }
+  .tn-top > div { flex: 1; min-width: 0; }
+  .tn-x { width: 32px; height: 32px; flex: none; align-self: center; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
+  .tn-x:hover { background: var(--panel); color: var(--ink); }
+  .tn-body { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 16px; overflow-y: auto; }
+  .tn-card { padding: 16px; border-radius: 16px; background: var(--panel); }
+  .tn-lbl { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .tn-lbl .badge { width: 20px; height: 20px; border-radius: 6px; }
+  .tn-lbl .badge svg { width: 14px; height: 14px; }
+  .tn-gr { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .tn-gr b { font-size: 28px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .tn-gr b span { margin-left: 4px; font-size: 16px; font-weight: 800; color: var(--muted); }
+  .tn-gr b.to { color: var(--good); }
+  .tn-gr b.to span { color: var(--good); }
+  .tn-gr .arr { color: var(--muted); align-self: center; }
+  .tn-gr .arr svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .tn-gr em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .tn-note { margin-top: 8px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--ink-2); }
+  .tn-next { margin-top: 12px; padding-top: 12px; border-top: 2px solid var(--inner); }
+  .tn-next p { font-size: 14px; font-weight: 800; }
+  .tn-next p span { color: var(--accent); }
+  /* where this turn-in puts you (solid), then what your missing work could add (soft), from one letter to the next */
+  .tn-bar { position: relative; display: flex; gap: 2px; height: 12px; margin-top: 8px; border-radius: 6px; background: var(--inner); overflow: hidden; }
+  .tn-bar i { flex: none; height: 100%; border-radius: 6px; background: var(--good); }
+  .tn-bar i.more { border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--good) 30%, var(--inner)); }
+  .tn-bar i:first-child:not(:last-child) { border-radius: 6px 0 0 6px; }
+  html[data-theme="dark"] .tn-bar i.more, html[data-theme="dark"] .tn-key i { background: color-mix(in srgb, #2e7d4f 45%, var(--inner)); }   /* the dark theme's own green would make it solid */
+  .tn-key { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .tn-key.up { color: var(--good); }
+  .tn-key.up svg.i { width: 14px; height: 14px; stroke-width: 2.6; }
+  .tn-key i { width: 12px; height: 12px; flex: none; border-radius: 4px; background: color-mix(in srgb, var(--good) 40%, var(--inner)); }
+  .tn-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tn-miss { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .tn-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--field); text-align: left; width: 100%; }
+  .tn-row:hover { background: color-mix(in srgb, var(--inner) 50%, var(--field)); }
+  .tn-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .tn-row .tx b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tn-row .tx small { font-size: 12px; font-weight: 700; color: var(--bad); }
+  .tn-row .gain { flex: none; font-size: 14px; font-weight: 900; color: var(--good); font-variant-numeric: tabular-nums; }
+  .tn-row .gain.flat { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .tn-all { margin-top: 8px; font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--ink-2); }
+  .tn-all b { color: var(--ink); font-weight: 800; }
+  .tn-streak { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: color-mix(in srgb, #e9a400 14%, var(--panel)); font-size: 14px; font-weight: 800; }
+  .tn-streak .tn-fire { width: 28px; height: 28px; flex: none; display: block; }
+  .tn-streak small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .tn-streak > div { flex: 1; min-width: 0; }
+  .tn-streak.off { background: var(--panel); color: var(--muted); }
+  .tn-streak.off .tn-fire { filter: grayscale(1); opacity: .45; }
+  /* in progress: the lit card's warm background fills in, a third for each on-time turn-in (this one slides in) */
+  .tn-streak { position: relative; overflow: hidden; }
+  .tn-body > * { flex-shrink: 0; }   /* cards keep their height and the body scrolls (overflow: hidden would let one shrink) */
+  .tn-streak > * { position: relative; }
+  .tn-streak.part { background: var(--panel); }
+  .tn-streak.part::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: color-mix(in srgb, #e9a400 14%, var(--panel)); animation: tnFill .7s cubic-bezier(.2, .8, .2, 1) .35s backwards; }
+  @keyframes tnFill { from { width: var(--from); } }
+  .potato-mode .tn-streak.part::before { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .tn-streak.part::before { animation: none; } }
+  .tn-foot { display: flex; flex-direction: column; gap: 12px; padding: 12px 20px 20px; border-top: 2px solid var(--panel); }
+  .tn-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tn-acts .btn { height: 40px; min-width: 0; }
+  .tn-acts .btn span { overflow: hidden; text-overflow: ellipsis; }
+  .tn-acts.one { grid-template-columns: 1fr; }
+  .tn-acts .btn.primary:focus { background: var(--accent-hover); }   /* it has focus when the popup opens: Enter opens it, so it looks ready */
+  .tn-scrim.out { animation: tiScrimOut .18s ease forwards; }
+  .potato-mode :is(.tn-scrim, .tn-pop) { animation: none; }
+  @media (prefers-reduced-motion: reduce) { :is(.tn-scrim, .tn-pop) { animation: none; } }
 </style>
 </head>
 <body>
@@ -5590,6 +5670,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           if (!ti) { renderList(); renderComing(); ntBadge(); if (HUB_TAB === 'assignments') agRender(false); agCounts(); return; }
           if (tiInline) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg'); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
           tiSel = id; tiShown = id; if (tiInline) awResize(() => tiRender()); else tiRender(); renderList(); renderComing(); ntBadge(); if (HUB_TAB === 'assignments') agRender(false); agCounts(); toast(`Turned in ${m.name}.`);
+          tnSave(id);
+          if (tiInline) setTimeout(() => tnOpen(id), calm() ? 200 : 1100);   // draft: on an assignment's own page only
           const row = ti.querySelector(`[data-ti="${id}"]`); if (row && !calm()) row.classList.add('moved');
         };
         // a new version: what's turned in now moves into the history, and the new one opens when it lands
@@ -5659,8 +5741,108 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (typeof MP !== 'undefined' && MP.file && mpTabOn()) mpRender(false);
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-turnin]'); if (b && !ti) { e.preventDefault(); tiOpen(b.dataset.turnin, b.hasAttribute('data-tifull')); } });
+  // ---------- After turning in (draft): where this class's grade could go next ----------
+  // Only after turning in on an assignment's own page (the turn-in box built into it), never from Quick turn in.
+  // The same math as What-if grades: a score only moves its own category, and the class grade moves by that
+  // category's weight. Work the teacher already counted (a missing 0) is replaced, not added twice.
+  let tnEl = null, tnFrom = null;
+  // the class grade with each [assignment, credit] pair scored: credit 1 is full credit, .5 half
+  function tnProject(cid, pairs) {
+    const cats = (FSD.CATS[cid] || []).map(([n, w, p, pp]) => ({ n, w, p, pp, e: p == null ? 0 : p * pp / 100 }));
+    let now = C[cid].pct; if (!cats.length || now == null) return null;
+    pairs.forEach(([a, f]) => {
+      const k = cats.find(x => x.n === a.cat) || cats[0], counted = a.got !== undefined && a.got !== null;
+      const e = k.e + f * a.pts - (counted ? a.got : 0), pp = k.pp + (counted ? 0 : a.pts); if (!(pp > 0)) return;
+      const np = e / pp * 100, wg = cats.filter(x => x.p != null).reduce((t, x) => t + x.w, 0);
+      now = k.p == null ? (wg ? (now * wg + np * k.w) / (wg + k.w) : np) : now + (k.w / (wg || k.w)) * (np - k.p);
+      Object.assign(k, { e, pp, p: np });
+    });
+    return now;
+  }
+  const tnDay = ms => new Date(ms).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { month: 'short', day: 'numeric' });
+  function tnWhen(a) {
+    if (a.dueAt == null) return '';
+    const d = a.dueAt - Date.now(), late = d < 0, m = Math.abs(d), days = Math.floor(m / 864e5), hrs = Math.floor(m / 36e5);
+    const t = days >= 1 ? `${days} ${days === 1 ? 'day' : 'days'}` : hrs >= 1 ? `${hrs} ${hrs === 1 ? 'hour' : 'hours'}` : '';
+    return `<b${late ? ' class="late"' : ''}>${t ? `${t} ${late ? 'late' : 'early'}` : late ? 'Just after it was due' : 'Right on time'}</b>`;
+  }
+  // on time in a row: everything turned in, newest first, until one that came in late
+  // Classic mode only: not for under-13 accounts, nor when the student picked Incognito in Settings (kept in this browser)
+  const tnClassic = () => { if (FSD.me && FSD.me.incognito) return false; try { return localStorage.getItem('averages_account_mode') !== 'incognito'; } catch (_) { return false; } };
+  // the API keeps the streak as one number (PUT /streak), nothing about what was turned in
+  const tnSave = id => { if (tnClassic()) FSX.api('/streak', { method: 'PUT', json: { streak: tnStreak(id) } }).catch(() => {}); };
+  function tnStreak(justId) {
+    const l = FSD.ASG.filter(a => a.turnedAt || a.id === justId).map(a => ({ at: a.id === justId ? Date.now() : a.turnedAt, late: a.id === justId ? a.dueAt != null && Date.now() > a.dueAt + 60000 : a.turnedLate })).sort((x, y) => y.at - x.at);
+    let n = 0; for (const x of l) { if (x.late) break; n++; } return n;
+  }
+  function tnHTML(a) {
+    const c = C[a.c], teach = c.teacher || 'your teacher', p = s => s.toFixed(1) + '%';
+    const me = a.pts ? [[a, 1]] : [], after = me.length ? tnProject(a.c, me) : null, base = after != null ? after : c.pct;
+    // the missing work to point to: this class first, then the student's other classes
+    let miss = FSD.ASG.filter(x => x.st === 'missing' && x.id !== a.id && x.pts && FSD.canTurnIn(x) && x.c === a.c), other = false;
+    if (!miss.length) { miss = FSD.ASG.filter(x => x.st === 'missing' && x.pts && FSD.canTurnIn(x) && x.c !== a.c); other = !!miss.length; }
+    miss = miss.map(x => { const from = other ? C[x.c].pct : base, to = tnProject(x.c, (other ? [] : me).concat([[x, 1]])); return { x, gain: to == null || from == null ? 0 : to - from }; }).sort((u, v) => v.gain - u.gain).slice(0, 3);
+    const streak = tnStreak(a.id);
+    // the streak (Classic only), first in the body so it's seen without scrolling: grey while anything is missing in any class, filling up until 3 on time in a row, then lit
+    const missAll = FSD.ASG.filter(x => x.st === 'missing' && x.id !== a.id), NEED = 3, showStreak = tnClassic();
+    const fire = `<svg class="tn-fire" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><path fill="#F4900C" d="M35 19c0-2.062-.367-4.039-1.04-5.868-.46 5.389-3.333 8.157-6.335 6.868-2.812-1.208-.917-5.917-.777-8.164.236-3.809-.012-8.169-6.931-11.794 2.875 5.5.333 8.917-2.333 9.125-2.958.231-5.667-2.542-4.667-7.042-3.238 2.386-3.332 6.402-2.333 9 1.042 2.708-.042 4.958-2.583 5.208-2.84.28-4.418-3.041-2.963-8.333C2.52 10.965 1 14.805 1 19c0 9.389 7.611 17 17 17s17-7.611 17-17z"/><path fill="#FFCC4D" d="M28.394 23.999c.148 3.084-2.561 4.293-4.019 3.709-2.106-.843-1.541-2.291-2.083-5.291s-2.625-5.083-5.708-6c2.25 6.333-1.247 8.667-3.08 9.084-1.872.426-3.753-.001-3.968-4.007C7.352 23.668 6 26.676 6 30c0 .368.023.73.055 1.09C9.125 34.124 13.342 36 18 36s8.875-1.876 11.945-4.91c.032-.36.055-.722.055-1.09 0-2.187-.584-4.236-1.606-6.001z"/></svg>`;
+    let sk = '';
+    if (!showStreak) {}
+    else if (missAll.length) sk = `<div class="tn-streak off">${fire}<div>Turn in your missing assignments to start a streak.</div></div>`;
+    else if (streak < NEED) sk = `<div class="tn-streak part" style="--from:${((streak - 1) / NEED * 100).toFixed(1)}%;--fill:${(streak / NEED * 100).toFixed(1)}%">${fire}<div>${streak} of ${NEED} on time<small>${NEED - streak} more on time and it lights up.</small></div></div>`;
+    else sk = `<div class="tn-streak">${fire}<div>${streak} on time in a row<small>And nothing missing in any class.</small></div></div>`;
+    let h = `<div class="tn-top"><span class="tn-ok" aria-hidden="true">${ico('ok')}</span><div><h2 id="tnT">Turned in</h2><small>${esc(a.t)}${a.dueAt != null ? ' · ' + tnWhen(a) : ''}</small></div><button type="button" class="tn-x" data-tnx aria-label="Close">${ico('x')}</button></div><div class="tn-body">${sk}`;
+    if (after != null && c.pct != null) {
+      const up = CUTS.slice().reverse().find(([cut]) => cut > after), lo = CUTS.find(([cut]) => after >= cut);
+      const all = !other && miss.length ? tnProject(a.c, me.concat(miss.map(m => [m.x, 1]))) : null;
+      h += `<div class="tn-card"><div class="tn-lbl">${badge(c)}${esc(c.name)}</div>
+        <div class="tn-gr"><b>${p(c.pct)}<span>${letter(c.pct)}</span></b><span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><b class="to">${p(after)}<span>${letter(after)}</span></b><em>with full credit on this</em></div>
+        <p class="tn-note">Your grade only changes once ${esc(teach)} grades it.</p>`;
+      if (up) {
+        const span = up[0] - lo[0], at = Math.max(0, Math.min(1, (after - lo[0]) / span)), past = all != null && all >= up[0], more = all != null && !past ? Math.max(at, (all - lo[0]) / span) : at;
+        h += `<div class="tn-next"><p><span>${(up[0] - after).toFixed(1)}%</span> from ${/^[AEF]/.test(up[1]) ? 'an' : 'a'} ${up[1]}</p>
+          <div class="tn-bar" role="img" aria-label="${p(after)} on the way from ${lo[0]}% to ${up[0]}%${all != null ? `, ${p(all)} with your missing work` : ''}"><i style="width:${(at * 100).toFixed(1)}%"></i>${more > at ? `<i class="more" style="width:calc(${((more - at) * 100).toFixed(1)}% - 2px)"></i>` : ''}</div>
+          <div class="tn-ends"><span>${lo[1]} · ${lo[0]}%</span><span>${up[1]} · ${up[0]}%</span></div>${past ? `<div class="tn-key up">${ico('ok')}Your missing work could get you to ${up[1]}</div>` : more > at ? `<div class="tn-key"><i aria-hidden="true"></i>Where your missing work could take you</div>` : ''}</div>`;
+      }
+      h += `</div>`;
+      if (miss.length) {
+        h += `<div class="tn-card"><div class="tn-lbl">${other ? 'Missing in your other classes' : `Missing in ${esc(c.name)}`}</div><div class="tn-miss">${miss.map(({ x, gain }) => `<button type="button" class="tn-row" data-tngo="${x.id}">${badge(C[x.c])}<span class="tx"><b>${esc(x.t)}</b><small>${[other ? esc(C[x.c].name) : '', x.dueAt != null ? 'Was due ' + esc(tnDay(x.dueAt)) : 'Missing'].filter(Boolean).join(' · ')}</small></span><span class="gain${gain < .05 ? ' flat' : ''}">${gain < .05 ? 'Under 0.1%' : '+' + gain.toFixed(1) + '%'}</span></button>`).join('')}</div>`;
+        if (all != null) h += `<p class="tn-all"><b>${p(all)} ${letter(all)}</b> with full marks on ${miss.length === 1 ? 'it' : miss.length === 2 ? 'both' : 'all of these'} (${all - base >= 0 ? '+' : ''}${(all - base).toFixed(1)}%)</p>`;
+        h += `</div>`;
+      }
+    }
+    h += `</div>`;
+    const top = miss[0];
+    h += `<div class="tn-foot"><div class="tn-acts${top ? '' : ' one'}"><button type="button" class="btn" data-tnx>Done for now</button>${top ? `<button type="button" class="btn primary" data-tngo="${top.x.id}"><span>Open ${esc(top.x.t)}</span></button>` : ''}</div></div>`;
+    return h;
+  }
+  function tnOpen(id) {
+    // Settings > Appearance > Summary after turning in (turnInSummary, on unless turned off)
+    try { if ((JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).turnInSummary === false) return; } catch (_) {}
+    const a = FSD.ASG.find(x => x.id === id); if (!a || !C[a.c] || tnEl) return;
+    // only when there's more to say than "Turned in": a grade to project or a streak
+    if (!((a.pts && C[a.c].pct != null && (FSD.CATS[a.c] || []).length) || (tnClassic() && tnStreak(a.id) >= 1))) return;
+    tnFrom = document.activeElement;
+    document.body.insertAdjacentHTML('beforeend', `<div class="tn-scrim"><div class="tn-pop" role="dialog" aria-modal="true" aria-labelledby="tnT">${tnHTML(a)}</div></div>`);
+    tnEl = document.body.lastElementChild;
+    tnEl.addEventListener('click', e => {
+      if (e.target === tnEl || e.target.closest('[data-tnx]')) { tnClose(); return; }
+      const go = e.target.closest('[data-tngo]'); if (go) { const x = FSD.ASG.find(y => y.id === go.dataset.tngo); tnClose(true); if (x) location.href = FSX.hubUrl(x.c, 'assignments', { a: x.id }); }
+    });
+    tnEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tnClose(); return; }
+      if (e.key === 'Tab') { const f = [...tnEl.querySelectorAll('button, input')]; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+    });
+    const first = tnEl.querySelector('.btn.primary') || tnEl.querySelector('[data-tnx].btn'); if (first) first.focus({ preventScroll: true });
+  }
+  function tnClose(moving) {
+    if (!tnEl) return; const el = tnEl; tnEl = null;
+    if (calm() || !el.animate) el.remove();
+    else { el.classList.add('out'); el.querySelector('.tn-pop').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.98)' }], { duration: 160, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).onfinish = () => el.remove(); }
+    if (!moving && tnFrom && tnFrom.focus && document.contains(tnFrom)) tnFrom.focus({ preventScroll: true });
+  }
   document.addEventListener('keydown', e => {
-    if (!ti || tiInline || document.querySelector('.avh-hp-scrim')) return;
+    if (!ti || tiInline || tnEl || document.querySelector('.avh-hp-scrim')) return;
     if (e.key === 'Escape') { e.preventDefault(); if (!tiSending) tiClose(); return; }
     // up and down move through the list while it has focus (not while you're typing a note)
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('.ti-list')) {
