@@ -217,11 +217,16 @@
   /* Which of the 6 languages a text is in, or null when it can't tell (short titles like "Lab 3").
      The browser's detector when there is one; otherwise a quick guess from the script and common words. */
   var WORDS = {
-    en: 'the and of to is for on with your you this are be will by at from your please due today',
-    es: 'el la los las de del que y en un una para por con es su sus tu tus se al lo tarea examen clase mañana hoy',
-    fr: 'le la les des de du et en un une pour par avec est sur vos votre ton ta au aux devoir demain aujourd',
-    pt: 'o a os as de do da dos das que e em um uma para por com no na é seu sua você tarefa prova amanhã hoje',
-    de: 'der die das und ist nicht mit für auf den dem ein eine zu im von bitte heute morgen aufgabe',
+    en: 'the and of to is for on with your you this are be will by at from your please due today'
+      + ' unit vocabulary chapter quiz test lab report essay draft homework reading read pages page worksheet project review notes practice workbook study guide',
+    es: 'el la los las de del que y en un una para por con es su sus tu tus se al lo tarea examen clase mañana hoy'
+      + ' mi mis proyecto prueba unidad vocabulario viaje ciudad conversacion conversación estacion estación hoja trabajo leccion lección capitulo capítulo'
+      + ' lectura repaso ejercicio ejercicios gramatica gramática pregunta preguntas comprension comprensión presentacion presentación escribe escribir'
+      + ' lee leer cuaderno pagina página practica práctica dialogo diálogo carta amigo familia verbo verbos palabras cuento ensayo semana sobre',
+    fr: 'le la les des de du et en un une pour par avec est sur vos votre ton ta au aux devoir demain aujourd'
+      + ' devoirs leçon chapitre lecture exercices écrire semaine verbes réguliers',
+    pt: 'o a os as de do da dos das que e em um uma para por com no na é seu sua você tarefa prova amanhã hoje lição exercícios leitura',
+    de: 'der die das und ist nicht mit für auf den dem ein eine zu im von bitte heute morgen aufgabe übung kapitel hausaufgaben',
   };
   var WORDSET = {}; Object.keys(WORDS).forEach(function (l) { WORDSET[l] = {}; WORDS[l].split(' ').forEach(function (w) { WORDSET[l][w] = 1; }); });
   function guess(t) {
@@ -230,6 +235,7 @@
     var low = t.toLowerCase(), ws = low.match(/[a-zà-ÿß]+/g) || [], score = { en: 0, es: 0, fr: 0, pt: 0, de: 0 };
     ws.forEach(function (w) { for (var l in WORDSET) if (WORDSET[l][w]) score[l] += w.length >= 5 ? 2 : 1; });   // a longer word like "tarea" is a stronger clue than "de"
     if (/[ñ¿¡]/.test(low)) score.es += 2;
+    if (/ci[oó]n\b|\b[a-zá-ú]{3,}dad(es)?\b|[áíóú]/.test(low)) score.es += 1;   // lección, unidad, página: Spanish more often than not
     if (/[ãõ]|ção|ções/.test(low)) score.pt += 2;
     if (/[ß]|[äöü]/.test(low)) score.de += 2;
     if (/[èêëœ]|ç(?!ão)/.test(low)) score.fr += 1;
