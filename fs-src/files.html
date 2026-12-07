@@ -1851,7 +1851,7 @@
   .arow:hover .rg-note { background: var(--panel); }
   /* right-click a folder: pick its color */
   .fold-pop { width: auto; min-width: 272px; }
-  .file-pop { width: auto; min-width: 288px; max-width: 340px; }
+  .file-pop { width: auto; min-width: 216px; max-width: 320px; }
   .file-pop > .lbl:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fc-h { margin: 4px 8px 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
   .fc-row { display: grid; grid-template-columns: repeat(9, 20px); gap: 8px; padding: 2px 8px 12px; margin-bottom: 4px; border-bottom: 2px solid var(--panel); }
@@ -5355,15 +5355,14 @@ window.AveragesHelp = {
   // ---------- right-click a file: Download, and for course materials and submissions, Save to a cloud drive ----------
   let fileMenu = null, fileFrom = null;
   const SAVE_TO = ['drive', 'canva', 'onedrive'];
-  const SAVE_WHERE = { drive: 'Into the Averages.io folder', onedrive: 'Into the Averages.io folder', canva: 'Pictures to uploads, files as designs' };
   const ours = f => (f.src === 'class' || f.src === 'turned') && f.raw;
   function fileMenuClose(back) { if (!fileMenu) return; fileMenu.remove(); fileMenu = null; if (back && fileFrom && fileFrom.isConnected) fileFrom.focus({ preventScroll: true }); fileFrom = null; }
   function fileMenuOpen(f, x, y, from) {
     fileMenuClose(); foldMenuClose(); fileFrom = from;
     document.body.insertAdjacentHTML('beforeend', `<div class="pop narrow card-pop file-pop" role="menu" aria-label="${esc(f.name)} options">
       <div class="lbl">${esc(f.name)}</div>
-      <button class="mi" role="menuitem" data-fmdl>${ico('dl')}<span class="tx"><b>Download</b></span></button>
-      ${ours(f) ? `<div class="hr"></div><div class="lbl">Save to</div>${SAVE_TO.map(k => `<button class="mi" role="menuitem" data-fmsave="${k}">${srcMark(k)}<span class="tx"><b>${esc(SOURCES[k].name)}</b><small>${SAVE_WHERE[k]}</small></span></button>`).join('')}` : ''}</div>`);
+      <button class="mi" role="menuitem" data-fmdl><span class="tx"><b>Download</b></span></button>
+      ${ours(f) ? `<div class="hr"></div>${SAVE_TO.map(k => `<button class="mi" role="menuitem" data-fmsave="${k}"><span class="tx"><b>Save to ${esc(SOURCES[k].name)}</b></span></button>`).join('')}` : ''}</div>`);
     fileMenu = document.body.lastElementChild; fileMenu.dataset.for = f.id;
     const w = fileMenu.offsetWidth, h = fileMenu.offsetHeight;
     fileMenu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; fileMenu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
