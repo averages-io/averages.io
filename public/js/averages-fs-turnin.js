@@ -76,6 +76,12 @@
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { code: (j && j.error) || 'http_' + r.status }; return j; });
     });
   }
+  // A file the student turned in ({ id, course, assignment, revision }), as a Blob from our API.
+  function submitted(f) {
+    return fetch(API + '/data/submission-file?section=' + encodeURIComponent(f.course) + '&assignment=' + encodeURIComponent(f.assignment) + '&revision=' + encodeURIComponent(f.revision) + '&file=' + encodeURIComponent(f.id), { credentials: 'include' })
+      .catch(function () { throw { code: 'network' }; })
+      .then(function (r) { if (r.status === 401) { window.location.replace('/'); throw { code: 'signed_out' }; } if (!r.ok) throw { code: r.status === 404 ? 'file_not_found' : 'http_' + r.status }; return r.blob(); });
+  }
   function oneDriveToken(write, quiet) { var c = C(); if (!c) return Promise.reject({ code: 'not_ready' }); return c.oneDriveToken(write ? { interactive: true, write: true } : { interactive: !quiet, read: true }); }
 
   // a OneDrive file's own page (webUrl), only on Microsoft's sites: what Open in OneDrive opens
@@ -270,7 +276,8 @@
     driveDrafts: function (section, id) { var c = C(); return c && c.listDriveDrafts ? Promise.resolve(c.listDriveDrafts(String(section), String(id))).catch(function () { return []; }) : Promise.resolve([]); },
     driveForget: function (fileId) { var c = C(); return c && c.removeDriveDraft ? Promise.resolve(c.removeDriveDraft(fileId)).catch(function () {}) : Promise.resolve(); },
     /**
-     * Save to Google Drive or OneDrive: Schoology files ({ id, name, course, kind, parent }) copied into the
+     * Save to Google Drive or OneDrive: Schoology files ({ id, name, course, kind, parent }, or a turned-in
+     * { id, name, course, assignment, revision }) copied into the
      * Averages.io folder there, one at a time. Call inside the click (a sign-in window may open).
      */
     saveTo: function (src, files, onEach) {
@@ -281,7 +288,7 @@
         return files.reduce(function (p, f) {
           return p.then(function () {
             var doc = f.kind === 'document';
-            return c.fetchAttachment({ section: f.course, assignment: doc ? undefined : f.parent, document: doc ? f.parent : undefined, fileId: f.id, name: f.name })
+            return (f.revision ? submitted(f) : c.fetchAttachment({ section: f.course, assignment: doc ? undefined : f.parent, document: doc ? f.parent : undefined, fileId: f.id, name: f.name }))
               .then(function (blob) { return src === 'drive' ? c.googleUpload(t, { name: f.name, blob: blob }) : c.oneDriveUpload(t, { name: f.name, blob: blob }); })
               .then(function (r) { out.push(r); if (onEach) onEach(++n); });
           });
@@ -289,7 +296,7 @@
       });
     },
     /**
-     * Save to > Canva: Schoology files ({ id, name, course, kind, parent }) sent to the student's Canva one at a time
+     * Save to > Canva: Schoology files ({ id, name, course, kind, parent }, or turned in: { id, name, course, assignment, revision }) sent to the student's Canva one at a time
      * (POST /canva/save): pictures go to their uploads, PDFs and Office files become designs. A little over 3 s apart,
      * under Canva's 20 imports a minute; told to slow down, it waits a minute and tries that file once more. Resolves
      * with { done, failed, total, items: [{ name, state, error }] }; onEach(finished so far) as it goes. Stops early
@@ -299,7 +306,9 @@
       var out = { done: 0, failed: 0, total: files.length, items: [] }, STOP = { canva_not_connected: 1, canva_reconnect_needed: 1, canva_not_configured: 1, canva_missing_permission: 1, incognito_mode: 1, not_available_in_demo: 1, signed_out: 1 };
       var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
       function one(f, again) {
-        return post('/canva/save', { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) }).then(function () {
+        var body = f.revision ? { section: String(f.course), kind: 'submission', parent: String(f.assignment), revision: String(f.revision), file: String(f.id) }
+          : { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) };
+        return post('/canva/save', body).then(function () {
           out.done++; out.items.push({ name: f.name, state: 'done' });
         }, function (err) {
           var code = (err && err.code) || 'canva_save_failed';

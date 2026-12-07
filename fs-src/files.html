@@ -1851,6 +1851,8 @@
   .arow:hover .rg-note { background: var(--panel); }
   /* right-click a folder: pick its color */
   .fold-pop { width: auto; min-width: 272px; }
+  .file-pop { width: auto; min-width: 288px; max-width: 340px; }
+  .file-pop > .lbl:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fc-h { margin: 4px 8px 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
   .fc-row { display: grid; grid-template-columns: repeat(9, 20px); gap: 8px; padding: 2px 8px 12px; margin-bottom: 4px; border-bottom: 2px solid var(--panel); }
   .fc-sw { width: 20px; height: 20px; border-radius: 6px; background: linear-gradient(var(--fb) 0 34%, var(--ff) 34%); }
@@ -5307,7 +5309,7 @@ window.AveragesHelp = {
   let foldMenu = null, foldFrom = null;
   function foldMenuClose(back) { if (!foldMenu) return; foldMenu.remove(); foldMenu = null; if (back && foldFrom && foldFrom.isConnected) foldFrom.focus({ preventScroll: true }); foldFrom = null; }
   function foldMenuOpen(p, x, y, from) {
-    foldMenuClose(); foldFrom = from;
+    foldMenuClose(); fileMenuClose(); foldFrom = from;
     const name = placeName(p), cur = fcOf(p)[0], mine = p.startsWith('f:');
     document.body.insertAdjacentHTML('beforeend', `<div class="pop narrow card-pop fold-pop" role="menu" aria-label="${esc(name)} options">
       <div class="lbl">${esc(name)}</div>
@@ -5350,6 +5352,62 @@ window.AveragesHelp = {
     if (e.key === 'ArrowDown' && i >= 0) { e.preventDefault(); const mi = foldMenu.querySelector('.mi'); if (mi) mi.focus(); }
   }, true);
   addEventListener('resize', () => foldMenuClose());
+  // ---------- right-click a file: Download, and for course materials and submissions, Save to a cloud drive ----------
+  let fileMenu = null, fileFrom = null;
+  const SAVE_TO = ['drive', 'canva', 'onedrive'];
+  const SAVE_WHERE = { drive: 'Into the Averages.io folder', onedrive: 'Into the Averages.io folder', canva: 'Pictures to uploads, files as designs' };
+  const ours = f => (f.src === 'class' || f.src === 'turned') && f.raw;
+  function fileMenuClose(back) { if (!fileMenu) return; fileMenu.remove(); fileMenu = null; if (back && fileFrom && fileFrom.isConnected) fileFrom.focus({ preventScroll: true }); fileFrom = null; }
+  function fileMenuOpen(f, x, y, from) {
+    fileMenuClose(); foldMenuClose(); fileFrom = from;
+    document.body.insertAdjacentHTML('beforeend', `<div class="pop narrow card-pop file-pop" role="menu" aria-label="${esc(f.name)} options">
+      <div class="lbl">${esc(f.name)}</div>
+      <button class="mi" role="menuitem" data-fmdl>${ico('dl')}<span class="tx"><b>Download</b></span></button>
+      ${ours(f) ? `<div class="hr"></div><div class="lbl">Save to</div>${SAVE_TO.map(k => `<button class="mi" role="menuitem" data-fmsave="${k}">${srcMark(k)}<span class="tx"><b>${esc(SOURCES[k].name)}</b><small>${SAVE_WHERE[k]}</small></span></button>`).join('')}` : ''}</div>`);
+    fileMenu = document.body.lastElementChild; fileMenu.dataset.for = f.id;
+    const w = fileMenu.offsetWidth, h = fileMenu.offsetHeight;
+    fileMenu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; fileMenu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+    fileMenu.querySelector('.mi').focus({ preventScroll: true });
+  }
+  const saveAs = (blob, name) => { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  // Schoology files download from our API; Google Drive, OneDrive and Canva files come from the app (Google files and Canva designs as PDFs)
+  function flDownload(f) {
+    if (ours(f)) { const a = document.createElement('a'); a.href = fileHref(f); a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloading ${f.name}.`); return; }
+    if (!f.item || !SOURCES[f.src]) { toast(`Couldn't download ${f.name}.`); return; }
+    const p = Object.assign({}, f.item, { src: f.src, fmt: 'pdf' }), tokens = FST.tokensFor([p]); // asked for inside the click: a sign-in window may open
+    toast(`Downloading ${f.name}…`);
+    FST.fetch(p, tokens).then(out => { (out || []).forEach(x => saveAs(x.blob, x.name)); toast(`Downloaded ${f.name}.`); },
+      er => toast(f.src === 'canva' ? FST.canvaMessage(er && er.code) : FST.message(er)));
+  }
+  function flSaveTo(f, k) {
+    const name = SOURCES[k].name, pick = [Object.assign({}, f.raw, { name: f.name })];
+    toast(`Saving ${f.name} to ${name}…`);
+    if (k === 'canva') {
+      FST.canvaSave(pick, ME && ME.name).then(out => toast(out.done ? `Saved ${f.name} to Canva.` : FST.canvaMessage(((out.items || [])[0] || {}).error)), er => toast(FST.canvaMessage(er && er.code)));
+      return;
+    }
+    FST.saveTo(k, pick).then(() => toast(`Saved ${f.name} to ${name}, in the Averages.io folder.`), er => toast(FST.cloudMessage(er)));
+  }
+  document.addEventListener('contextmenu', e => {
+    const g = e.target.closest('[data-flgo]'); if (!g || g.hasAttribute('data-skel')) return;
+    const f = FILES.find(x => x.id === g.dataset.flgo); if (!f) return;
+    e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = g.getBoundingClientRect(); x = r.left + 24; y = r.top + 24; }
+    fileMenuOpen(f, x, y, g);
+  });
+  document.addEventListener('click', e => {
+    if (!fileMenu) return;
+    const f = FILES.find(x => x.id === fileMenu.dataset.for), dl = e.target.closest('[data-fmdl]'), sv = e.target.closest('[data-fmsave]');
+    if (f && dl) { e.stopPropagation(); fileMenuClose(true); flDownload(f); return; }
+    if (f && sv) { e.stopPropagation(); fileMenuClose(true); flSaveTo(f, sv.dataset.fmsave); return; }
+    if (!fileMenu.contains(e.target)) fileMenuClose();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!fileMenu) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fileMenuClose(true); return; }
+    const mis = [...fileMenu.querySelectorAll('.mi')], i = mis.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mis[(i + (e.key === 'ArrowDown' ? 1 : -1) + mis.length) % mis.length].focus(); }
+  }, true);
+  addEventListener('resize', () => fileMenuClose());
   $('refresh').addEventListener('click', () => syncRun(false));
   window.addEventListener('fs:ready', () => syncRun(true), { once: true });
 
