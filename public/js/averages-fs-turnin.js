@@ -289,27 +289,28 @@
       });
     },
     /**
-     * Save to > Canva: Schoology files ({ id, name, course, kind, parent }) sent to the student's Canva on the API's
-     * queue (POST /canva/save-folder): pictures go to their uploads, PDFs and Office files become designs. Resolves
-     * with the finished job ({ done, failed, total, items }); onEach(finished so far) as it goes.
+     * Save to > Canva: Schoology files ({ id, name, course, kind, parent }) sent to the student's Canva one at a time
+     * (POST /canva/save): pictures go to their uploads, PDFs and Office files become designs. A little over 3 s apart,
+     * under Canva's 20 imports a minute; told to slow down, it waits a minute and tries that file once more. Resolves
+     * with { done, failed, total, items: [{ name, state, error }] }; onEach(finished so far) as it goes. Stops early
+     * when Canva isn't connected (or needs reconnecting): the same answer would come for every file.
      */
     canvaSave: function (files, name, onEach) {
-      var body = { name: String(name || 'Averages.io').slice(0, 100), files: files.map(function (f) { return { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) }; }) };
-      return post('/canva/save-folder', body).then(function (first) {
-        var misses = 0;
-        function look(s) {
-          if (onEach) onEach((s.done || 0) + (s.failed || 0));
-          if (s.finished) return s;
-          return new Promise(function (r) { setTimeout(r, 3000); }).then(function () {
-            return get('/canva/save-folder/' + encodeURIComponent(first.job)).then(function (n) { misses = 0; return look(n); }, function (err) {
-              if (err && err.code === 'not_found') throw { code: 'save_gone' };
-              if (++misses > 5) throw err;
-              return look(s);
-            });
-          });
-        }
-        return look(first);
-      });
+      var out = { done: 0, failed: 0, total: files.length, items: [] }, STOP = { canva_not_connected: 1, canva_reconnect_needed: 1, canva_not_configured: 1, canva_missing_permission: 1, incognito_mode: 1, not_available_in_demo: 1, signed_out: 1 };
+      var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+      function one(f, again) {
+        return post('/canva/save', { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) }).then(function () {
+          out.done++; out.items.push({ name: f.name, state: 'done' });
+        }, function (err) {
+          var code = (err && err.code) || 'canva_save_failed';
+          if (code === 'canva_rate_limited' && !again) return wait(60000).then(function () { return one(f, true); });
+          if (STOP[code]) throw err;
+          out.failed++; out.items.push({ name: f.name, state: 'failed', error: code });
+        });
+      }
+      return files.reduce(function (p, f, i) {
+        return p.then(function () { return (i ? wait(3200) : Promise.resolve()).then(function () { return one(f); }).then(function () { if (onEach) onEach(out.done + out.failed); }); });
+      }, Promise.resolve()).then(function () { return out; });
     },
     cloudMessage: function (err) { var c = C(); return c ? c.messageFor(err) : 'Something went wrong. Try again in a moment.'; },
     canvaMessage: function (code) {
@@ -321,7 +322,7 @@
         file_not_found: 'That file was removed. Reload to see what’s attached.', canva_design_gone: 'That design was deleted in Canva.',
         too_many_save_jobs: 'Two saves to Canva are already running. Try again when one finishes.', too_many_files: 'Pick at most 50 files to save to Canva.',
         save_unavailable: 'Saving to Canva isn’t available right now. Try again later.', incognito_mode: 'Canva is off in Incognito.',
-        not_available_in_demo: 'Canva isn’t available in the demo.', save_gone: 'Couldn’t follow the save. Check your Canva.',
+        not_available_in_demo: 'Canva isn’t available in the demo.',
       })[code] || 'Couldn’t open this in Canva. Try again in a moment.';
     },
     message: function (err) {
