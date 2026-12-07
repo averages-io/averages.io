@@ -201,11 +201,14 @@
     '<circle class="fl" cx="10" cy="10" r="8" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 ' + RING_C.toFixed(2) + '" visibility="hidden"/></svg></button>' +
     '<span class="ask-up" role="tooltip"></span></span>';
   var upN = 0;
+  // the limit resets at midnight UTC every day, so it's the same local time each day: "Resets 4 PM daily"
   function resetLabel() {
-    var d = new Date(), at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-    var o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }, z = window.averagesManualTimeZone && window.averagesManualTimeZone();
+    var d = new Date(), at = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)), z = window.averagesManualTimeZone && window.averagesManualTimeZone();
+    var o = { hour: 'numeric', minute: '2-digit' }, s;
     if (z) o.timeZone = z;
-    try { return new Date(at).toLocaleString(window.AvI18n ? window.AvI18n.locale : 'en-US', o); } catch (e) { return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+    try { s = at.toLocaleTimeString(window.AvI18n ? window.AvI18n.locale : 'en-US', o); } catch (e) { s = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+    // on a 12-hour clock a whole hour reads "4 PM", not "4:00 PM"; 24-hour clocks keep "16:00"
+    return s.replace(/:00(?=\s*[^\d\s:]+$)/, '');
   }
   function showLeft() {
     var d = usageToday();
@@ -224,9 +227,9 @@
       btn.setAttribute('aria-describedby', tip.id);
       btn.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + shown + '% ' + t('used today'));
       tip.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/IS/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
-        '<span class="r"><b>' + esc(t('Daily limit')) + '</b><span class="rs">' + esc(t('Resets')) + ' ' + esc(resetLabel()) + '</span><span class="pc">' + shown + '%</span></span>' +
+        '<span class="r"><b>' + esc(t('Daily limit')) + '</b><span class="rs">' + esc(t('Resets ' + resetLabel() + ' daily')) + '</span><span class="pc">' + shown + '%</span></span>' +
         '<span class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>' +
-        '<span class="sm">' + (out ? esc(t('All used for today')) : esc((left % 1 ? fmtN(left) : String(left)) + ' ' + t('of') + ' ' + Math.round(limit) + ' ' + t('neurons left'))) + '</span>';
+        '<span class="sm">' + (out ? esc(t('All used for today')) : esc(t((left % 1 ? fmtN(left) : String(left)) + ' of ' + Math.round(limit) + ' neurons left'))) + '</span>';
     });
   }
   // what the API says is left today, before the first question (and when the window opens)
