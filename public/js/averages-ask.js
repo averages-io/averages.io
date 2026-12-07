@@ -164,13 +164,13 @@
     '.ask-note{position:relative;padding:0 28px}',
     '.ask-uw{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex}',
     '.ask-uw[hidden]{display:none}',
-    '.ask-u{width:24px;height:24px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;cursor:default;padding:0}',
-    '.ask-u:hover,.ask-uw:focus-within .ask-u{background:var(--inner)}',
-    '.ask-u:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}',
-    '.ask-u svg{transform:rotate(-90deg)}',
-    '.ask-u .tk{stroke:var(--inner)}.ask-u:hover .tk,.ask-uw:focus-within .ask-u .tk{stroke:color-mix(in srgb,var(--ink) 18%,transparent)}',
-    '.ask-u .fl{stroke:var(--series,#3e64b0)}.ask-up .bar i{background:var(--series,#3e64b0)}',
-    '.ask-uw.out .ask-u .fl{stroke:var(--bad,#a12d28)}.ask-uw.out .ask-up .bar i{background:var(--bad,#a12d28)}',
+    '.ask-ub{width:24px;height:24px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;cursor:default;padding:0}',
+    '.ask-ub:hover,.ask-uw:focus-within .ask-ub{background:var(--inner)}',
+    '.ask-ub:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}',
+    '.ask-ub svg{transform:rotate(-90deg)}',
+    '.ask-ub .tk{stroke:var(--inner)}.ask-ub:hover .tk,.ask-uw:focus-within .ask-ub .tk{stroke:color-mix(in srgb,var(--ink) 18%,transparent)}',
+    '.ask-ub .fl{stroke:var(--series,#3e64b0)}.ask-up .bar i{background:var(--series,#3e64b0)}',
+    '.ask-uw.out .ask-ub .fl{stroke:var(--bad,#a12d28)}.ask-uw.out .ask-up .bar i{background:var(--bad,#a12d28)}',
     '.ask-up{display:none;font-weight:400;position:absolute;right:-4px;bottom:calc(100% + 8px);width:288px;max-width:calc(100vw - 48px);box-sizing:border-box;padding:12px 16px 16px;border-radius:14px;background:var(--sheet);color:var(--ink);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.18)),inset 0 0 0 1px var(--inner);text-align:left;z-index:5}',
     '.ask-uw:hover .ask-up,.ask-uw:focus-within .ask-up{display:block}',
     '.ask-up::after{content:"";position:absolute;left:0;right:0;top:100%;height:8px}',
@@ -196,9 +196,9 @@
   // next to the send button (the window and the page): a ring of today's share used; hovering or focusing it shows the
   // daily limit, when it resets (midnight UTC, in the student's own time) and how many neurons are left
   var RING_C = 2 * Math.PI * 8;
-  var USAGE = '<span class="ask-uw" hidden><button type="button" class="ask-u">' +
+  var USAGE = '<span class="ask-uw" hidden><button type="button" class="ask-ub">' +
     '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle class="tk" cx="10" cy="10" r="8" fill="none" stroke-width="3"/>' +
-    '<circle class="fl" cx="10" cy="10" r="8" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 ' + RING_C.toFixed(2) + '"/></svg></button>' +
+    '<circle class="fl" cx="10" cy="10" r="8" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 ' + RING_C.toFixed(2) + '" visibility="hidden"/></svg></button>' +
     '<span class="ask-up" role="tooltip"></span></span>';
   var upN = 0;
   function resetLabel() {
@@ -217,7 +217,9 @@
       var shown = Math.round(pct), out = left <= 0;
       w.hidden = false; w.classList.toggle('out', out);
       w.querySelector('.fl').setAttribute('stroke-dasharray', (RING_C * pct / 100).toFixed(2) + ' ' + RING_C.toFixed(2));
-      var tip = w.querySelector('.ask-up'), btn = w.querySelector('.ask-u');
+      // nothing used: no arc at all (its round caps would still draw a dot)
+      w.querySelector('.fl').setAttribute('visibility', pct > 0 ? 'visible' : 'hidden');
+      var tip = w.querySelector('.ask-up'), btn = w.querySelector('.ask-ub');
       if (!tip.id) tip.id = 'ask-up-' + (++upN);
       btn.setAttribute('aria-describedby', tip.id);
       btn.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + shown + '% ' + t('used today'));
