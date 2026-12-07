@@ -1856,6 +1856,8 @@
   .arow:hover .rg-note { background: var(--panel); }
   /* right-click a folder: pick its color */
   .fold-pop { width: auto; min-width: 272px; }
+  .file-pop { width: auto; min-width: 216px; max-width: 320px; }
+  .file-pop > .lbl:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fc-h { margin: 4px 8px 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
   .fc-row { display: grid; grid-template-columns: repeat(9, 20px); gap: 8px; padding: 2px 8px 12px; margin-bottom: 4px; border-bottom: 2px solid var(--panel); }
   .fc-sw { width: 20px; height: 20px; border-radius: 6px; background: linear-gradient(var(--fb) 0 34%, var(--ff) 34%); }
@@ -4738,7 +4740,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   };
   function foldMenuClose(refocus) { if (!foldMenu) return; foldMenu.remove(); foldMenu = null; if (refocus && foldFrom && foldFrom.focus) foldFrom.focus({ preventScroll: true }); }
   function foldMenuOpen(id, x, y, from) {
-    foldMenuClose(); cardMenuClose(); meClose(); foldFrom = from;
+    foldMenuClose(); fileMenuClose(); cardMenuClose(); meClose(); foldFrom = from;
     const m = MATERIALS.concat(MP_EXTRA).find(f => f.id === id), cur = fcOf(id)[0];
     document.body.insertAdjacentHTML('beforeend', `<div class="pop narrow card-pop fold-pop" role="menu" aria-label="${esc(m.name)} options">
       <div class="lbl">${esc(m.name)}</div>
@@ -4752,6 +4754,43 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // right-click menus open instantly, no animation
     (foldMenu.querySelector('.fc-sw.on') || foldMenu.querySelector('.fc-sw')).focus({ preventScroll: true });
   }
+  // ---------- right-click a file in the materials: Download, or Save to a cloud drive ----------
+  let fileMenu = null, fileFrom = null;
+  function fileMenuClose(back) { if (!fileMenu) return; fileMenu.remove(); fileMenu = null; if (back && fileFrom && fileFrom.isConnected) fileFrom.focus({ preventScroll: true }); fileFrom = null; }
+  function fileMenuOpen(m, x, y, from) {
+    fileMenuClose(); foldMenuClose(); cardMenuClose(); meClose(); fileFrom = from;
+    document.body.insertAdjacentHTML('beforeend', `<div class="pop narrow card-pop file-pop" role="menu" aria-label="${esc(m.name)} options">
+      <div class="lbl">${esc(m.name)}</div>
+      <button class="mi" role="menuitem" data-fmdl><span class="tx"><b>Download</b></span></button>
+      <div class="hr"></div>${MP_CLOUDS.map(k => `<button class="mi" role="menuitem" data-fmsave="${k}"><span class="tx"><b>Save to ${esc(SOURCES[k].name)}</b></span></button>`).join('')}</div>`);
+    fileMenu = document.body.lastElementChild; fileMenu.dataset.for = m.id;
+    const w = fileMenu.offsetWidth, h = fileMenu.offsetHeight;
+    fileMenu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; fileMenu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+    fileMenu.querySelector('.mi').focus({ preventScroll: true });
+  }
+  function fileSaveTo(m, k) {
+    const name = SOURCES[k].name, pick = [Object.assign({}, m.f, { name: m.name })];
+    toast(`Saving ${m.name} to ${name}…`);
+    if (k === 'canva') {
+      FST.canvaSave(pick, ME && ME.name).then(out => toast(out.done ? `Saved ${m.name} to Canva.` : FST.canvaMessage(((out.items || [])[0] || {}).error)), er => toast(FST.canvaMessage(er && er.code)));
+      return;
+    }
+    FST.saveTo(k, pick).then(() => toast(`Saved ${m.name} to ${name}, in the Averages.io folder.`), er => toast(FST.cloudMessage(er)));
+  }
+  document.addEventListener('click', e => {
+    if (!fileMenu) return;
+    const m = mpGet(fileMenu.dataset.for), dl = e.target.closest('[data-fmdl]'), sv = e.target.closest('[data-fmsave]');
+    if (m && dl) { e.stopPropagation(); fileMenuClose(true); const a = document.createElement('a'); a.href = FSX.fileUrl(m.f, false); a.download = m.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloading ${m.name}.`); return; }
+    if (m && sv) { e.stopPropagation(); fileMenuClose(true); fileSaveTo(m, sv.dataset.fmsave); return; }
+    if (!fileMenu.contains(e.target)) fileMenuClose();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!fileMenu) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fileMenuClose(true); return; }
+    const mis = [...fileMenu.querySelectorAll('.mi')], i = mis.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mis[(i + (e.key === 'ArrowDown' ? 1 : -1) + mis.length) % mis.length].focus(); }
+  }, true);
+  addEventListener('resize', () => fileMenuClose()); document.addEventListener('scroll', () => fileMenuClose(), true);
   function setFolderColor(id, k) {
     if (k === 'blue') delete FCOLOR[id]; else FCOLOR[id] = k; store.set('fshub_foldercolors', FCOLOR);
     renderPins(); renderList(); if (HUB_TAB === 'materials') { const y = $('scroller').scrollTop; mpRender(false); $('scroller').scrollTop = y; }
@@ -4761,8 +4800,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.target.closest('.pop, input, textarea, [contenteditable="true"], .ti-scrim, .cmdk-scrim, .side')) return; // the sidebar keeps the browser's own right-click menu
     const fid = folderAt(e.target);
     if (fid) { e.preventDefault(); let x = e.clientX, y = e.clientY; const host = e.target.closest('[data-mid], [data-mpid], [data-pinfold]'); if (!x && !y) { const r = host.getBoundingClientRect(); x = r.left + 24; y = r.top + 24; } foldMenuOpen(fid, x, y, host); return; }
+    const fRow = e.target.closest('[data-mid], [data-mpid]'), fm = fRow && mpGet(fRow.dataset.mid || fRow.dataset.mpid);
+    if (fm && fm.f) { e.preventDefault(); let x = e.clientX, y = e.clientY; if (!x && !y) { const r = fRow.getBoundingClientRect(); x = r.left + 24; y = r.top + 24; } fileMenuOpen(fm, x, y, fRow); return; }
     const sec = e.target.closest('section[data-card]'); if (!sec) return;
-    e.preventDefault(); meClose(); cardMenuClose();
+    e.preventDefault(); meClose(); cardMenuClose(); fileMenuClose();
     let x = e.clientX, y = e.clientY;
     if (!x && !y) { const r = sec.getBoundingClientRect(); x = r.left + 24; y = r.top + 24; }
     const k = sec.dataset.card;
