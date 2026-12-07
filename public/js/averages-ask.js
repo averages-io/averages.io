@@ -161,6 +161,26 @@
     '.ask-q::placeholder{color:var(--muted)}',
     '.ask-s{width:34px;height:34px;border:0;border-radius:11px;background:var(--ink);color:var(--field);display:grid;place-items:center;cursor:pointer;visibility:hidden}',
     '.ask-s.has{visibility:visible}',
+    '.ask-note{position:relative;padding:0 28px}',
+    '.ask-uw{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex}',
+    '.ask-uw[hidden]{display:none}',
+    '.ask-u{width:24px;height:24px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;cursor:default;padding:0}',
+    '.ask-u:hover,.ask-uw:focus-within .ask-u{background:var(--inner)}',
+    '.ask-u:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}',
+    '.ask-u svg{transform:rotate(-90deg)}',
+    '.ask-u .tk{stroke:var(--inner)}.ask-u:hover .tk,.ask-uw:focus-within .ask-u .tk{stroke:color-mix(in srgb,var(--ink) 18%,transparent)}',
+    '.ask-u .fl{stroke:var(--series,#3e64b0)}.ask-up .bar i{background:var(--series,#3e64b0)}',
+    '.ask-uw.out .ask-u .fl{stroke:var(--bad,#a12d28)}.ask-uw.out .ask-up .bar i{background:var(--bad,#a12d28)}',
+    '.ask-up{display:none;font-weight:400;position:absolute;right:-4px;bottom:calc(100% + 8px);width:288px;max-width:calc(100vw - 48px);box-sizing:border-box;padding:12px 16px 16px;border-radius:14px;background:var(--sheet);color:var(--ink);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.18)),inset 0 0 0 1px var(--inner);text-align:left;z-index:5}',
+    '.ask-uw:hover .ask-up,.ask-uw:focus-within .ask-up{display:block}',
+    '.ask-up::after{content:"";position:absolute;left:0;right:0;top:100%;height:8px}',
+    '.ask-up .h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:12px}',
+    '.ask-up .h a{color:var(--ink);text-decoration:none;font-weight:700}.ask-up .h a:hover{text-decoration:underline}',
+    '.ask-up .r{display:flex;align-items:baseline;gap:8px;font-size:13px}',
+    '.ask-up .r b{flex:1;font-weight:700}.ask-up .r .rs{color:var(--muted);font-weight:600}.ask-up .r .pc{font-weight:700;font-variant-numeric:tabular-nums}',
+    '.ask-up .bar{display:block;height:4px;border-radius:2px;background:var(--inner);margin-top:8px;overflow:hidden}',
+    '.ask-up .bar i{display:block;height:100%;border-radius:2px}',
+    '.ask-up .sm{display:block;margin-top:8px;font-size:12px;font-weight:600;color:var(--muted)}',
     '.ask-note{flex:none;margin:0 12px 10px;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}',
     '.ask-pg{position:absolute;z-index:20;display:flex;flex-direction:column;background:var(--frame,var(--sheet));color:var(--ink)}',
     '.ask-pg .ask-log{padding:20px max(16px,calc((100% - 760px)/2)) 8px}',
@@ -173,10 +193,39 @@
   // kept on this device for Settings > A.I. Models > Ask A.I.: just the numbers and the day (UTC, when the API resets them)
   function fmtN(n) { n = Number(n) || 0; return n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString(); }
   function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, who: who() })); showLeft(); }
-  // under the question box (the window and the page): "· 13 neurons left today"
+  // next to the send button (the window and the page): a ring of today's share used; hovering or focusing it shows the
+  // daily limit, when it resets (midnight UTC, in the student's own time) and how many neurons are left
+  var RING_C = 2 * Math.PI * 8;
+  var USAGE = '<span class="ask-uw" hidden><button type="button" class="ask-u">' +
+    '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle class="tk" cx="10" cy="10" r="8" fill="none" stroke-width="3"/>' +
+    '<circle class="fl" cx="10" cy="10" r="8" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 ' + RING_C.toFixed(2) + '"/></svg></button>' +
+    '<span class="ask-up" role="tooltip"></span></span>';
+  var upN = 0;
+  function resetLabel() {
+    var d = new Date(), at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+    var o = { weekday: 'short', hour: 'numeric', minute: '2-digit' }, z = window.averagesManualTimeZone && window.averagesManualTimeZone();
+    if (z) o.timeZone = z;
+    try { return new Date(at).toLocaleString(window.AvI18n ? window.AvI18n.locale : 'en-US', o); } catch (e) { return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+  }
   function showLeft() {
-    var d = usageToday(), txt = d ? ' · ' + Number(d.left).toLocaleString() + ' ' + t(d.left === 1 ? 'neuron left today' : 'neurons left today') : '';
-    [].forEach.call(document.querySelectorAll('.ask-left'), function (el) { el.textContent = txt; });
+    var d = usageToday();
+    [].forEach.call(document.querySelectorAll('.ask-uw'), function (w) {
+      if (!d) { w.hidden = true; return; }
+      var limit = Number(d.limit) || 0, left = Math.max(0, Number(d.left) || 0);
+      var pct = typeof d.pct === 'number' ? d.pct : limit ? ((limit - left) / limit) * 100 : 0;
+      pct = Math.max(0, Math.min(100, pct));
+      var shown = Math.round(pct), out = left <= 0;
+      w.hidden = false; w.classList.toggle('out', out);
+      w.querySelector('.fl').setAttribute('stroke-dasharray', (RING_C * pct / 100).toFixed(2) + ' ' + RING_C.toFixed(2));
+      var tip = w.querySelector('.ask-up'), btn = w.querySelector('.ask-u');
+      if (!tip.id) tip.id = 'ask-up-' + (++upN);
+      btn.setAttribute('aria-describedby', tip.id);
+      btn.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + shown + '% ' + t('used today'));
+      tip.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/IS/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
+        '<span class="r"><b>' + esc(t('Daily limit')) + '</b><span class="rs">' + esc(t('Resets')) + ' ' + esc(resetLabel()) + '</span><span class="pc">' + shown + '%</span></span>' +
+        '<span class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>' +
+        '<span class="sm">' + (out ? esc(t('All used for today')) : esc((left % 1 ? fmtN(left) : String(left)) + ' ' + t('of') + ' ' + Math.round(limit) + ' ' + t('neurons left'))) + '</span>';
+    });
   }
   // what the API says is left today, before the first question (and when the window opens)
   function loadLeft() {
@@ -503,7 +552,7 @@
       (cls === 'ask-pop' ? '<button type="button" class="ask-ib" data-a="big" aria-label="Open as a page" title="Open as a page">' + I_BIG + '</button><button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>' : '<button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>') + '</div>' +
       '<div class="ask-log"><div class="ask-em"><span class="lg">' + LOGO + '</span><span>' + esc(t(cls === 'ask-pop' ? 'Ask anything' : 'Ask anything about your classes')) + '</span></div></div>' +
       '<form class="ask-f"><textarea class="ask-q" rows="1" placeholder="' + esc(t('Ask anything')) + '" aria-label="' + esc(t('Ask anything')) + '"></textarea><button type="submit" class="ask-s" aria-label="Send">' + I_SEND + '</button></form>' +
-      '<p class="ask-note">' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '<span class="ask-left"></span></p>';
+      '<p class="ask-note"><span>' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '</span>' + USAGE + '</p>';
     return d;
   }
 
