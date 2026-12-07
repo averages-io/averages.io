@@ -7697,9 +7697,7 @@ window.AveragesHelp = {
     mpActFrom = btn; btn.setAttribute('aria-expanded', 'true');
     const n = mpPickedFiles().length;
     document.body.insertAdjacentHTML('beforeend', `<div class="mp-act mp-save" role="menu" aria-label="Save to"><h4>Save ${plural(n, 'file')} to</h4>${MP_CLOUDS.map(k => `<button role="menuitem" data-mpsave="${k}">${srcMark(k)}<span class="tx"><b>${SOURCES[k].name}</b><small>Into the Averages.io folder</small></span></button>`).join('')}</div>`);
-    mpAct = document.body.lastElementChild;
-    const r = btn.getBoundingClientRect(), w = mpAct.offsetWidth;
-    mpAct.style.top = (r.bottom + 8) + 'px'; mpAct.style.left = Math.max(16, Math.min(innerWidth - w - 16, r.right - w)) + 'px';
+    mpAct = document.body.lastElementChild; mpActPlace();
     if (!calm() && mpAct.animate) mpAct.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     mpAct.addEventListener('click', e => { const b = e.target.closest('[data-mpsave]'); if (b) { mpActClose(); mpSaveTo(b.dataset.mpsave); } });
     if (byKey) mpAct.querySelector('button').focus();
@@ -7728,13 +7726,19 @@ window.AveragesHelp = {
     mpActFrom = btn; btn.setAttribute('aria-expanded', 'true');
     const pool = (MP.u == null ? mpItems() : mpIn(MP.u)).filter(m => m.at).sort((a, b) => b.at - a.at).slice(0, 8);
     document.body.insertAdjacentHTML('beforeend', `<div class="mp-act" role="menu" aria-label="Recent posts"><h4>Posted recently</h4>${pool.map(m => { const f = m.unit ? mpFolder(m.unit) : null; return `<button role="menuitem" class="avfi-host" data-mpopen="${m.id}">${tile(m)}<span class="tx"><b>${esc(m.name)}</b><small>${esc(f ? f.name : 'Materials')} · ${esc(m.when)}</small></span></button>`; }).join('')}</div>`);
-    mpAct = document.body.lastElementChild;
-    const r = btn.getBoundingClientRect(), w = mpAct.offsetWidth;
-    mpAct.style.top = (r.bottom + 8) + 'px'; mpAct.style.left = Math.max(16, Math.min(innerWidth - w - 16, r.right - w)) + 'px';
+    mpAct = document.body.lastElementChild; mpActPlace();
     if (!calm() && mpAct.animate) mpAct.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     mpAct.addEventListener('click', e => { const b = e.target.closest('[data-mpopen]'); if (b) mpGo(b.dataset.mpopen); });
     if (byKey) mpAct.querySelector('button').focus();
   }
+  // the menu sits under its button, and stays there while the page scrolls (it closes once the button scrolls out of sight)
+  function mpActPlace() {
+    if (!mpAct || !mpActFrom) return;
+    const r = mpActFrom.getBoundingClientRect(), w = mpAct.offsetWidth, sc = $('scroller').getBoundingClientRect();
+    if (!mpActFrom.isConnected || r.bottom < sc.top || r.top > sc.bottom) { mpActClose(); return; }
+    mpAct.style.top = (r.bottom + 8) + 'px'; mpAct.style.left = Math.max(16, Math.min(innerWidth - w - 16, r.right - w)) + 'px';
+  }
+  $('scroller').addEventListener('scroll', mpActPlace, { passive: true });
   function mpActClose(refocus) { if (!mpAct) return; mpAct.remove(); mpAct = null; if (mpActFrom) { mpActFrom.removeAttribute('aria-expanded'); if (refocus) mpActFrom.focus(); } }
   document.addEventListener('pointerdown', e => { if (mpAct && !e.target.closest('.mp-act, [data-mpact="activity"], [data-mpact="savemenu"]')) mpActClose(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (mpTabOn()) { mpPill($('mpTypes'), false); mpPill($('mpViews'), false); } });

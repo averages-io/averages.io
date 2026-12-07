@@ -712,17 +712,44 @@
     document.addEventListener('visibilitychange', function () { if (bgOn() && document.visibilityState === 'visible' && Date.now() - notisAt >= refreshEvery()) notisCheck(); });
   });
   (function () { var st = document.createElement('style'); st.textContent = '.fs-pav{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;font-size:11px;font-weight:800;letter-spacing:.01em;background:#8a8d99}.fs-pav.sq{border-radius:8px}'; (document.head || document.documentElement).appendChild(st); })();
+  // While a popup is open (a right-click menu, Save to, the profile menu, a card's options...) the page doesn't
+  // scroll: not by wheel, touch, keys or the scroll bar. The popup itself still scrolls. Popups that open on hover
+  // (.tip, .gpop: chart tips, Home's grade trend) aren't in SEL, so they never stop the page.
   (function () {
-    var SEL = '[role="menu"], .card-pop, .fold-pop', on = false, mo = null;
-    function lock() {
-      if (on || !document.querySelector(SEL)) return; on = true;
-      mo = new MutationObserver(function () { if (!document.querySelector(SEL)) { on = false; mo.disconnect(); mo = null; } });
-      mo.observe(document.body, { childList: true, subtree: true });
+    var SEL = '[role="menu"], [role="listbox"], .pop, .card-pop, .fold-pop, .mp-act', held = null;
+    function shown() {
+      var l = document.querySelectorAll(SEL);
+      for (var i = 0; i < l.length; i++) {
+        if (l[i].hidden || !l[i].getClientRects().length) continue;
+        var cs = getComputedStyle(l[i]);
+        if (cs.visibility !== 'hidden' && cs.pointerEvents !== 'none') return true;   // not opacity: menus fade in from 0
+      }
+      return false;
     }
-    document.addEventListener('contextmenu', function () { setTimeout(lock, 0); }, true);
-    var stop = function (e) { if (on && !(e.target.closest && e.target.closest(SEL))) e.preventDefault(); };
+    function check() {
+      var open = shown();
+      if (open && !held) {
+        var sc = document.getElementById('scroller');
+        held = { sc: sc, top: sc ? sc.scrollTop : 0, x: window.scrollX, y: window.scrollY };
+      } else if (!open) held = null;
+    }
+    new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open', 'aria-hidden'] });
+    document.addEventListener('contextmenu', function () { setTimeout(check, 0); }, true);
+    var inPop = function (t) { return !!(t && t.closest && t.closest(SEL)); };
+    var stop = function (e) { if (held && !inPop(e.target)) e.preventDefault(); };
     window.addEventListener('wheel', stop, { passive: false, capture: true });
     window.addEventListener('touchmove', stop, { passive: false, capture: true });
+    var KEYS = { ' ': 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1 };
+    window.addEventListener('keydown', function (e) {
+      if (!held || !KEYS[e.key] || inPop(e.target) || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+      e.preventDefault();
+    }, true);
+    // the scroll bar (and anything else): put it back where it was
+    document.addEventListener('scroll', function (e) {
+      if (!held) return;
+      if (held.sc && e.target === held.sc && held.sc.scrollTop !== held.top) held.sc.scrollTop = held.top;
+      else if (e.target === document && (window.scrollY !== held.y || window.scrollX !== held.x)) window.scrollTo(held.x, held.y);
+    }, true);
   })();
   window.addEventListener('fs:ready', function () {
     setTimeout(function () {
