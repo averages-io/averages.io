@@ -4721,11 +4721,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const saveOpt = (k, v) => { const o = OPTS(); o[k] = v; try { localStorage.setItem('averages_settings_options', JSON.stringify(o)); } catch (_) {} FSX.syncPush(); };
   const darkPref = () => { try { const v = localStorage.getItem('averages_dark_mode'); return v === 'dark' || v === 'light' ? v : 'auto'; } catch (_) { return 'auto'; } };
   const savedFs = store.get('fsset') || {};
-  const SG = { sec: (savedFs.sec && /^[a-z]+$/.test(savedFs.sec)) ? savedFs.sec : 'account', plan: 'free', mode: FSD.me.incognito || (() => { try { return localStorage.getItem('averages_account_mode') === 'incognito'; } catch (_) { return false; } })() ? 'incognito' : 'classic',
+  const SG = { sec: 'account', plan: 'free', mode: FSD.me.incognito || (() => { try { return localStorage.getItem('averages_account_mode') === 'incognito'; } catch (_) { return false; } })() ? 'incognito' : 'classic',
     layout: 'full', skin: 'is', theme: darkPref(), accent: savedFs.accent || 'punch', previews: OPTS().filePreviews !== false, officePdf: OPTS().officePdfPreviews !== false, tnPop: OPTS().turnInSummary !== false, ctSchool: OPTS().contactsSearch !== 'everyone',
     notif: false, nGrades: true, nAssign: true, nDue: true, nMsgs: true, nAnn: true,
     drive: false, canva: false, onedrive: false, openIn: (() => { try { const v = localStorage.getItem('averages_default_editor'); return v === 'onedrive' ? 'onedrive' : v === 'gdrive' ? 'drive' : 'canva'; } catch (_) { return 'canva'; } })(), cal: false };
-  { const q = FSX.q.get('section'); if (q && ['account', 'plan', 'appearance', 'language', 'ai', 'personal', 'notifications', 'apps', 'privacy', 'about'].includes(q)) SG.sec = q; }
+  // Settings opens on Account. The address names another tab: /IS/settings?plan (or the older ?section=plan).
+  const SG_SECS = ['account', 'plan', 'appearance', 'language', 'ai', 'personal', 'notifications', 'apps', 'privacy', 'about'];
+  { const q = FSX.q.get('section') || SG_SECS.find(k => FSX.q.has(k)); if (q && SG_SECS.includes(q)) SG.sec = q; }
   // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications, early features
   const LIVE = { billing: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null };
   const SGV = { q: '', open: innerWidth > 860 };
@@ -5158,11 +5160,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return d.tog ? `[data-tog="${d.tog}"]` : d.seg ? `[data-seg="${d.seg}"][data-v="${d.v}"]` : d.accent ? `[data-accent="${d.accent}"]` : d.mode ? `[data-mode="${d.mode}"]` : d.sel ? `[data-sel="${d.sel}"]`
       : d.act ? `[data-act="${d.act}"]${d.app ? `[data-app="${d.app}"]` : ''}${d.plan ? `[data-plan="${d.plan}"]` : ''}` : null;
   }
-  // a model's own page lives at /IS/settings?section=ai&model=<name> (a path like /IS/settings/ai/<name> has no file, so a refresh was a 404)
+  // a model's own page lives at /IS/settings?ai&model=<name> (a path like /IS/settings/ai/<name> has no file, so a refresh was a 404)
   function aiGo(m, noPush) {
     const slugs = { search: 'almost-intelligent-search', search8: 'almost-intelligent-search-8-bit', ask: 'ask-ai' };
     SGV.aiModel = m || null;
-    if (!noPush) { try { history.pushState({ m: SGV.aiModel }, '', location.pathname + '?section=ai' + (m ? '&model=' + slugs[m] : '')); } catch (_) {} }
+    if (!noPush) { try { history.pushState({ m: SGV.aiModel }, '', location.pathname + '?ai' + (m ? '&model=' + slugs[m] : '')); } catch (_) {} }
     if (!window._aiPop) {
       window._aiPop = 1;
       addEventListener('popstate', () => { const x = new URLSearchParams(location.search).get('model'); aiGo(x ? (Object.keys(slugs).find(k => slugs[k] === x) || null) : null, true); });
@@ -5195,7 +5197,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         cr.addEventListener('click', ev => {
           const l = ev.target.closest('[data-crumb]'); if (!l) return; ev.preventDefault(); if (document.querySelector('.mc-back:disabled')) return;
           if (l.dataset.crumb === 'ai') aiGo(null);
-          else { SGV.aiModel = null; SGV.open = false; try { history.pushState({}, '', '/IS/settings'); } catch (_) {} sgAll(); }
+          else { SGV.aiModel = null; SGV.open = false; try { history.pushState({}, '', location.pathname + '?' + SG.sec); } catch (_) {} sgAll(); }
         });
       }
     }
@@ -5204,6 +5206,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     avSync(); segSync($('sgPane'), false);
     if (SGV.flip) { const sw = $('sgPane').querySelector(`[data-tog="${SGV.flip}"] .sw`); SGV.flip = null; if (sw && !calm()) { const on = sw.classList.contains('on'); sw.classList.toggle('on', !on); void sw.offsetWidth; sw.classList.toggle('on', on); } }
     if (k) { const n = $('sgPane').querySelector(k); if (n) n.focus({ preventScroll: true }); else if (document.activeElement === document.body) $('sgTitle').focus?.(); }
+    sgUrl(mdl);
+  }
+  // the address says which tab is open (?account, ?appearance, ?ai&model=ask-ai); other parameters are kept
+  function sgUrl(mdl) {
+    const slugs = { search: 'almost-intelligent-search', search8: 'almost-intelligent-search-8-bit', ask: 'ask-ai' };
+    const p = new URLSearchParams(location.search); p.delete('section'); p.delete('model'); SG_SECS.forEach(k => p.delete(k));
+    const rest = p.toString().replace(/=(?=&|$)/g, '');
+    const want = '?' + SG.sec + (mdl && slugs[SGV.aiModel] ? '&model=' + slugs[SGV.aiModel] : '') + (rest ? '&' + rest : '');
+    if (location.search !== want) { try { history.replaceState(history.state, '', location.pathname + want + location.hash); } catch (_) {} }
   }
   // the version list closes when you click anywhere off it, or press Escape
   document.addEventListener('click', ev => { if (SGV.aiVerOpen && !ev.target.closest('.mc-vc')) { SGV.aiVerOpen = false; sgPane(); } });

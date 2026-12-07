@@ -2279,7 +2279,16 @@
       // carries over and a short one (Notifications) can open already
       // scrolled past its own content.
       document.querySelector('.settings-detail-wrap').scrollTop = 0;
+      // the address says which tab is open (settings?account, settings?plus); other parameters are kept
+      try {
+        const p = new URLSearchParams(window.location.search);
+        p.delete('section'); SETTINGS_SECS.forEach(k => p.delete(k));
+        const rest = p.toString().replace(/=(?=&|$)/g, '');
+        const want = '?' + name + (rest ? '&' + rest : '');
+        if (window.location.search !== want) window.history.replaceState(window.history.state, '', window.location.pathname + want + window.location.hash);
+      } catch (e) {}
     }
+    const SETTINGS_SECS = ['account', 'plus', 'general', 'integrations', 'notifications', 'privacy', 'about'];
     navItems.forEach(item => {
       item.addEventListener('click', () => showSection(item.dataset.section));
     });
@@ -5435,14 +5444,13 @@
     })();
     (function () {
       const u = new URL(window.location.href);
-      const wanted = u.searchParams.get('section');
+      // settings?plus, or the older settings?section=plus; showSection below puts the tab in the address
+      const wanted = u.searchParams.get('section') || SETTINGS_SECS.find(k => u.searchParams.has(k));
       let back = null;
       try { back = sessionStorage.getItem('averages_portal_back'); sessionStorage.removeItem('averages_portal_back'); } catch (e) {}
-      if (wanted && ['account', 'plus', 'general', 'integrations', 'notifications', 'privacy', 'about'].includes(wanted)) {
+      if (wanted && SETTINGS_SECS.includes(wanted)) {
         // Back from Stripe's portal (it always returns to Account) after Manage payment in Plus.
         if (!settingsStartSection) settingsStartSection = wanted === 'account' && back === 'plus' ? 'plus' : wanted;
-        u.searchParams.delete('section');
-        try { window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
       }
     })();
     showSection(settingsStartSection || 'account', { showDetail: !!settingsStartSection });
