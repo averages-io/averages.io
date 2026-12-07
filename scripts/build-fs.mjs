@@ -378,7 +378,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     s = s.replace(/<head>/, `<head>\n${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
     // 2. "In the app, this opens ..." moves for real
     const before = s;
-    s = s.replace(/function toast\((\w+)\) \{/, (m, a) => `${m} if (window.__fsNav && window.__fsNav(${a})) return;`);
+    s = s.replace(/function toast\((\w+)(?:, \w+)?\) \{/, (m, a) => `${m} if (window.__fsNav && window.__fsNav(${a})) return;`);
     if (s === before) throw new Error(`${file}: no toast() to route`);
     // 3. the page's own scripts wait for its real data (averages-fs-data.js runs them)
     const at = s.indexOf("<body");

@@ -4780,7 +4780,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   document.addEventListener('click', e => {
     if (!fileMenu) return;
     const m = mpGet(fileMenu.dataset.for), dl = e.target.closest('[data-fmdl]'), sv = e.target.closest('[data-fmsave]');
-    if (m && dl) { e.stopPropagation(); fileMenuClose(true); const a = document.createElement('a'); a.href = FSX.fileUrl(m.f, false); a.download = m.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloading ${m.name}.`); return; }
+    if (m && dl) { e.stopPropagation(); fileMenuClose(true); dlFile(FSX.fileUrl(m.f, false), m.name); return; }
     if (m && sv) { e.stopPropagation(); fileMenuClose(true); fileSaveTo(m, sv.dataset.fmsave); return; }
     if (!fileMenu.contains(e.target)) fileMenuClose();
   }, true);
@@ -4866,7 +4866,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (e.key === 'Tab') meClose();
   });
   let toastT;
-  function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  function toast(text, stay) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); if (!stay) toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  // A download that says "Downloading <name>…" until the file is really here: fetched first, then handed to the browser
+  const saveBlob = (blob, name) => { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  function dlFile(url, name) {
+    toast(`Downloading ${name}…`, true);
+    return fetch(url, { credentials: 'include' }).then(r => { if (!r.ok) throw r.status; return r.blob(); })
+      .then(b => { saveBlob(b, name); toast(`Downloaded ${name}.`); }, () => toast(`Couldn't download ${name}. Try again in a moment.`));
+  }
+
 
   // ---------- search window: this course's materials, your classes and the app's pages ----------
   const IS_MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || '');
@@ -6407,7 +6415,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const b = e.target.closest('[data-mplb]');
       if (b && b.dataset.mplb === 'x') { mpLbClose(); return; }
       if (b && b.dataset.mplb === 'tab') { FSX.newTab(url); return; }
-      if (b && b.dataset.mplb === 'dl') { mpDownload([m]); toast(`Downloading ${m.name}.`); return; }
+      if (b && b.dataset.mplb === 'dl') { mpDownload([m]); return; }
       if (b || e.target.closest('video, audio')) return;
       if (e.target.closest('.mplb-page, .mplb-img, .mplb-txt')) { if (String(getSelection() || '')) return; FSX.newTab(url); return; }
       mpLbClose();
@@ -6436,7 +6444,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); mpLbClose(); return; }
     if (e.key === 'Tab') { const f = [...mpLb.el.querySelectorAll('button, video, audio')]; if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
   }, true);
-  const mpDownload = list => list.filter(x => x.f).forEach((x, i) => setTimeout(() => { const a = document.createElement('a'); a.href = FSX.fileUrl(x.f); a.download = x.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }, i * 400));
+  // one after another, each saying "Downloading <name>…" until it's here
+  const mpDownload = list => list.filter(x => x.f).reduce((p, x) => p.then(() => dlFile(FSX.fileUrl(x.f), x.name)), Promise.resolve());
   // The viewer: a header with the item's icon, name and actions, then the item itself on a stage tinted with the class color
   function mpVHead(m, meta, extra) {
     const lead = m.kind === 'file' ? fileIco(m.name, 48) : m.kind === 'link' ? fileIco(linkIco(m), 48) : tile(m);
@@ -7673,11 +7682,11 @@ window.AveragesHelp = {
     if (act) {
       const a = act.dataset.mpact, file = MP.file && mpGet(MP.file);
       if (a === 'copy') { const it = file || (MP.u != null ? mpFolder(MP.u) : null), url = (it && it.sgy) || (it && it.att && mpGet(it.att) && mpGet(it.att).sgy) || SGY(`/course/${ME.id}/materials`); try { navigator.clipboard && navigator.clipboard.writeText(url); } catch (_) {} toast('Schoology link copied.'); }
-      else if (a === 'dl1' && file) { mpDownload([file]); toast(`Downloading ${file.name}.`); }
+      else if (a === 'dl1' && file) { mpDownload([file]); }
       else if (a === 'view' && file && file.f) FSX.newTab(FSX.fileUrl(file.f, true));
       else if (a === 'sgy') { const it = file || (MP.u != null ? mpFolder(MP.u) : null); FSX.newTab((it && it.sgy) || (it && it.att && mpGet(it.att) && mpGet(it.att).sgy) || SGY(`/course/${ME.id}/materials`)); }
       else if (a === 'sgyfolder') { const f = mpFolder(MP.u); FSX.newTab(f && f.sgy ? f.sgy : SGY(`/course/${ME.id}/materials`)); }
-      else if (a === 'dlsel') { const fs = mpPickedFiles(); mpDownload(fs); toast(fs.length === 1 ? `Downloading ${fs[0].name}.` : `Downloading ${plural(fs.length, 'file')}.`); MP.sel.clear(); $('mpBox').innerHTML = mpListHTML(); }
+      else if (a === 'dlsel') { const fs = mpPickedFiles(); mpDownload(fs); MP.sel.clear(); $('mpBox').innerHTML = mpListHTML(); }
       else if (a === 'savemenu') mpSaveMenu(act, e.detail === 0);
       else if (a === 'clear') { MP.sel.clear(); $('mpBox').innerHTML = mpListHTML(); }
       else if (a === 'prev' || a === 'next') mpPage(a === 'next' ? 1 : -1);

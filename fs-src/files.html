@@ -4225,7 +4225,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (e.key === 'Tab') meClose();
   });
   let toastT;
-  function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  function toast(text, stay) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toastT); if (!stay) toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  // A download that says "Downloading <name>…" until the file is really here: fetched first, then handed to the browser
+  const saveBlob = (blob, name) => { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  function dlFile(url, name) {
+    toast(`Downloading ${name}…`, true);
+    return fetch(url, { credentials: 'include' }).then(r => { if (!r.ok) throw r.status; return r.blob(); })
+      .then(b => { saveBlob(b, name); toast(`Downloaded ${name}.`); }, () => toast(`Couldn't download ${name}. Try again in a moment.`));
+  }
+
 
   document.addEventListener('click', e => { const t = e.target.closest('[data-toast]'); if (t) { e.preventDefault(); if (!FSX.open(t.dataset.toast)) toast('That isn\'t ready yet.'); } });
   const IS_MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || '');
@@ -5236,7 +5244,7 @@ window.AveragesHelp = {
     if (e.target.closest('[data-fllbx]') || e.target === lb || e.target.classList.contains('up-lb-stage')) { lbClose(); return; }
     const g = e.target.closest('[data-fllbgo]'); if (g) { lbGo(+g.dataset.fllbgo); return; }
     const f = lbList[lbAt];
-    if (e.target.closest('[data-fldl]')) { const a = document.createElement('a'); a.href = fileHref(f); a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloading ${f.name}.`); return; }
+    if (e.target.closest('[data-fldl]')) { dlFile(fileHref(f), f.name); return; }
     if (e.target.closest('[data-flopen]')) {
       if (f.src === 'class') { FSX.go('course-hub', { course: f.c }, 'materials/x' + f.raw.id); return; }
       if (f.src === 'turned') { FSX.go('course-hub', { course: f.c }, 'materials/' + f.raw.assignment); return; }
@@ -5368,14 +5376,13 @@ window.AveragesHelp = {
     fileMenu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; fileMenu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
     fileMenu.querySelector('.mi').focus({ preventScroll: true });
   }
-  const saveAs = (blob, name) => { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
   // Schoology files download from our API; Google Drive, OneDrive and Canva files come from the app (Google files and Canva designs as PDFs)
   function flDownload(f) {
-    if (ours(f)) { const a = document.createElement('a'); a.href = fileHref(f); a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloading ${f.name}.`); return; }
+    if (ours(f)) { dlFile(fileHref(f), f.name); return; }
     if (!f.item || !SOURCES[f.src]) { toast(`Couldn't download ${f.name}.`); return; }
     const p = Object.assign({}, f.item, { src: f.src, fmt: 'pdf' }), tokens = FST.tokensFor([p]); // asked for inside the click: a sign-in window may open
-    toast(`Downloading ${f.name}…`);
-    FST.fetch(p, tokens).then(out => { (out || []).forEach(x => saveAs(x.blob, x.name)); toast(`Downloaded ${f.name}.`); },
+    toast(`Downloading ${f.name}…`, true);
+    FST.fetch(p, tokens).then(out => { (out || []).forEach(x => saveBlob(x.blob, x.name)); toast(`Downloaded ${f.name}.`); },
       er => toast(f.src === 'canva' ? FST.canvaMessage(er && er.code) : FST.message(er)));
   }
   function flSaveTo(f, k) {
