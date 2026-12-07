@@ -289,7 +289,6 @@
   .apptile { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 900; color: #ffffff; }
   .apptile.docs { background: #2f5fb3; }
   .apptile.canva { background: #0b8a91; }
-  #secDrafts.none { display: none; }
   /* long file names stop at an ellipsis; hovering or focusing the row shows the whole name */
   #matRows { align-items: start; } /* an expanding name grows its own row without moving the others */
   .rg-row.mat .tx b { display: block; }
@@ -2533,15 +2532,23 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }); };
   build_FILES();
   function FSA_SIZE(b) { return !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
-  // Drafts started from an assignment page: Canva designs (GET /canva/drafts, one call per assignment), for the work
-  // that's due soonest. Asked for only while the Drafts card is showing.
+  // Drafts started from an assignment page, for the work that's still due: Canva designs (GET /canva/drafts, one call
+  // per assignment, for the 8 due soonest) and Google Drive copies (one list for every assignment). Asked for while the
+  // Drafts card is showing, and again on each refresh.
   const DRAFTS = [];
-  let draftsAsked = false;
-  function loadDrafts() {
-    if (draftsAsked || state.hidden.has('drafts')) return; draftsAsked = true;
-    Promise.all(DUE.filter(d => d.canTurnIn).slice(0, 8).map(d => FSX.api(`/canva/drafts?section=${encodeURIComponent(d.c)}&assignment=${encodeURIComponent(d.id)}`)
-      .then(j => (j.drafts || []).map(x => ({ id: String(x.designId), name: x.title || 'Canva design', app: 'Canva', due: d.id, edited: x.updatedAt ? FSD.fmt.dayLabel(x.updatedAt, Date.now()) : '' }))).catch(() => [])))
-      .then(lists => { DRAFTS.splice(0, DRAFTS.length, ...lists.flat()); renderDrafts(); });
+  let draftsAsked = false, draftsN = 0;
+  const DRIVE_KIND = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' }, DRIVE_APP = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides' };
+  function loadDrafts(again) {
+    if (state.hidden.has('drafts') || (draftsAsked && !again)) return; draftsAsked = true;
+    const n = ++draftsN, due = DUE.filter(d => d.canTurnIn), ids = new Set(due.map(d => d.id));
+    const canva = Promise.all(due.slice(0, 8).map(d => FST.canvaDrafts(d.c, d.id).then(l => l.map(x => ({ id: 'c-' + x.designId, designId: String(x.designId), name: String(x.title || x.sourceName || 'Canva design'), app: 'Canva', icon: 'canva', due: d.id, t: Number(x.updatedAt) || 0 })))));
+    const drive = FST.ready().catch(() => {}).then(() => window.AveragesCloud && AveragesCloud.listDriveDrafts ? AveragesCloud.listDriveDrafts() : []).catch(() => [])
+      .then(l => (l || []).filter(x => x && x.fileId && ids.has(String(x.assignment))).map(x => { const k = DRIVE_KIND[String(x.ext || 'docx')] || 'gdoc';
+        return { id: 'g-' + x.fileId, name: String(x.name || 'Google file'), app: DRIVE_APP[k], icon: k, link: x.webViewLink, due: String(x.assignment), t: Number(x.modifiedTime) || 0 }; }));
+    Promise.all([canva, drive]).then(([c, g]) => {
+      if (n !== draftsN) return;   // a newer refresh asked again
+      DRAFTS.splice(0, DRAFTS.length, ...c.flat().concat(g).sort((a, b) => b.t - a.t)); renderDrafts();
+    });
   }
   const F = id => FILES.find(f => f.id === id);
 
@@ -2807,10 +2814,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function renderDrafts() {
     const list = DRAFTS.filter(r => DUE.some(d => d.id === r.due));
-    $('secDrafts').classList.toggle('none', !list.length);
     $('draftRows').innerHTML = list.length ? list.map(r => { const d = DUE.find(x => x.id === r.due);
-      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.app === 'Canva' ? 'canva' : 'gdoc', { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · edited ${esc(r.edited)}</small></span>${dueTag(d)}</a>`; }).join('')
-      : `<div class="list-empty">No drafts in progress.</div>`;
+      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.icon, { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · ${r.t ? 'edited ' + esc(FSD.fmt.dayLabel(r.t, Date.now())) : esc(d.t)}</small></span>${dueTag(d)}</a>`; }).join('')
+      : `<div class="list-empty">No drafts in progress. Open an assignment and pick Edit in Canva or Google Drive on one of its files to start one.</div>`;
   }
   function renderRecent() {}
   function renderMissing() {}
@@ -5346,7 +5352,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (k === 'class') { kind = 'Course'; label = C[a].name; touchRecent(kind, label, go); FSX.hub(a); return; }
     if (k === 'due') { const d = DUE.find(x => x.id === a) || DONE.find(x => x.id === a); if (!d) return; touchRecent('Assignment', d.t, go); FSX.hub(d.c, 'assignments', { a: d.id }); return; }
     if (k === 'file') { const f = F(a); if (!f) return; if (f.isNew) { f.isNew = false; renderMaterials(); } touchRecent('Files', f.name, go); FSX.newTab(FSX.fileUrl(f.src, true)); return; }
-    if (k === 'draft') { const r = DRAFTS.find(x => x.id === a), d = r && DUE.find(x => x.id === r.due); if (r && r.url) { FSX.newTab(r.url); return; } if (d) FSX.hub(d.c, 'assignments', { a: d.id }); return; }
+    if (k === 'draft') { const r = DRAFTS.find(x => x.id === a), d = r && DUE.find(x => x.id === r.due); if (!r) return;
+      if (r.designId) { toast('Opening Canva…'); FST.canvaOpen(r.designId).then(u => location.assign(u), e => toast(FST.canvaMessage(e && e.code))); return; }
+      if (r.link) { FSX.newTab(r.link); return; }
+      if (d) FSX.hub(d.c, 'assignments', { a: d.id }); return; }
     if (k === 'thread') { const th = T(a); if (th) { th.unread = false; FSX.seen.mark('m', a); touchRecent('Messages', th.subject, go); } FSX.go('messages', { thread: a }); return; }
     if (k === 'update') { const u = U(a); if (u) { FSX.seen.mark('u', a); touchRecent('Updates', C[u.c].name, go); FSX.hub(u.c, 'updates', { update: a }); } return; }
     if (k === 'turnin') { const d = DUE.concat(DONE).find(x => x.id === a); if (d && !d.canTurnIn) { openPage('due:' + a); return; } tiPopup.open(a); return; } // the Turn in popup, for just this assignment (a discussion or a test opens its page instead)
@@ -5688,6 +5697,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (loading) return;
     loading = true;
     const b = $('refresh'), S = FSX.sync(first);
+    if (!first) S.wait(['bundle', 'submissions']).then(() => loadDrafts(true));   // the assignment list may have changed
     if (!first) {
       closePop();
       b.classList.add('loading'); b.setAttribute('aria-busy', 'true'); b.setAttribute('aria-label', 'Refreshing everything on Home'); $('syncLabel').textContent = 'Syncing…';
