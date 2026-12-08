@@ -257,6 +257,21 @@ let queue = Promise.resolve(), fresh = false;
 function handle(m, from) {
   // answered at once, not behind a start that's still going: the next page asks this first
   if (m.t === 'state') { (from || self).postMessage({ t: 'state', id: m.id, loaded: model ? loaded : '', loading: loading ? loadingModel : '', since: loadingSince ? Date.now() - loadingSince : 0 }); return; }
+  // A page asking for the model that's already running, or already starting for another page, gets its answer from
+  // that model or that start, not from the back of the queue: there it waited behind whatever the other pages had
+  // queued (a search, the self test, the start itself), so a model that was ready took as long as a new start.
+  if (m.t === 'load' && m.model) {
+    const to = from || self;
+    if (model && loaded === m.model && !loading) { to.postMessage({ t: 'ready', id: m.id, device, fresh: false }); return; }
+    if (loading && loadingModel === m.model) {
+      const since = loadingSince ? Date.now() - loadingSince : 0;
+      // one progress message, so this page shows how far along the start is (its own bytes go to the page that began it)
+      to.postMessage({ t: 'progress', id: m.id, loaded: m.total || 0, total: m.total || 0, phase: 'warmup' });
+      loading.then((d) => to.postMessage({ t: 'ready', id: m.id, device: d, fresh: false, since }),
+        (err) => to.postMessage({ t: 'error', id: m.id, error: String(err && err.message || err).slice(0, 300) }));
+      return;
+    }
+  }
   queue = queue.then(async () => {
     port = from;
     try {

@@ -205,7 +205,7 @@
       if (p.phase) { DL.phase = p.phase; progressed(DL.total, true); changed(); return; }   // downloaded: getting it ready
       progressed(p.loaded || 0);
     }).then(function (r) {
-      if (window.console) console.info('[ai] ready in ' + (Date.now() - t0) + ' ms' + (r && r.fresh === false ? ' (it was already running)' : ''));
+      if (window.console) console.info('[ai] ready in ' + (Date.now() - t0) + ' ms' + (r && r.fresh === false ? (r.since ? ' (waited for the start an earlier page began ' + Math.round(r.since / 1000) + ' s before)' : ' (it was already running)') : ''));
       // only now is it known that sharing was the problem: the rest of this tab uses a worker of its own
       if (retry) try { sessionStorage.setItem('averages_ai_own2', '1'); } catch (x) { /* off */ }
       if (shown) initDone(shown, true, r && r.fresh); starting(false); if (LAST_ERR === 'start_failed') { LAST_ERR = ''; changed(); } return r;
