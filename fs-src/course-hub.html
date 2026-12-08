@@ -2282,7 +2282,7 @@
   .up-bar .mp-types button em { font-style: normal; margin-left: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .up-seenall { margin-left: auto; background: var(--panel); }
   .up-seenall:hover { background: var(--inner); }
-  .up-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  .up-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
   .up-feed { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
   .up-grp { display: flex; flex-direction: column; gap: 12px; }
   .up-gh { display: flex; align-items: baseline; gap: 12px; padding: 0 4px; }
@@ -2321,8 +2321,6 @@
   .up-card.upf .up-cthumb { min-height: 88px; }
   .up-fpg { position: absolute; left: 50%; top: 14px; width: 56px; aspect-ratio: 8.5 / 11; border-radius: 4px; overflow: hidden; background: #ffffff; box-shadow: 0 2px 6px rgba(20, 21, 31, .18); transform: translateX(-50%) rotate(-3deg); }
   .up-fpg svg { display: block; width: 100%; height: 100%; }
-  .up-lnth { flex: none; position: relative; width: 32px; height: 32px; border-radius: 8px; overflow: hidden; background: var(--inner); }
-  .up-lnth svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .up-miss { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 12px; border-radius: 12px; background: var(--field); font-size: 13px; font-weight: 700; color: var(--muted); }
   .up-miss svg.i { width: 18px; height: 18px; flex: none; }
   .up-miss span { flex: 1; min-width: 0; }
@@ -2407,15 +2405,7 @@
   .up-comp input:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
   .up-none { padding: 48px 24px; border-radius: 20px; background: var(--panel); text-align: center; color: var(--muted); font-weight: 700; }
   .up-none b { display: block; margin-bottom: 4px; font-size: 16px; color: var(--ink); }
-  .up-rail { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
-  .up-ln { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 12px; text-align: left; color: var(--ink); transition: background-color .15s ease; }
-  .up-ln:hover { background: var(--inner); }
-  .up-ln .tx { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .up-ln b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .up-ln small { font-size: 12px; font-weight: 700; color: var(--muted); }
-  .up-empty { margin: 0; padding: 4px 8px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
-  @media (max-width: 1100px) { .up-grid { grid-template-columns: minmax(0, 1fr); } .up-rail { position: static; display: grid; grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 640px) { .up-rail { grid-template-columns: 1fr; } .up-post { padding: 16px; gap: 12px; } .up-card { grid-template-columns: 88px minmax(0, 1fr); } .up-card > svg.i { display: none; } .up-card.asg { grid-template-columns: auto minmax(0, 1fr); } .up-card.asg .up-cend { grid-column: 1 / -1; justify-content: space-between; padding-top: 8px; } .up-card.grade { grid-template-columns: auto minmax(0, 1fr); } .up-gs { grid-column: 2; align-items: flex-start; padding-left: 12px; } .up-seenall { margin-left: 0; } }
+  @media (max-width: 640px) { .up-post { padding: 16px; gap: 12px; } .up-card { grid-template-columns: 88px minmax(0, 1fr); } .up-card > svg.i { display: none; } .up-card.asg { grid-template-columns: auto minmax(0, 1fr); } .up-card.asg .up-cend { grid-column: 1 / -1; justify-content: space-between; padding-top: 8px; } .up-card.grade { grid-template-columns: auto minmax(0, 1fr); } .up-gs { grid-column: 2; align-items: flex-start; padding-left: 12px; } .up-seenall { margin-left: 0; } }
   /* Add from an app: its folders in a popup */
   .pk-scrim { position: fixed; inset: 0; z-index: 96; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--scrim); }
   .pk-box { display: flex; flex-direction: column; width: min(560px, 100%); height: min(600px, calc(100vh - 48px)); border-radius: 20px; background: var(--field); box-shadow: var(--pop-shadow); overflow: hidden; }
@@ -3513,10 +3503,6 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
         <div class="up-bar"><div class="mp-types" id="upTypes" role="group" aria-label="Show"></div><button class="btn up-seenall" data-upseenall hidden><svg class="i"><use href="#i-ok"/></svg>Mark all as seen</button></div>
         <div class="up-grid">
           <div class="up-feed" id="upFeed" role="feed" aria-label="Updates from your teacher"></div>
-          <aside class="up-rail">
-            <section class="panel"><div class="ph2"><h2>Coming up</h2></div><div id="upDue"></div></section>
-            <section class="panel"><div class="ph2"><h2>Recent files</h2></div><div id="upLinked"></div></section>
-          </aside>
         </div>
       </section>
 
@@ -6260,8 +6246,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const SKEL = {
     mbList: () => [['72px', 1], ['148px', 5], ['120px', 3]].map(([w, n]) => `<div class="mb-sec"><div class="mb-sh">${bar(w, 12)}</div><div class="mb-sb"><div>${Array.from({ length: n }, (_, i) => `<div class="mb-row" data-skel>${bar('32px', 32, '10px')}<span class="tx">${bar(['58%', '46%', '64%', '52%', '40%'][i], 12)}<span style="display:block;margin-top:8px">${bar('36%', 9)}</span></span></div>`).join('')}</div></div></div>`).join(''),
     mbDet: () => `<div class="mb-hero">${bar('88px', 88, '26px')}<div class="tx">${bar('220px', 28)}${bar('160px', 12)}</div></div><div class="mb-facts">${['96px', '180px', '84px'].map(w => bar(w, 32, '16px')).join('')}</div><div class="mb-blk">${bar('120px', 14)}<div class="mb-feed">${[0, 1, 2].map(() => bar('100%', 64, '14px')).join('')}</div></div>`,
-    upDue: () => [0, 1].map(i => `<div class="up-ln" data-skel>${sq}<span class="tx">${bar(['72%', '58%'][i], 12)}<span style="display:block;margin-top:8px">${bar('44%', 9)}</span></span>${bar('52px', 20, '8px')}</div>`).join(''),
-    upLinked: () => [0, 1, 2].map(i => `<div class="up-ln" data-skel>${bar('32px', 32, '8px')}<span class="tx">${bar(['66%', '52%', '60%'][i], 12)}<span style="display:block;margin-top:8px">${bar('38%', 9)}</span></span></div>`).join(''),
     upFeed: () => [0, 1, 2].map(i => `<article class="up-post" data-skel><div class="up-row"><span class="skel-bar" style="width:44px;height:44px;border-radius:50%;flex:none"></span><div class="up-c">${bar('34%', 14)}<span style="display:block;margin-top:12px">${bar(['92%', '80%', '86%'][i], 12)}</span><span style="display:block;margin-top:8px">${bar(['64%', '48%', '58%'][i], 12)}</span>${i === 0 ? `<span style="display:block;margin-top:16px">${bar('100%', 96, '16px')}</span>` : ''}</div></div></article>`).join(''),
     grdTop: () => `<div class="gd-card">${bar('72px', 56, '14px')}${bar('120px', 24, '12px')}<div class="gd-tiles"><div class="gd-tile">${bar('56px', 10)}<span style="display:block;margin-top:8px">${bar('72px', 18)}</span></div><div class="gd-tile">${bar('44px', 10)}<span style="display:block;margin-top:8px">${bar('64px', 18)}</span></div></div></div><div class="gd-ch"><div class="gd-cht">${bar('180px', 14)}</div><div class="gd-skel" id="gdSkel"></div></div>`,
     grdCats: () => CATS.map(() => `<div class="gd-cat" data-skel><span class="skel-bar" style="width:36px;height:36px;border-radius:10px"></span><span class="gd-ct">${bar('40%', 14)}${bar('70%', 10)}</span>${bar('48px', 14)}<span class="gd-bar"></span></div>`).join(''),
@@ -6311,7 +6295,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const SYNC_PENDING = new Set(); // sections still loading; switching tabs mid-sync shows them loading, not early
   // what each section waits for: its own request (FSX.sync)
   const SYNC_NEEDS = { graded: ['bundle', 'gradebook'], pins: ['bundle', 'folders', 'files'], mList: ['folders', 'files', 'gradebook'], wleg: ['bundle', 'gradebook'], coming: ['bundle', 'hubEvents', 'submissions'], updates: 'updates',
-    agBody: ['bundle', 'gradebook', 'submissions'], mbList: ['classmates', 'people'], mbDet: ['classmates', 'people'], upFeed: 'updates', upDue: ['bundle', 'hubEvents'], upLinked: ['updates', 'folders'],
+    agBody: ['bundle', 'gradebook', 'submissions'], mbList: ['classmates', 'people'], mbDet: ['classmates', 'people'], upFeed: 'updates',
     grdTop: ['bundle', 'gradebook'], grdCats: 'gradebook', grdWork: 'gradebook', mpStats: ['folders', 'files', 'gradebook'], mpBox: ['folders', 'files', 'gradebook'] };
   function syncRun(first) {
     if (loading) return;
@@ -6327,7 +6311,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // the tab you're on syncs too: Assignments and Materials get skeletons, then every row lands
     const parts = PARTS.concat(HUB_TAB === 'assignments' ? [['agBody', () => { agRender(false); countUpAll($('asgPage').querySelectorAll('.ag-tab em, .ag-sum b')); }, '.ag-gh, .ag-row, .ag-none']]
       : HUB_TAB === 'members' ? [['mbList', () => { mbSumLine(); countUpAll($('mbSum').querySelectorAll('b')); mbList(); }, '.mb-sec'], ['mbDet', mbDet, '.mb-det > *']]
-      : HUB_TAB === 'updates' ? [['upFeed', () => upFeed(false), '.up-gh, .up-post, .up-none'], ['upDue', upSideDue, '.up-ln, .up-empty'], ['upLinked', upSideLinked, '.up-ln']]
+      : HUB_TAB === 'updates' ? [['upFeed', () => upFeed(false), '.up-gh, .up-post, .up-none']]
       : HUB_TAB === 'grades' ? [['grdTop', () => { gdSumLine(); gdTop(true); }, '.gd-card, .gd-ch'], ['grdCats', gdCats, '.gd-cat, .gd-total'], ['grdWork', gdWork, '.gd-row, .gd-none']]
       : HUB_TAB === 'materials' ? [['mpStats', () => { mpStats(); countUpAll($('mpStats').querySelectorAll('.mp-stat b')); }, '.mp-stat'], ['mpBox', () => mpRender(false), '.mp-head, .mp-row, .mp-none, .mp-empty, .mp-vh, .mp-paper, .mp-pager, .mp-dots, .mp-dl, .mp-work > *, .mp-linkcard']] : []);
     parts.forEach(([id]) => { $(id).innerHTML = SKEL[id](); syncLock(id, true); SYNC_PENDING.add(id); if (id === 'grdTop') chartSkel($('gdSkel'), 'line'); });
@@ -7715,22 +7699,12 @@ window.AveragesHelp = {
     upCounts();
     if (anim && !calm()) [...$('upFeed').querySelectorAll('.up-gh, .up-post, .up-none')].slice(0, 10).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 35, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
   }
-  function upSide() { upSideDue(); upSideLinked(); }
-  const upSideIds = () => [...new Set(UPD.flatMap(u => [u.att, ...(u.links || [])]).filter(Boolean))].map(mpGet).filter(Boolean);
-  function upSideLinked() { const files = MATERIALS.filter(m => m.kind === 'file' && m.at).sort((a, b) => b.at - a.at).slice(0, 4), own = [];
-    $('upLinked').innerHTML = own.map(([u, f, i]) => `<button class="up-ln" data-upimg="${u.id}:${i}">${f.type === 'image' ? `<span class="up-lnth" aria-hidden="true">${upArt(f)}</span>` : fileIco(f.name, 32)}<span class="tx"><b>${esc(f.name)}</b><small>${upFileKind(f)} · ${esc(f.size)} · Only in an update</small></span></button>`).join('')
-      + files.map(m => `<button class="up-ln avfi-host" data-matgo="${m.id}">${fileIco(m.name, 32)}<span class="tx"><b>${esc(m.name)}</b><small>${[mpKind(m), m.size, m.when].filter(Boolean).map(esc).join(' · ')}</small></span></button>`).join('') || '<p class="up-empty">No files posted yet.</p>'; }
-  function upSideDue() {
-    const due = MATERIALS.filter(m => ['assignment', 'test', 'quiz'].includes(m.kind) && !m.turned && !m.excused && m.got == null && m.due != null && m.due >= -7).sort((a, b) => a.due - b.due).slice(0, 5);
-    const dueTag = m => m.due < 0 ? FSX.st('missing', { id: m.id, size: 'sm' }) : m.due === 0 ? FSX.st('today', { id: m.id, size: 'sm' }) : m.due === 1 ? FSX.st('tomorrow', { size: 'sm' }) : FSX.st('soon', { size: 'sm', text: `In ${m.due} days` });
-    $('upDue').innerHTML = due.length ? due.map(m => `<button class="up-ln" data-matgo="${m.id}">${tile(m)}<span class="tx"><b>${esc(m.name)}</b><small>${kindL(m)} · ${esc(m.dueTxt.split(' · ')[0].replace(/^./, c => c.toUpperCase()))}</small></span>${dueTag(m)}</button>`).join('') : '<p class="up-empty">Nothing due right now.</p>';
-  }
   // while it syncs, the counts in the header and the filters wait too
   function upSkelTop() { $('upSum').innerHTML = bar('220px', 12); $('upTypes').querySelectorAll('[data-uptype] em').forEach(em => { em.innerHTML = bar('12px', 10, '5px'); }); }
   function upRender(anim) {
     $('updPage').style.setProperty('--class-c', ME.color); // tints follow the class color
     $('upTypes').innerHTML = `<span class="mp-pill" aria-hidden="true"></span>` + UP_TYPES.map(([k, l]) => `<button data-uptype="${k}" aria-pressed="${UP.type === k}">${l}<em>${upList(k).length}</em></button>`).join('');
-    upFeed(anim); upSide(); requestAnimationFrame(() => mpPill($('upTypes'), false));
+    upFeed(anim); requestAnimationFrame(() => mpPill($('upTypes'), false));
   }
   // New goes away once you've looked at an update (resting on it, tabbing to it) or with Mark all as seen
   function upSee(id, quiet) {
@@ -7884,7 +7858,7 @@ window.AveragesHelp = {
     if (mat) { mpStats(); mpRender(true); mpScroll('tabs'); ['mpStats', 'mpBox'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); }
     if (asg) { agRender(true); agInkMove(false); mpScroll('tabs'); if (SYNC_PENDING.has('agBody')) $('agBody').innerHTML = SKEL.agBody(); }
     if (grd) { gdRender(true); mpScroll('tabs'); ['grdTop', 'grdCats', 'grdWork'].forEach(id => { if (SYNC_PENDING.has(id)) { $(id).innerHTML = SKEL[id](); if (id === 'grdTop') chartSkel($('gdSkel'), 'line'); } }); gdSeenSoon(); }
-    if (upd) { upRender(true); mpScroll('tabs'); ['upFeed', 'upDue', 'upLinked'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); if (SYNC_PENDING.has('upFeed')) upSkelTop(); }
+    if (upd) { upRender(true); mpScroll('tabs'); ['upFeed'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); if (SYNC_PENDING.has('upFeed')) upSkelTop(); }
     if (mbr) { $('mbGrid').classList.remove('det'); mbRender(); mpScroll('tabs'); if (SYNC_PENDING.has('mbList')) { $('mbList').innerHTML = SKEL.mbList(); $('mbSum').innerHTML = bar('240px', 12); } if (SYNC_PENDING.has('mbDet')) $('mbDet').innerHTML = SKEL.mbDet(); }
     if (!fromHash) mpPush(mat ? mpHash() : asg ? agHash() : grd ? '#grades' : upd ? '#updates' : mbr ? mbHashOf() : '');
     if (typeof marquee === 'function') marquee(true);
