@@ -6950,6 +6950,7 @@ window.AveragesHelp = {
     renderList(); renderPins(); mpStats();
   }
   function mpRender(anim) {
+    seeOpenAsg();
     tiUnmount();
     const file = MP.file ? mpGet(MP.file) : null;
     if (file && file.isNew) mpSeen(file); // opening it in the viewer means you've seen it
@@ -7446,7 +7447,7 @@ window.AveragesHelp = {
   // New goes away once you've looked at an update (resting on it, tabbing to it) or with Mark all as seen
   function upSee(id, quiet) {
     const u = UPD.find(x => x.id === id); if (!u || !upNew(u)) return;
-    UP.seen.add(id); store.set('fshub_up_seen', [...UP.seen].slice(-400)); FSX.seen.mark('u', id); if (!quiet) { upCounts(); renderUpdates(); }
+    UP.seen.add(id); store.set('fshub_up_seen', [...UP.seen].slice(-400)); if (quiet) FSX.seen.mark('u', id); else { upCounts(); renderUpdates(); }
     const el = $('upFeed').querySelector(`[data-upid="${id}"]`); if (el) el.classList.remove('fresh');
     const t = el && el.querySelector('.newtag'); if (!t) return;
     if (calm() || !t.animate) { t.remove(); return; }
@@ -7870,14 +7871,19 @@ window.AveragesHelp = {
       } else mpRender(false);
     }
   });
-  // what's on screen, for the bell (averages-fs-data.js): news about it pops up but isn't left unread. The open
-  // assignment's grade or the open item itself, a new file in the open item, and new posts while on this class's Updates.
+  // what's on screen, for the bell (averages-fs-data.js): news about the assignment whose own page is open (its grade,
+  // or it being posted) pops up but isn't left unread. Nothing else on this page dismisses the bell's news.
+  const openAsg = () => { const m = HUB_TAB === 'materials' && MP.file && MATERIALS.find(x => x.id === MP.file); return m && (m.kind === 'assignment' || m.kind === 'test') ? String(m.id) : ''; };
   FSX.looking = it => {
     if (it.c && String(it.c) !== String(ME.id)) return false;
-    if (it.kind === 'u') return HUB_TAB === 'updates';
-    const open = HUB_TAB === 'materials' && MP.file ? String(MP.file) : ''; if (!open) return false;
-    if (it.kind === 'g' || it.kind === 'a') return String(it.aid || it.raw) === open;
-    return it.kind === 'f' && (String(it.raw) === open || String(it.mat || '') === open);
+    const open = openAsg();
+    return !!open && (it.kind === 'g' || it.kind === 'a') && String(it.aid || it.raw) === open;
+  };
+  // the bell's news about this assignment that was already waiting: seen once its own page is open
+  const seeOpenAsg = () => {
+    const open = openAsg(); if (!open) return;
+    (FSD.NT || []).filter(it => (it.kind === 'g' || it.kind === 'a') && String(it.aid || it.raw) === open && (!it.c || String(it.c) === String(ME.id)) && !FSX.seen.has(it.kind, it.raw))
+      .forEach(it => FSX.seen.mark(it.kind, it.raw));
   };
   applyCourseLook(); upCounts(); renderPins(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderComing(); renderGraded(); renderUpdates(); setGView(GVIEW, true); ntInit(); mpStats(); agCounts();
   if (location.hash.startsWith('#materials') || location.hash.startsWith('#assignments') || location.hash.startsWith('#grades') || location.hash.startsWith('#updates') || location.hash.startsWith('#members')) mpFromHash();

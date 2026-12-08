@@ -2489,7 +2489,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
   const DONE = FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned }));
   // Newest graded work first (the gradebook), with the teacher's comment when there is one
-  const GRADED = FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: w.fresh, comment: w.note || undefined, commentNew: !!(w.note && w.fresh) }));
+  // a New sticker taken away here (resting on the row) stays away on this device, at that score; the bell keeps the grade
+  const HOME_SEEN = new Set((store.get('fshome_grades_seen') || []).map(String)), homeKey = w => String(w.id) + '@' + w.got + '/' + w.of;
+  const GRADED = FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) }));
   const dueText = d => d.k === 'late' ? 'Late' : d.k === 'today' ? d.time : (d.tag || d.day);
   // the status, the same as everywhere (FSX.st)
   const dueTag = d => d.k === 'late' ? FSX.st('missing', { id: d.id }) : d.k === 'today' ? FSX.st('today', { id: d.id, text: 'Due ' + d.time }) : d.off === 1 ? FSX.st('tomorrow') : FSX.st('soon', { text: d.tag || d.day });
@@ -2786,7 +2788,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   {
     const seeGrade = id => {
       const g = GRADED.find(x => String(x.id) === String(id)); if (!g || !g.isNew) return;
-      g.isNew = false; FSX.seen.mark('g', id);
+      g.isNew = false; HOME_SEEN.add(homeKey(g)); store.set('fshome_grades_seen', [...HOME_SEEN].slice(-300));
       document.querySelectorAll(`.rg-row[data-open="graded:${CSS.escape(String(id))}"] .newtag`).forEach(t => {
         if (calm() || !t.animate) { t.remove(); return; }
         const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
@@ -2837,7 +2839,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
     DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
     put(DONE, FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned })));
-    put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: w.fresh, comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
+    put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
     build_FEED();
     renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts();
   });

@@ -655,12 +655,16 @@
   // none (its posts and files are in the bell).
   // Dots (the collapsed sidebar) are only for news that clears when you look: Messages (unread), Grades (cleared by
   // opening the Grades page) and Assignments only when something was assigned since you last opened that page.
+  // Opening the Grades page clears its own count only (averages_grades_counted, each grade at its score): the bell keeps
+  // those grades until they're opened. Only an assignment's own page or a conversation that's open marks them seen.
+  var gradeKey = function (it) { return String(it.raw) + '@' + it.got + '/' + it.of; };
   function sideCounts() {
     var D = window.FSD; if (!D || !Array.isArray(D.NT) || !window.FSX) return;
     var here = location.pathname.replace(/\/+$/, '');
+    var counted = lget('averages_grades_counted'); counted = Array.isArray(counted) ? counted.map(String) : [];
     if (here === '/IS/grades') {
-      var ng = D.NT.filter(function (it) { return it.k === 'graded' && !FSX.seen.has(it.kind, it.raw); }).map(function (it) { return it.raw; });
-      if (ng.length) { FSX.seen.mark('g', ng); return; }   // marking sends fs:seen, which counts again
+      var ng = D.NT.filter(function (it) { return it.k === 'graded' && !FSX.seen.has(it.kind, it.raw) && counted.indexOf(gradeKey(it)) < 0; }).map(gradeKey);
+      if (ng.length) { counted = counted.concat(ng).slice(-300); lset('averages_grades_counted', counted); }
     }
     var asg = D.NT.filter(function (it) { return it.kind === 'a' && it.k === 'new'; }).map(function (it) { return String(it.raw); });
     var known = lget('averages_asg_known');
@@ -669,7 +673,7 @@
     document.documentElement.classList.toggle('asg-new', asgNew);
     try { localStorage.setItem('averages_asg_dot', asgNew ? '1' : '0'); } catch (e) { /* the next page works it out */ }
     var live = D.NT.filter(function (it) { return !FSX.seen.has(it.kind, it.raw); });
-    var g = live.filter(function (it) { return it.k === 'graded'; }).length;
+    var g = live.filter(function (it) { return it.k === 'graded' && counted.indexOf(gradeKey(it)) < 0; }).length;
     var nav = document.querySelector('.side .nav'); if (!nav) return;
     // Courses has no number or dot: its posts and files are in the bell
     var cl = nav.querySelector('a[data-title="Courses"]') || nav.querySelector('a[data-open="page:Courses"], a[title="Courses"]');
