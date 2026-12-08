@@ -2661,7 +2661,11 @@
   .aw-grid { grid-template-rows: auto 1fr; grid-template-areas: "main turn" "cm turn"; }
   .aw-main { grid-area: main; } .aw-turn { grid-area: turn; } .aw-cm { grid-area: cm; }
   @media (max-width: 1100px) { .aw-grid { grid-template-rows: none; grid-template-areas: "main" "turn" "cm"; } }
-  .aw-cm { --ac-line: color-mix(in srgb, var(--muted) 45%, var(--panel)); padding: 8px 16px 16px; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); min-width: 0; }
+  /* a set height: the switcher stays at the top and the comment box at the bottom, the conversation scrolls between */
+  .aw-cm { --ac-line: color-mix(in srgb, var(--muted) 45%, var(--panel)); display: flex; flex-direction: column; max-height: min(560px, 75vh); padding: 8px 16px 16px; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); min-width: 0; }
+  .aw-cm > .ac-tabs, .aw-cm > .ac-one { flex: none; }
+  .ac-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .ac-pane > .ac-post { flex: none; }
   .aw-cm[hidden] { display: none; }
   .ac-one { margin: 8px 0 12px; }
   .ac-tabs { position: relative; display: flex; padding: 4px; margin: 0 0 16px; border-radius: 14px; background: var(--panel); }
@@ -2671,7 +2675,7 @@
   .ac-n { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--inner); color: var(--ink-2); font-size: 11px; letter-spacing: 0; }
   .ac-tabs .ac-n { background: var(--field); }
   .ac-list, .ac-thread ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-  .ac-list { gap: 16px; max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
+  .ac-list { gap: 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .ac-thread { display: flex; flex-direction: column; gap: 8px; }
   .ac-c { display: flex; align-items: flex-start; gap: 12px; position: relative; }
   .ac-c.t { flex-direction: row-reverse; }
@@ -6945,13 +6949,25 @@ window.AveragesHelp = {
     btn.insertAdjacentHTML('afterend', `<div class="aw-emenu" role="menu" aria-label="Edit ${esc(f.name)} in">${editApps(f).map(k => { const d = draftOf(am, f, k); return `<button class="aw-eopt" role="menuitem" data-awedit="${k}" data-awfile="${f.id}">${srcMark(k)}<span class="tx"><b>${d ? `Open your ${SOURCES[k].name} draft` : SOURCES[k].name}</b><small>${d ? 'You already made one' : k === 'drive' ? `A ${({ gdoc: 'Google Doc', gsheet: 'Google Sheet', gslides: 'Google Slides' })[EDIT_DRIVE[extOf(f.name)]]} copy` : 'A Canva design'}</small></span></button>`; }).join('')}</div>`);
     awMenu = { el: btn.nextElementSibling, btn }; btn.setAttribute('aria-expanded', 'true'); awMenu.el.querySelector('button').focus({ preventScroll: true });
   }
+  // Save to Canva: the picture goes to the student's Canva uploads, which then open in a new tab. The tab is opened
+  // inside the click (so it isn't blocked) and pointed there once the upload is done; on a failure it closes again.
+  // A Canva connection made before pictures could be saved lacks that permission: Canva's own sign-in asks again.
+  const CANVA_UPLOADS = 'https://www.canva.com/folder/uploads';
   function awCanvaSave(btn) {
     const f = mpGet(btn.dataset.awcsave); if (!f || !f.f || btn.getAttribute('aria-busy') === 'true') return;
     const label = btn.querySelector('span:last-child'); btn.setAttribute('aria-busy', 'true'); label.textContent = 'Saving…';
+    let tab = null; try { tab = window.open('about:blank', '_blank'); if (tab) tab.opener = null; } catch (e) { tab = null; }
     const done = () => { btn.removeAttribute('aria-busy'); label.textContent = 'Save to Canva'; };
+    const fail = code => {
+      done(); if (tab) tab.close();
+      if (code === 'canva_reconnect_needed' || code === 'canva_missing_permission') { toast('Canva needs your OK to save pictures. Opening Canva to ask…', true); setTimeout(() => FST.connect('canva'), 1400); return; }
+      toast(FST.canvaMessage(code));
+    };
     FST.canvaSave([Object.assign({}, f.f, { name: f.name })], ME.name).then(r => {
-      done(); toast(r.done ? `Saved ${f.name} to your Canva uploads.` : FST.canvaMessage(r.items[0] && r.items[0].error));
-    }, e => { done(); toast(FST.canvaMessage(e && e.code)); });
+      if (!r.done) { fail(r.items[0] && r.items[0].error); return; }
+      done(); toast(`Saved ${f.name} to your Canva uploads.`);
+      if (tab) tab.location.href = CANVA_UPLOADS; else FSX.newTab(CANVA_UPLOADS);
+    }, e => fail(e && e.code));
   }
   function awEdit(btn) {
     const f = mpGet(btn.dataset.awfile), m = f && MATERIALS.find(x => x.id === f.att), k = btn.dataset.awedit; if (!m || !f.f) return;
@@ -7080,14 +7096,17 @@ window.AveragesHelp = {
     box.hidden = !tabs.length; if (!tabs.length) return;
     if (!tabs.includes(s.tab)) s.tab = tabs[0];
     const ae = document.activeElement, focus = ae && box.contains(ae) && ae.tagName === 'TEXTAREA' ? [ae.closest('form').dataset.cmpost, ae.selectionStart, ae.selectionEnd] : null;
+    const old = box.querySelector('.ac-list'), keep = old && box.dataset.tab === s.tab ? old.scrollTop : null;
     const count = k => k === 'cls' ? s.cls.list.length : s.act.list.length;
     const label = { cls: 'Class comments', act: 'Submission activity' };
     const head = tabs.length > 1
       ? `<div class="ac-tabs" role="tablist" aria-label="Comments"><span class="ac-pill" aria-hidden="true"></span>${tabs.map(k => `<button type="button" role="tab" id="cmTab_${k}" aria-selected="${s.tab === k}" aria-controls="cmPane" tabindex="${s.tab === k ? 0 : -1}" data-cmtab="${k}">${label[k]}${count(k) ? ` <span class="ac-n">${count(k)}</span>` : ''}</button>`).join('')}</div>`
       : `<h4 class="aw-h ac-one">${label[tabs[0]]}${count(tabs[0]) ? ` <span class="ac-n">${count(tabs[0])}</span>` : ''}</h4>`;
     box.innerHTML = head + `<div class="ac-pane" id="cmPane"${tabs.length > 1 ? ` role="tabpanel" aria-labelledby="cmTab_${s.tab}"` : ''}>${s.tab === 'cls' ? cmClassHTML(m, s) : cmActHTML(m, s)}</div>`;
-    cmPill(box, false);
-    if (toEnd) { const l = box.querySelector('.ac-list'); if (l) l.scrollTop = l.scrollHeight; }
+    cmPill(box, false); box.dataset.tab = s.tab;
+    // the conversation opens at its newest; after that it stays where the student scrolled it (a post jumps to the end)
+    const pane = s[s.tab], l = box.querySelector('.ac-list');
+    if (l) { if (toEnd || (pane.st === 'ok' && !pane.seen)) { l.scrollTop = l.scrollHeight; if (pane.st === 'ok') pane.seen = true; } else if (keep != null) l.scrollTop = keep; }
     if (focus) { const t = box.querySelector(`[data-cmpost="${focus[0]}"] textarea`); if (t && !t.disabled) { t.focus({ preventScroll: true }); try { t.setSelectionRange(focus[1], focus[2]); } catch (e) { /* fine */ } } }
   }
   function cmPill(box, animate) {
@@ -7116,7 +7135,7 @@ window.AveragesHelp = {
   const cmM = el => { const box = el.closest && el.closest('#awCm'); return box ? MATERIALS.find(x => x.id === box.dataset.aw) : null; };
   document.addEventListener('click', e => {
     const m = cmM(e.target); if (!m) return; const s = cmOf(m);
-    const tab = e.target.closest('[data-cmtab]'); if (tab) { s.tab = tab.dataset.cmtab; cmDraw(m); const b = $('awCm'); cmPill(b, false); const t = b.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); return; }
+    const tab = e.target.closest('[data-cmtab]'); if (tab) { s.tab = tab.dataset.cmtab; s[s.tab].seen = false; cmDraw(m); const b = $('awCm'); cmPill(b, false); const t = b.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); return; }
     const rp = e.target.closest('[data-cmreply]'); if (rp) { const p = s.cls; if (p.replyTo !== rp.dataset.cmreply) { p.replyTo = rp.dataset.cmreply; p.replyDraft = ''; } cmDraw(m); const t = $('awCm').querySelector('[data-cmpost="reply"] textarea'); if (t) t.focus(); return; }
     if (e.target.closest('[data-cmcancel]')) { s.cls.replyTo = ''; s.cls.replyDraft = ''; cmDraw(m); return; }
     const mo = e.target.closest('[data-cmmore]'); if (mo) { s.cls.open.add(mo.dataset.cmmore); cmDraw(m); return; }
@@ -7124,7 +7143,7 @@ window.AveragesHelp = {
   });
   document.addEventListener('keydown', e => {
     const m = cmM(e.target); if (!m) return;
-    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('[data-cmtab]')) { const s = cmOf(m), tabs = cmTabs(m, s); if (tabs.length < 2) return; e.preventDefault(); s.tab = tabs[(tabs.indexOf(s.tab) + 1) % tabs.length]; cmDraw(m); const t = $('awCm').querySelector('[aria-selected="true"]'); if (t) t.focus(); return; }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('[data-cmtab]')) { const s = cmOf(m), tabs = cmTabs(m, s); if (tabs.length < 2) return; e.preventDefault(); s.tab = tabs[(tabs.indexOf(s.tab) + 1) % tabs.length]; s[s.tab].seen = false; cmDraw(m); const t = $('awCm').querySelector('[aria-selected="true"]'); if (t) t.focus(); return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.tagName === 'TEXTAREA') { e.preventDefault(); cmPost(m, e.target.closest('form').dataset.cmpost); }
   });
   document.addEventListener('input', e => {
