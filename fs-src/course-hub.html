@@ -2698,6 +2698,10 @@
   .ac-thread:has(.ac-replies > li.r, .ac-replies > .ac-more-wrap) > ol:first-child > li::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: -8px; border-left: 2px solid var(--ac-line); pointer-events: none; }
   .ac-replies > li.r:has(~ li.r)::after, .ac-replies > .ac-more-wrap:has(~ li.r)::after { content: ""; position: absolute; left: -29px; top: -8px; bottom: -8px; border-left: 2px solid var(--ac-line); pointer-events: none; }
   .ac-replies > li.r:not(:has(~ li.r))::before { content: ""; position: absolute; left: -29px; top: -8px; width: 22px; height: 24px; box-sizing: border-box; border-left: 2px solid var(--ac-line); border-bottom: 2px solid var(--ac-line); border-bottom-left-radius: 14px; pointer-events: none; }
+  .ac-thread.tt .ac-replies { padding-left: 0 !important; padding-right: 44px !important; }
+  .ac-thread.tt > ol:first-child > li::after { left: auto !important; right: 15px; }
+  .ac-thread.tt .ac-replies > li::after { left: auto !important; right: -29px; }
+  .ac-thread.tt .ac-replies > li.r::before { left: auto !important; right: -29px; border-left: 0 !important; border-right: 2px solid var(--ac-line); border-bottom-left-radius: 0 !important; border-bottom-right-radius: 14px; }
   .ac-more { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--panel); font-size: 13px; font-weight: 800; color: var(--ink-2); }
   .ac-more:hover { background: var(--inner); color: var(--ink); }
   .ac-compose form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel); }
@@ -7036,7 +7040,8 @@ window.AveragesHelp = {
       const replying = p.replyTo === t.id, toName = t.mine ? 'your comment' : tw.name || 'this comment';
       const box = replying ? `<li class="ac-compose"><form data-cmpost="reply"><div class="ac-to">Replying to <b>${esc(toName)}</b></div><textarea rows="2" maxlength="1000" placeholder="Write a reply" aria-label="Write a reply">${esc(p.replyDraft)}</textarea><div class="ac-cf"><button class="btn sm" type="button" data-cmcancel>Cancel</button><button class="btn primary sm" type="submit"${p.posting || !p.replyDraft.trim() ? ' disabled' : ''}>${p.posting ? 'Posting…' : 'Reply'}</button></div></form></li>` : '';
       const rows = shown.map(r => { const w = cmWho(p, r); return cmRow(r, w, cmTeacher(r, w), { r: true }); }).join('');
-      return `<li class="ac-thread"><ol>${cmRow(t, tw, cmTeacher(t, tw), { reply: t.pendingPost ? '' : t.id })}</ol>${more || rows || box ? `<ol class="ac-replies">${more}${rows}${box}</ol>` : ''}</li>`;
+      const tt = cmTeacher(t, tw);   // the teacher started it: their photo is on the right, so the line runs down that side
+      return `<li class="ac-thread${tt ? ' tt' : ''}"><ol>${cmRow(t, tw, tt, { reply: t.pendingPost ? '' : t.id })}</ol>${more || rows || box ? `<ol class="ac-replies">${more}${rows}${box}</ol>` : ''}</li>`;
     }).join('');
     return `<ol class="ac-list">${threads}${cmState(p, 'No comments yet. Ask the class or your teacher a question here.')}</ol>${cmBox('cls', p, `Everyone in ${esc(ME.name || 'this class')} can see these.`)}`;
   }
