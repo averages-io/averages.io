@@ -494,8 +494,9 @@
     sideFresh(ch.classes, q.snap.c);
     requestAnimationFrame(function () { requestAnimationFrame(function () { freshFlash(ch); }); });
   }
-  // the rows that changed glow once (each page's rows carry their assignment, class or post in a data- attribute)
-  var FLASH_SEL = { asg: ['data-asgo', 'data-agopen', 'data-matgo', 'data-mpopen', 'data-gw', 'data-rgw', 'data-gdopen', 'data-ti', 'data-due'], work: ['data-gw', 'data-rgw', 'data-gdopen', 'data-matgo', 'data-agopen', 'data-asgo'], classes: ['data-gc', 'data-cropen', 'data-c'], updates: ['data-upid', 'data-up', 'data-feed'] };
+  // the rows that changed glow once (each page's rows carry their assignment, class or post in a data- attribute).
+  // Only whole rows and cards: never a chip, a chart segment or a fact (Home's data-c spans are those).
+  var FLASH_SEL = { asg: ['data-asgo', 'data-agopen', 'data-matgo', 'data-mpopen', 'data-gw', 'data-rgw', 'data-gdopen', 'data-ti', 'data-due'], work: ['data-gw', 'data-rgw', 'data-gdopen', 'data-matgo', 'data-agopen', 'data-asgo'], classes: ['data-gc', 'data-cropen'], updates: ['data-upid', 'data-up', 'data-feed'] };
   /** The sidebar's classes (every page draws them once): a class whose grade moved shows the new letter and percent. */
   function sideFresh(ids, was) {
     (ids || []).forEach(function (id) {

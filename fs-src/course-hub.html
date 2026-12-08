@@ -6994,7 +6994,10 @@ window.AveragesHelp = {
   const GD_CAT = m => m.cat || '';
   const GD_ICON = new Proxy({}, { get: (_, n) => catIcon(String(n)) });   // each category's emoji, from its name
   const GD = { type: 'all' };
-  const gdSeen = id => typeof ntIsSeen === 'function' && ntIsSeen('g:' + id);
+  // a New sticker taken away here (resting on the row) stays away on this device at that score; the bell keeps the grade
+  const GD_LOCAL = new Set((store.get('fshub_gd_seen') || []).map(String));
+  const gdKey = id => { const w = WORK.find(x => String(x.id) === String(id)); return String(id) + '@' + (w ? w.got + '/' + w.of : ''); };
+  const gdSeen = id => (typeof ntIsSeen === 'function' && ntIsSeen('g:' + id)) || GD_LOCAL.has(gdKey(id));
   // every graded assignment in this class, and what's missing (Schoology's gradebook), newest first
   function gdItems() {
     const out = WORK.map(x => { const m = MATERIALS.find(y => y.id === String(x.id)); return { id: String(x.id), name: x.n, got: typeof x.got === 'number' ? x.got : null, pts: x.of, on: x.missing ? (x.at ? FSD.fmt.shortDate(x.at) : '') : x.on, at: x.at || 0,
@@ -7063,10 +7066,11 @@ window.AveragesHelp = {
   // the category buttons are this class's own categories
   $('gdTypes').innerHTML = `<span class="mp-pill" aria-hidden="true"></span><button data-gdtype="all" aria-pressed="true">All</button>` + CATS.map(([n]) => `<button data-gdtype="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join('');
   function gdRender(enter) { gdSumLine(); gdTop(enter); gdCats(); gdWork(); requestAnimationFrame(() => mpPill($('gdTypes'), false)); }
-  // a grade stops being new once you've looked at it here (resting on it, tabbing to it or clicking it); that also clears it on the Overview and in Notifications
+  // a grade's New sticker goes once you've looked at it here (resting on it, tabbing to it or clicking it); Notifications
+  // keeps it until the assignment's own page is opened
   function gdSee(id) {
-    if (typeof NT_SEEN === 'undefined' || gdSeen(id) || !WORK.some(x => String(x.id) === id && x.fresh)) return;
-    NT_SEEN.add('g:' + id); if (typeof ntBadge === 'function') ntBadge(); renderGraded();
+    if (gdSeen(id) || !WORK.some(x => String(x.id) === id && x.fresh)) return;
+    GD_LOCAL.add(gdKey(id)); store.set('fshub_gd_seen', [...GD_LOCAL].slice(-300)); renderGraded();
     const t = $('grdWork').querySelector(`[data-gdopen="${id}"] .newtag`); if (!t) return;
     if (calm() || !t.animate) { t.remove(); return; }
     const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
@@ -7863,9 +7867,10 @@ window.AveragesHelp = {
           const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m);
           if (ti && !tiSending) tiRender();
         }
-        // this assignment changed: its status and facts light up, and a changed score pops in again
-        if ((ch.asg || []).concat(ch.work || []).includes(String(m.id))) requestAnimationFrame(() => {
-          FSX.glow(document.querySelector('#mpBox .mp-vstatus .fst')); FSX.glow(document.querySelector('#mpBox .aw-facts'));
+        // this assignment changed: its status sticker lights up, and a changed score pops in again. The facts row (due,
+        // category, points, turned in) only changes its words: it never glows. Switching the grading term isn't a change.
+        if (!ch.term && (ch.asg || []).concat(ch.work || []).includes(String(m.id))) requestAnimationFrame(() => {
+          FSX.glow(document.querySelector('#mpBox .mp-vstatus .fst'));
           if ((ch.regraded || []).includes(String(m.id))) { const g = document.querySelector('#mpBox .mp-vstatus .fst.f-gr'); if (g) FSX.pop(g); }
         });
       } else mpRender(false);
