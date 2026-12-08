@@ -1587,6 +1587,14 @@
   .ti-file.sent:hover, .ti-file.sent:focus-within { background: var(--panel); }
   .ti-done > svg.i { animation: tiPop .4s cubic-bezier(.34, 1.4, .64, 1) .2s backwards; }
   .ti-yay ~ .ti-done { display: none; }  /* the big check already says it */
+  /* submissions the teacher locked */
+  .aw-locked { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 16px; background: var(--inner); line-height: 1.5; }
+  .aw-locked > svg.i { width: 24px; height: 24px; color: var(--ink); }
+  .aw-locked b { display: block; font-size: 15px; font-weight: 800; color: var(--ink); }
+  .aw-locked small { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .ti-lknote { display: inline-flex; align-items: center; gap: 8px; }
+  .ti-lknote svg.i { width: 16px; height: 16px; }
+  .ti-foot:empty { display: none; }
   .potato-mode :is(.ti-scrim, .ti-pop, .ti-row, .ti-drop, .ti-drop svg.i, .ti-add svg.i, .ti-pk, .ti-prog i, .ti-file, .ti-st, .ti-swap, .ti-foot .btn, .ti-yay, .ti-yay *, .ti-done svg, .ti-head .ktile, .ti-hl, .ti-x svg, .ti-close svg) { animation: none !important; transition: none !important; }
   .potato-mode .ti-foot .btn.primary.go::after { display: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -2210,6 +2218,10 @@
   .aw-fact.tl { background: color-mix(in srgb, #d9622b 12%, var(--panel)); color: #d9622b; }
   html[data-theme="dark"] .aw-fact.tl { background: color-mix(in srgb, #ff9466 12%, var(--panel)); color: #ff9466; }
   .aw-fact.ga { color: var(--good); } .aw-fact.gb { color: #7a5400; } .aw-fact.gc { color: var(--bad); }
+  .aw-fact.lk { background: var(--inner); color: var(--ink); gap: 8px; }
+  .aw-fact.lk svg.i { width: 16px; height: 16px; }
+  .ag-lk { display: inline-flex; vertical-align: -2px; margin-left: 8px; color: var(--muted); }
+  .ag-lk svg.i { width: 14px; height: 14px; }
   .aw-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
   .aw-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .aw-h span { letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 700; }
@@ -2649,6 +2661,46 @@
   .ti-inline { display: flex; flex-direction: column; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); overflow: hidden; }
   .ti-inline .ti-main { overflow: visible; padding: 16px 20px; }
   .ti-inline .ti-foot { padding: 12px 16px; }
+  /* Your work: the turn-in card, with Submission activity beside it when the column has room (under it when not) */
+  .aw-wk { container-type: inline-size; }
+  .aw-wk-in { display: flex; flex-direction: column; gap: 16px; }
+  .aw-wk-m { min-width: 0; }
+  @container (min-width: 640px) { .aw-wk-in.has-act { display: grid; grid-template-columns: minmax(0, 1fr) minmax(256px, 40%); align-items: start; } }
+  .aw-act { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); min-width: 0; }
+  .aw-act[hidden] { display: none; }
+  .ac-t { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 800; color: var(--ink); }
+  .ac-t span { min-width: 20px; height: 20px; padding: 0 8px; border-radius: 10px; display: inline-grid; place-items: center; background: var(--inner); font-size: 12px; color: var(--ink-2); }
+  .ac-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+  .ac-ev { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .ac-ev .tx { display: flex; flex-direction: column; min-width: 0; }
+  .ac-ev b { font-weight: 800; color: var(--ink); }
+  .ac-ev small, .ac-h small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ac-dot { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--good) 14%, var(--panel)); color: var(--good); }
+  .ac-dot svg.i { width: 16px; height: 16px; }
+  .ac-c { display: flex; align-items: flex-start; gap: 12px; }
+  .ac-ava { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: hsl(var(--h, 220) 60% 88%); color: hsl(var(--h, 220) 60% 24%); font-size: 11px; font-weight: 900; background-size: cover; background-position: center; }
+  .ac-ava.tch { background: var(--c); color: #ffffff; }
+  .ac-ava.photo { color: transparent; }
+  .ac-b { min-width: 0; flex: 1; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--inner); }
+  .ac-c.me .ac-b { background: color-mix(in srgb, var(--c, var(--accent)) 12%, var(--panel)); }
+  .ac-c.pending .ac-b { opacity: .7; }
+  .ac-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; }
+  .ac-h b { font-size: 13px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+  .ac-h small { flex: none; }
+  .ac-b p { margin: 4px 0 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ac-files { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+  .ac-files:hover { text-decoration: underline; }
+  .ac-files svg.i { width: 16px; height: 16px; }
+  .ac-msg { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .ac-msg button { font: inherit; font-weight: 800; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .ac-load { display: flex; flex-direction: column; gap: 8px; }
+  .ac-post { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 2px solid var(--inner); }
+  .ac-post textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; padding: 8px 12px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px var(--inner); background: var(--field); color: var(--ink); font: 600 14px/1.45 inherit; font-family: inherit; }
+  .ac-post textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .ac-post textarea:disabled { opacity: .6; }
+  .ac-pf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ac-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ac-note.bad { color: var(--bad); }
   @media (max-width: 1100px) { .aw-grid { grid-template-columns: minmax(0, 1fr); } .aw-desc { margin-bottom: 20px; } }
   @media (max-width: 560px) { .aw { padding: 0 12px 16px; } .aw-atts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
   .mp-work-h { display: flex; align-items: center; gap: 12px; }
@@ -3496,6 +3548,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   <symbol id="i-chart" viewBox="0 0 24 24" data-adj><g transform="translate(12.6 11.4) scale(1) translate(-12 -12)" style="stroke-width:2.2"><path d="M4 20V4"/><path d="M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/></g></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24" data-adj><g transform="translate(12 11.4) scale(1) translate(-12 -12)" style="stroke-width:2.2"><path d="M3 14h5l1.5 3h5l1.5-3h5"/><path d="M8 7.5H5.5L3 14v6h18v-6l-2.5-6.5H16"/><path d="M12 3v7"/><path d="M8.5 9h7L12 13.5Z" fill="currentColor" stroke="none"/></g></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 12 3 3 6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 14V5.5A1.5 1.5 0 0 1 4.5 4H8c2.4 0 2.1 2 4.4 2h6.1A1.5 1.5 0 0 1 20 7.5V9"/><path d="M3 19v-6a1.5 1.5 0 0 1 1.5-1.5H9c2.4 0 2.1-2 4.4-2h6.1A1.5 1.5 0 0 1 21 11v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19Z"/></symbol>
@@ -3906,7 +3959,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const dueAt = a ? a.dueAt : g.due || null, graded = g.graded && typeof g.score === 'number';
     const handouts = filesOf('assignment', String(id));
     const kind = a ? (a.kind === 'test' ? 'test' : 'assignment') : g.type === 'assessment' || /quiz|test|exam/i.test(title || g.title || '') ? 'test' : 'assignment';
-    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
+    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), locked: a ? !!a.locked : undefined, name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
       turned: a && a.turned ? a.turned : undefined, turnedAt: a && a.turnedAt ? a.turnedAt : 0, turnedLate: a && a.turned ? !!a.turnedLate : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
@@ -5262,7 +5315,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fileIco = (n, size = 38) => window.AveragesFileIcons ? AveragesFileIcons.html(n, { size }) : ico('doc');
   const tiList = () => {
     const a = MATERIALS.filter(m => m.kind === 'assignment' && !m.disc && !m.outside && !m.noDrop); // discussions and outside-tool work aren't turned in here
-    return [a.filter(toTurnIn).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // graded work leaves both lists, unless the teacher marked it missing
+    return [a.filter(m => toTurnIn(m) && !m.locked).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // graded work leaves both lists, unless the teacher marked it missing
   };
   function tiRow(m) {
     const sub = m.turned ? `Turned in ${esc(m.turned)}` : m.due < 0 ? `Missing · was due ${esc(m.dueTxt.split(' · ')[0])}` : m.dueTxt ? `Due ${esc(m.dueTxt.split(' · ')[0])}` : 'No due date';
@@ -5323,13 +5376,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <label class="ti-lbl" for="tiNote">Note for ${TEACH()} <span>(optional)</span></label>
       <textarea id="tiNote" class="ti-ta" rows="2" placeholder="Anything ${TEACH()} should know">${esc(m.noteDraft || '')}</textarea>`;
   }
+  // Locked by the teacher with nothing turned in: what happened, instead of a drop box that can't be used
+  const tiLockedHTML = m => `<div class="aw-locked">${ico('lock')}<span><b>Submissions are locked</b><small>${TEACH()} locked this assignment, so Schoology isn't taking submissions.${m.due != null && m.due < 0 && m.got == null ? ' Ask them if you still need to turn it in.' : ''}</small></span></div>`;
   // ---------- Turn in on an assignment's page: the same steps as the popup, laid out for the extra room ----------
   // Upload files or Write an answer side by side, a wide drop box, the apps as tiles, and while it turns in,
   // a step bar (one segment per step, sized by how long it usually takes) with a log of what's being sent.
   function tiDetail() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
-    if (!tiInline) return tiDetailBase();
+    if (m.locked && !tiSending && m.again) m.again = false;   // locked while a new version was being started: back to what's turned in
+    if (!tiInline) return m.locked && !m.turned ? tiLockedHTML(m) : tiDetailBase();
     if (tiDone(m)) return tiDetailBase();
+    if (m.locked && !tiSending) return tiLockedHTML(m);
     if (tiSending) return awSendHTML(tiSending);
     const vn = tiVers(m).length + 1;
     const again = m.turned ? `<div class="aw-again"><span class="aw-vt" aria-hidden="true">V${vn}</span><span class="tx"><b>Turning in version ${vn}</b><small>${TEACH()} will see this one. Your past submissions stay below.</small></span></div>` : '';
@@ -5441,6 +5498,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return h.replace(/<button class="btn"[^>]*>(Cancel|Close)<\/button>/g, ''); };
   function tiFootAll() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
+    if (m.locked && !tiSending) return m.turned ? `<span class="note ti-lknote">${ico('lock')}${TEACH()} locked submissions, so Schoology isn't taking new versions right now.</span><button class="btn" data-ticlose>Close</button>` : '<button class="btn" data-ticlose>Close</button>';   // nothing turned in: the panel above already says it
     if (tiDone(m)) return `<span class="note">${m.got != null ? `It's graded, but you can still turn in a new version while Schoology takes them. ${TEACH()} sees the newest one and may grade it again.` : `You can turn in a new version. ${TEACH()} sees the newest one.`}</span>${true ? `<button class="btn${tiInline ? ' primary' : ''}" ${tiInline ? 'data-tiagain="1"' : 'data-tiagainpage'}>${ico('upload')}Turn in again</button>` : ''}<button class="btn" data-ticlose>Close</button>`;
     if (tiSending) return `<span class="note ti-stepnote" data-stepnote>${esc(tiSending.steps[0].label)}…</span>${stepsHTML(tiSending)}<button class="btn" disabled title="Can't cancel while it's being turned in">Cancel</button><button class="btn primary sending" disabled><span class="ti-spin" aria-hidden="true"></span>Turning in…</button>`;
     if (m.writing) { const w = wordCount(m.answer); return `<span class="note">${w ? `${w} ${w === 1 ? 'word' : 'words'} · turned in as a written answer` : 'Write something to turn it in'}</span><button class="btn" data-ticlose>Cancel</button><button class="btn primary" data-tisend${w ? '' : ' disabled'}>${ico('upload')}Turn in</button>`; }
@@ -5582,24 +5640,27 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (on) on.scrollIntoView({ block: 'nearest' });
     if (tiInline) awModePlace();
     if (tiInline && typeof awDraftsDraw === 'function') awDraftsDraw();
+    if (tiInline) awActLoad(MATERIALS.find(x => x.id === tiSel));
   }
   // The real assignment: its description and points, and what's been turned in (every version, newest last).
   function tiEnsure(m) {
     if (!m || m._loaded) return; m._loaded = 'loading';
     FST.load(m.c, m.id, m.disc).then(r => {
       m._loaded = 'yes'; const d = r.detail;
-      if (d) { if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
+      if (d) { if (d.submissions === 'closed' || d.submissions === 'open') m.locked = d.submissions === 'closed'; if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
       const revs = (r.revisions || []).filter(v => !v.draft), sentOf = v => (v.files || []).map(f => ({ name: f.name, size: FST.size(f.size) || 'File', url: subUrl(m, v.id, f.id) })).concat(v.text ? [{ name: 'Written answer', size: 'Text', write: true }] : []);
       const text = v => v.text ? esc(v.text).replace(/\n/g, '<br>') : undefined;
       if (revs.length && !m.justTurned) {
         const [last, ...older] = revs;
         Object.assign(m, { turned: last.when || 'earlier', sent: sentOf(last), answerSent: text(last), prev: older.reverse().map(v => ({ turned: v.when || 'earlier', sent: sentOf(v), answerSent: text(v) })) });
         // late: Schoology's own mark on the newest turn-in, or it came in after the due time
+        m.revAt = revs.map(v => v.created || 0);   // newest first, for Submission activity
         m.turnedAt = last.created || m.turnedAt || 0; m.turnedLate = !!(last.late || (last.created && m.dueAt && last.created > m.dueAt + 60000));
         if (MP.file === m.id) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg'); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
       }
       if (ti && !tiSending) tiRender();
       if (MP.file === m.id && $('awDesc')) $('awDesc').innerHTML = awDescHTML(m);
+      if (MP.file === m.id) { const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); awActLoad(m); }
     }).catch(() => { m._loaded = 'failed'; });
   }
   function tiAdd(list) {
@@ -6467,7 +6528,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const atts = (m.files || []).map((f, i) => mpGet(`${m.id}a${i}`)).filter(Boolean);
     const scored = m.got != null ? (m.pts ? `You got ${m.got} / ${m.pts}, ${letter(m.got / m.pts * 100)}.` : `You got ${m.got} points.`) : '';
     const work = FSD.canTurnIn(m)
-      ? `<section class="aw-turn" aria-labelledby="awTurnH"><h4 class="aw-h" id="awTurnH">Your work</h4><div id="awDrafts" data-aw="${m.id}">${awDraftsHTML(m)}</div><div id="awTurn"></div></section>`
+      ? `<section class="aw-turn" aria-labelledby="awTurnH"><h4 class="aw-h" id="awTurnH">Your work</h4><div class="aw-wk"><div class="aw-wk-in"><div class="aw-wk-m"><div id="awDrafts" data-aw="${m.id}">${awDraftsHTML(m)}</div><div id="awTurn"></div></div><aside class="aw-act" id="awAct" data-aw="${m.id}" aria-labelledby="awActH" hidden></aside></div></div></section>`
       : `<section class="aw-turn"><h4 class="aw-h">Your work</h4><div class="aw-class">${ico('cal')}<span><b>${m.disc ? 'A discussion on Schoology' : m.noDrop ? (m.got != null ? 'Grade posted' : 'Submissions disabled') : m.outside ? 'Turned in with an outside tool' : m.kind === 'test' ? 'Taken on Schoology or in class' : 'Nothing to upload here'}</b>${m.noDrop ? '' : scored || (m.disc ? 'Reply to it on Schoology.' : 'Open it on Schoology. Your score shows up here once it\'s graded.')}</span></div><button class="btn primary" data-mpact="sgy">${ico('up')}${m.disc ? 'Reply on Schoology' : 'Open in Schoology'}</button></section>`;
     if (!m._loaded) tiEnsure(m);
     return mpVHead(m, [kindL(m), GD_CAT(m), m.pts ? m.pts + ' points' : ''].filter(Boolean).map(esc).join(' · '), `<span class="mp-vstatus">${status(m, 'lg')}</span>`) + `<div class="mp-work aw" style="--c:${ME.color}">
@@ -6888,11 +6949,100 @@ window.AveragesHelp = {
 
   const awDescHTML = m => m.desc ? `<h4 class="aw-h">Instructions</h4><p class="aw-desc">${esc(m.desc)}</p>` : m._loaded === 'loading' ? `<p class="aw-desc">Loading the instructions…</p>` : '';
   // the key facts as a row of chips under the title
+  // ---------- Submission activity: each version turned in and the comments on the submission (the student's and
+  // the teacher's), oldest first, with a box to add one. Beside the version cards when there's room, else under them.
+  const ACT = {};   // per assignment: { st: 'idle' | 'loading' | 'ok' | 'err' | 'off', list, people, draft, posting, err }
+  const actZone = () => { try { return (window.averagesTimeZone && window.averagesTimeZone()) || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+  const actIni = n => (String(n || '').replace(/^(dr|mr|mrs|ms|mx|sra|sr)\.?\s+/i, '').split(/\s+/).filter(Boolean).map(w => [...w][0] || '').slice(0, 2).join('') || '?').toUpperCase();
+  const actOf = m => ACT[m.id] || (ACT[m.id] = { st: 'idle', list: [], people: {}, draft: '', posting: false, err: '' });
+  function awActLoad(m, force) {
+    if (!m || !FSD.canTurnIn(m) || !$('awAct') || $('awAct').dataset.aw !== m.id) return;
+    const a = actOf(m);
+    const vn = tiVers(m).length;   // a new version turned in: read again (a note sent with it is a comment)
+    if (!m.turned || a.st === 'off' || (!force && a.st !== 'idle' && !(a.st === 'ok' && a.vn !== vn))) { awActDraw(m); return; }   // nothing turned in yet: nothing to read
+    a.st = 'loading'; a.vn = vn; awActDraw(m);
+    const z = actZone();
+    FSX.api(`/submit/comments?section=${encodeURIComponent(m.c)}&assignment=${encodeURIComponent(m.id)}${z ? '&tz=' + encodeURIComponent(z) : ''}`)
+      .then(j => { a.st = 'ok'; a.list = (Array.isArray(j.comments) ? j.comments : []).filter(c => c && c.id); a.people = j.people && typeof j.people === 'object' ? j.people : {}; },
+        e => { a.st = e && /not_available_in_demo|turn_in_on_classroom/.test(String(e.message)) ? 'off' : 'err'; })   // the demo and Classroom have no submission comments
+      .then(() => awActDraw(m));
+  }
+  // what happened, oldest first: the versions (with their times when known) and the comments, merged by time
+  function actItems(m, a) {
+    const vs = tiVers(m), at = (m.revAt || []).slice().reverse(), n = vs.length;
+    const lastAt = m.turned === 'just now' ? (m.justAt || (m.justAt = Date.now())) : m.turnedAt || 0;
+    const evs = vs.map((v, i) => ({ v: true, k: i + 1, at: at[i] || (i === n - 1 ? lastAt : 0), turned: v.turned, late: i === n - 1 && lateOf(m) === true }));
+    const cs = a.list.map(c => ({ c, at: +c.created || 0 }));
+    return evs.concat(cs).map((x, i) => Object.assign(x, { i })).sort((x, y) => (x.at || Infinity) - (y.at || Infinity) || x.i - y.i);
+  }
+  function actAvatar(c, who) {
+    if (c.mine) return `<span class="ac-ava${PROFILE.photo ? ' photo' : ''}" style="--h:220;${PROFILE.photo ? `background-image:url('${PROFILE.photo}')` : ''}" aria-hidden="true">${esc(actIni(PROFILE.name))}</span>`;
+    const p = who.photo && /^https:\/\//.test(who.photo) ? who.photo : '';
+    return p ? `<span class="ac-ava photo" style="background-image:url(&quot;${esc(p)}&quot;)" aria-hidden="true"></span>`
+      : `<span class="ac-ava tch" style="--c:${tchCol(who.name)}" aria-hidden="true">${esc(actIni(who.name))}</span>`;
+  }
+  function awActHTML(m) {
+    const a = actOf(m), items = actItems(m, a), cn = a.list.length;
+    const rows = items.map(x => {
+      if (x.v) return `<li class="ac-ev"><span class="ac-dot" aria-hidden="true">${ico('upload')}</span><span class="tx"><b>Version ${x.k} turned in</b><small>${esc(x.turned || '')}${x.late ? ' · Late' : ''}</small></span></li>`;
+      const c = x.c, who = c.mine ? { name: PROFILE.name || 'You' } : (a.people[c.uid] || { name: TNAME.replace(/^your teacher$/, 'Your teacher') });
+      const files = +c.files > 0 ? `<a class="ac-files" href="${esc(m.sgy)}" target="_blank" rel="noopener">${ico('doc')}${plural(+c.files, 'file')} attached · Open on Schoology</a>` : '';
+      return `<li class="ac-c${c.mine ? ' me' : ''}${c.pending ? ' pending' : ''}">${actAvatar(c, who)}<div class="ac-b"><div class="ac-h"><b>${c.mine ? 'You' : esc(who.name)}</b><small>${c.pending ? 'Posting…' : esc(c.when || '')}</small></div>${c.text ? `<p>${esc(c.text)}</p>` : ''}${files}</div></li>`;
+    }).join('');
+    const state = a.st === 'loading' ? `<li class="ac-load" aria-hidden="true"><span class="skel-bar" style="width:70%;height:12px"></span><span class="skel-bar" style="width:45%;height:12px"></span></li>`
+      : a.st === 'err' ? `<li class="ac-msg">Couldn't load the comments. <button data-acretry>Try again</button></li>`
+      : a.st === 'ok' && !cn ? `<li class="ac-msg">No comments yet.</li>` : '';
+    const can = a.st === 'ok' || a.st === 'err';
+    const box = a.st === 'off' ? '' : `<form class="ac-post" data-acpost><textarea id="acTa" rows="2" maxlength="1000" placeholder="Write a comment" aria-label="Comment on your submission"${can ? '' : ' disabled'}>${esc(a.draft)}</textarea>
+      <div class="ac-pf"><small class="ac-note${a.err ? ' bad' : ''}" role="status">${a.err ? esc(a.err) : `${TEACH()} sees comments here.`}</small><button class="btn primary sm" type="submit"${!can || a.posting || !a.draft.trim() ? ' disabled' : ''}>${a.posting ? 'Posting…' : 'Post'}</button></div></form>`;
+    return `<h5 class="ac-t" id="awActH">Submission activity${cn ? ` <span>${cn}</span>` : ''}</h5><ol class="ac-list" aria-labelledby="awActH">${rows}${state}</ol>${box}`;
+  }
+  function awActDraw(m, toEnd) {
+    const box = $('awAct'); if (!box || !m || box.dataset.aw !== m.id) return;
+    const a = actOf(m), show = !!m.turned || a.list.length > 0;
+    box.hidden = !show; box.parentNode.classList.toggle('has-act', show);
+    if (!show) return;
+    const ta = box.querySelector('#acTa'), had = ta && document.activeElement === ta, sel = had ? [ta.selectionStart, ta.selectionEnd] : null;
+    box.innerHTML = awActHTML(m);
+    const list = box.querySelector('.ac-list'); if (toEnd && list) list.scrollTop = list.scrollHeight;
+    if (had) { const t = box.querySelector('#acTa'); if (t && !t.disabled) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) { /* fine */ } } }
+  }
+  function awActPost(m) {
+    const a = actOf(m), text = a.draft.trim(); if (!text || a.posting) return;
+    const mine = { id: 'p' + Date.now(), uid: '', mine: true, created: Date.now(), when: '', text, pending: true };
+    a.posting = true; a.err = ''; a.list.push(mine); awActDraw(m, true);
+    const z = actZone();
+    FSX.api(`/submit/comment${z ? '?tz=' + encodeURIComponent(z) : ''}`, { method: 'POST', json: { section: m.c, assignment: m.id, text } })
+      .then(j => { a.list[a.list.indexOf(mine)] = j && j.comment ? j.comment : Object.assign(mine, { pending: false, when: 'Just now' }); a.draft = ''; },
+        e => {
+          a.list.splice(a.list.indexOf(mine), 1);
+          const code = String(e && e.message || '');
+          a.err = code === 'comment_too_long' ? 'That comment is over 1000 characters.' : code === 'comment_not_allowed' ? "Schoology didn't take the comment. Comments may be off for this assignment." : "Couldn't post it. Check your connection and try again.";
+        })
+      .then(() => { a.posting = false; awActDraw(m, true); });
+  }
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'acTa') return; const box = e.target.closest('#awAct'), m = box && MATERIALS.find(x => x.id === box.dataset.aw); if (!m) return;
+    const a = actOf(m); a.draft = e.target.value; if (a.err) { a.err = ''; const n = box.querySelector('.ac-note'); if (n) { n.classList.remove('bad'); n.innerHTML = `${TEACH()} sees comments here.`; } }
+    const b = box.querySelector('.ac-post [type="submit"]'); if (b) b.disabled = a.posting || !a.draft.trim();
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target.closest && e.target.closest('[data-acpost]'); if (!f) return; e.preventDefault();
+    const m = MATERIALS.find(x => x.id === f.closest('#awAct').dataset.aw); if (m) awActPost(m);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'acTa' || e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return; e.preventDefault();
+    const m = MATERIALS.find(x => x.id === e.target.closest('#awAct').dataset.aw); if (m) awActPost(m);
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-acretry]')) return; const box = e.target.closest('#awAct'), m = box && MATERIALS.find(x => x.id === box.dataset.aw);
+    if (m) awActLoad(m, true);
+  });
   function awFacts(m) {
     const late = m.due != null && m.due < 0 && !m.turned && !m.excused && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
     const chip = (k, v, cls = '') => `<span class="aw-fact${cls}"><small>${k}</small>${v}</span>`;
     const term = FSX.term.name(FSX.term.of(ME.id, m.id));   // the assignment's own grading period
-    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${term ? chip('Grading period', esc(term)) : ''}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip(lateOf(m) === true ? 'Turned in late' : 'Turned in', esc(m.turned), lateOf(m) === true ? ' tl' : ' ok') : ''}</div>`;
+    return `<div class="aw-facts">${chip('Due', m.dueTxt ? esc(m.dueTxt.replace(/^./, c => c.toUpperCase())) : 'No due date', late ? ' bad' : '')}${term ? chip('Grading period', esc(term)) : ''}${GD_CAT(m) ? chip('Category', esc(GD_CAT(m))) : ''}${m.pts ? chip('Points', m.pts) : ''}${gp != null ? chip('Score', `${m.got} / ${m.pts} · ${letter(gp)}`, ' ' + gcls(gp)) : ''}${m.turned ? chip(lateOf(m) === true ? 'Turned in late' : 'Turned in', esc(m.turned), lateOf(m) === true ? ' tl' : ' ok') : ''}${m.locked ? `<span class="aw-fact lk" title="${esc(TEACH())} locked submissions">${ico('lock')}<small>Submissions</small>Locked</span>` : ''}</div>`;
   }
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
@@ -7201,10 +7351,10 @@ window.AveragesHelp = {
   const agPts = m => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts }) : `<span class="ag-pts">${m.got} pts</span>`) : `<span class="ag-pts">${m.pts ? m.pts + ' pts' : ''}</span>`;
   function agRow(m) {
     const st = agState(m), f = m.unit ? mpFolder(m.unit) : null;
-    const turn = FSD.canTurnIn(m) && (st === 'todo' || st === 'missing') ? `<button class="btn sm${st === 'missing' ? ' primary' : ''}" data-turnin="${m.id}">Turn in</button>` : '';
+    const turn = FSD.canTurnIn(m) && !m.locked && (st === 'todo' || st === 'missing') ? `<button class="btn sm${st === 'missing' ? ' primary' : ''}" data-turnin="${m.id}">Turn in</button>` : '';
     const sub = [m.dueTxt ? (st === 'missing' ? 'Missing · was due ' : st === 'todo' ? 'Due ' : 'Was due ') + m.dueTxt.split(' · ')[0] : 'No due date', m.got != null ? (m.pts ? `${letter(m.got / m.pts * 100)} · ${m.got} / ${m.pts}` : `${m.got} points`) : st === 'turned' ? 'Turned in' : null].filter(Boolean).join(' · ');
     return `<div class="ag-row" role="row" tabindex="0" data-agopen="${m.id}">
-      <span class="ag-n" role="cell">${tile(m)}<span class="ag-nt"><b>${esc(m.name)}</b><small>${kindL(m)}${m.cat ? ' · ' + esc(m.cat) : ''}${f ? ' · ' + esc(f.name) : ''}</small><small class="ag-sub">${esc(sub)}</small></span></span>
+      <span class="ag-n" role="cell">${tile(m)}<span class="ag-nt"><b>${esc(m.name)}${m.locked ? `<span class="ag-lk" role="img" aria-label="Submissions locked" title="Submissions locked">${ico('lock')}</span>` : ''}</b><small>${kindL(m)}${m.cat ? ' · ' + esc(m.cat) : ''}${f ? ' · ' + esc(f.name) : ''}</small><small class="ag-sub">${esc(sub)}</small></span></span>
       <span class="c-due" role="cell">${agDue(m)}</span><span class="c-st" role="cell">${agStatus(m)}</span><span class="c-pts" role="cell">${agPts(m)}</span>
       <span class="ag-act" role="cell">${turn}${false ? '' : `<button class="ibtn" data-agmore="${m.id}" aria-label="More for ${esc(m.name)}" aria-haspopup="menu">${ico('dots')}</button>`}</span></div>`;
   }
@@ -7842,6 +7992,7 @@ window.AveragesHelp = {
     MATERIALS.filter(m => m.kind === 'assignment' || m.kind === 'test').forEach(m => {
       const n = asgMat(m.id, m.name, m.unit, m.disc);
       FROM_SGY.forEach(k => { m[k] = n[k]; });
+      if (n.locked !== undefined) m.locked = n.locked;   // the bundle only knows dated work; the assignment's own load says for the rest
       if (n.turned && !m.justTurned) { m.turned = n.turned; m.turnedAt = n.turnedAt || m.turnedAt; m.turnedLate = n.turnedLate; if (n.sent && !m.sent) m.sent = n.sent; }
     });
     [...new Set(ASG.map(a => a.id).concat(GB.flatMap(k => (k.assignments || []).map(a => String(a.id)))))].filter(id => !MATERIALS.some(m => m.id === id)).forEach(id => MATERIALS.push(asgMat(id, '', unitOfKey('assignment:' + id))));
