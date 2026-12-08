@@ -7119,6 +7119,19 @@ window.AveragesHelp = {
     pill.style.width = on.offsetWidth + 'px'; pill.style.transform = `translateX(${on.offsetLeft - 4}px)`;
     if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
   }
+  // switching tabs: the pill slides from the old tab to the new one, and the conversation slides in from that side
+  function cmSwitch(m, to) {
+    const s = cmOf(m), box = $('awCm'); if (!box || s.tab === to) { const t = box && box.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); return; }
+    const tabs = cmTabs(m, s), dir = tabs.indexOf(to) > tabs.indexOf(s.tab) ? 1 : -1, old = box.querySelector('.ac-pill');
+    const from = old ? { w: old.style.width, x: old.style.transform } : null;
+    s.tab = to; s[to].seen = false; cmDraw(m);
+    const t = box.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true });
+    if (calm()) return;
+    const pill = box.querySelector('.ac-pill');
+    if (pill && from) { pill.style.transition = 'none'; pill.style.width = from.w; pill.style.transform = from.x; void pill.offsetWidth; pill.style.transition = ''; cmPill(box, true); }
+    const pane = box.querySelector('.ac-pane');
+    if (pane && pane.animate) pane.animate([{ opacity: 0, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  }
   function cmPost(m, kind) {
     const s = cmOf(m), p = kind === 'act' ? s.act : s.cls, reply = kind === 'reply', text = (reply ? p.replyDraft : p.draft).trim(); if (!text || p.posting) return;
     const parent = reply ? p.replyTo : '';
@@ -7139,7 +7152,7 @@ window.AveragesHelp = {
   const cmM = el => { const box = el.closest && el.closest('#awCm'); return box ? MATERIALS.find(x => x.id === box.dataset.aw) : null; };
   document.addEventListener('click', e => {
     const m = cmM(e.target); if (!m) return; const s = cmOf(m);
-    const tab = e.target.closest('[data-cmtab]'); if (tab) { s.tab = tab.dataset.cmtab; s[s.tab].seen = false; cmDraw(m); const b = $('awCm'); cmPill(b, false); const t = b.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); return; }
+    const tab = e.target.closest('[data-cmtab]'); if (tab) { cmSwitch(m, tab.dataset.cmtab); return; }
     const rp = e.target.closest('[data-cmreply]'); if (rp) { const p = s.cls; if (p.replyTo !== rp.dataset.cmreply) { p.replyTo = rp.dataset.cmreply; p.replyDraft = ''; } cmDraw(m); const t = $('awCm').querySelector('[data-cmpost="reply"] textarea'); if (t) t.focus(); return; }
     if (e.target.closest('[data-cmcancel]')) { s.cls.replyTo = ''; s.cls.replyDraft = ''; cmDraw(m); return; }
     const mo = e.target.closest('[data-cmmore]'); if (mo) { s.cls.open.add(mo.dataset.cmmore); cmDraw(m); return; }
@@ -7147,7 +7160,7 @@ window.AveragesHelp = {
   });
   document.addEventListener('keydown', e => {
     const m = cmM(e.target); if (!m) return;
-    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('[data-cmtab]')) { const s = cmOf(m), tabs = cmTabs(m, s); if (tabs.length < 2) return; e.preventDefault(); s.tab = tabs[(tabs.indexOf(s.tab) + 1) % tabs.length]; s[s.tab].seen = false; cmDraw(m); const t = $('awCm').querySelector('[aria-selected="true"]'); if (t) t.focus(); return; }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('[data-cmtab]')) { const s = cmOf(m), tabs = cmTabs(m, s); if (tabs.length < 2) return; e.preventDefault(); cmSwitch(m, tabs[(tabs.indexOf(s.tab) + 1) % tabs.length]); return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.tagName === 'TEXTAREA') { e.preventDefault(); cmPost(m, e.target.closest('form').dataset.cmpost); }
   });
   document.addEventListener('input', e => {
