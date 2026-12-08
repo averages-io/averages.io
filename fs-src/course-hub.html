@@ -6950,8 +6950,9 @@ window.AveragesHelp = {
     btn.insertAdjacentHTML('afterend', `<div class="aw-emenu" role="menu" aria-label="Edit ${esc(f.name)} in">${editApps(f).map(k => { const d = draftOf(am, f, k); return `<button class="aw-eopt" role="menuitem" data-awedit="${k}" data-awfile="${f.id}">${srcMark(k)}<span class="tx"><b>${d ? `Open your ${SOURCES[k].name} draft` : SOURCES[k].name}</b><small>${d ? 'You already made one' : k === 'drive' ? `A ${({ gdoc: 'Google Doc', gsheet: 'Google Sheet', gslides: 'Google Slides' })[EDIT_DRIVE[extOf(f.name)]]} copy` : 'A Canva design'}</small></span></button>`; }).join('')}</div>`);
     awMenu = { el: btn.nextElementSibling, btn }; btn.setAttribute('aria-expanded', 'true'); awMenu.el.querySelector('button').focus({ preventScroll: true });
   }
-  // Save to Canva: the picture goes to the student's Canva uploads, which then open in a new tab. The tab is opened
-  // inside the click (so it isn't blocked) and pointed there once the upload is done; on a failure it closes again.
+  // Save to Canva: the picture goes to the student's Canva, filed in an Averages.io folder (else left in their uploads),
+  // which then opens in a new tab. The tab is opened inside the click (so it isn't blocked) and pointed there once the
+  // upload is done; on a failure it closes again.
   // A Canva connection made before pictures could be saved lacks that permission: Canva's own sign-in asks again.
   const CANVA_UPLOADS = 'https://www.canva.com/folder/uploads';
   function awCanvaSave(btn) {
@@ -6969,8 +6970,9 @@ window.AveragesHelp = {
     };
     FST.canvaSave([Object.assign({}, f.f, { name: f.name })], ME.name).then(r => {
       if (!r.done) { fail(r.items[0] && r.items[0].error); return; }
-      done(); toast(`Saved ${f.name} to your Canva uploads.`);
-      if (tab) tab.location.href = CANVA_UPLOADS; else FSX.newTab(CANVA_UPLOADS);
+      const folder = r.items[0] && r.items[0].folder, where = folder ? `https://www.canva.com/folder/${encodeURIComponent(folder)}` : CANVA_UPLOADS;
+      done(); toast(folder ? `Saved ${f.name} to the Averages.io folder in your Canva.` : `Saved ${f.name} to your Canva uploads.`);
+      if (tab) tab.location.href = where; else FSX.newTab(where);
     }, e => fail(e && e.code));
   }
   function awEdit(btn) {

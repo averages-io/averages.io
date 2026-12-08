@@ -308,8 +308,10 @@
       function one(f, again) {
         var body = f.revision ? { section: String(f.course), kind: 'submission', parent: String(f.assignment), revision: String(f.revision), file: String(f.id) }
           : { section: String(f.course), kind: f.kind === 'document' ? 'document' : 'assignment', parent: String(f.parent), file: String(f.id) };
-        return post('/canva/save', body).then(function () {
-          out.done++; out.items.push({ name: f.name, state: 'done' });
+        return post('/canva/save', body).then(function (j) {
+          // folder: the Averages.io folder in their Canva it was filed in (none when Canva wouldn't move it)
+          var folder = j && typeof j.folder === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(j.folder) ? j.folder : '';
+          out.done++; out.items.push({ name: f.name, state: 'done', folder: folder });
         }, function (err) {
           var code = (err && err.code) || 'canva_save_failed';
           if (code === 'canva_rate_limited' && !again) return wait(60000).then(function () { return one(f, true); });
