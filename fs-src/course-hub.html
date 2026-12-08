@@ -6905,7 +6905,8 @@ window.AveragesHelp = {
   // each attachment card redraws its own Edit (its assignment is the file's att)
   const editRedraw = () => awAttDraw();
   FST.ready().then(() => { if (FST.connected('drive')) { EDIT_LINKED.add('drive'); editRedraw(); } }).catch(() => {});
-  FSX.api('/canva/status').then(c => { if (c && c.connected) { EDIT_LINKED.add('canva'); editRedraw(); } }).catch(() => {});
+  let CANVA_PICS = 'off';   // Save to Canva for pictures: 'ready', or 'reconnect' when the connection lacks that permission
+  FSX.api('/canva/status').then(c => { if (c && c.connected) { CANVA_PICS = c.pictures || 'off'; EDIT_LINKED.add('canva'); editRedraw(); } }).catch(() => {});
   const EDITS = {}; // assignment id -> its drafts, newest first (Canva's and Google Drive's from our API; Drive's on this device in Incognito)
   const GKIND = { gdoc: 'application/vnd.google-apps.document', gsheet: 'application/vnd.google-apps.spreadsheet', gslides: 'application/vnd.google-apps.presentation' };
   const agoTxt = t => { if (!t) return 'Edited earlier'; const d = Math.round((NOW - t) / DAYMS); return d <= 0 ? 'Edited today' : d === 1 ? 'Edited yesterday' : d < 7 ? `Edited ${d} days ago` : `Edited ${FSD.fmt.shortDate(t)}`; };
@@ -6955,13 +6956,16 @@ window.AveragesHelp = {
   const CANVA_UPLOADS = 'https://www.canva.com/folder/uploads';
   function awCanvaSave(btn) {
     const f = mpGet(btn.dataset.awcsave); if (!f || !f.f || btn.getAttribute('aria-busy') === 'true') return;
+    if (CANVA_PICS === 'reconnect') { toast('Canva needs your OK to save pictures. Opening Canva to ask…', true); setTimeout(() => FST.connect('canva'), 1400); return; }
     const label = btn.querySelector('span:last-child'); btn.setAttribute('aria-busy', 'true'); label.textContent = 'Saving…';
     let tab = null; try { tab = window.open('about:blank', '_blank'); if (tab) tab.opener = null; } catch (e) { tab = null; }
     const done = () => { btn.removeAttribute('aria-busy'); label.textContent = 'Save to Canva'; };
     const fail = code => {
       done(); if (tab) tab.close();
       if (code === 'canva_reconnect_needed' || code === 'canva_missing_permission') { toast('Canva needs your OK to save pictures. Opening Canva to ask…', true); setTimeout(() => FST.connect('canva'), 1400); return; }
-      toast(FST.canvaMessage(code));
+      console.warn('Save to Canva failed:', code);
+      const SAVE_MSG = { canva_upload_failed: "Canva didn't take the picture. Try again in a moment.", canva_save_failed: "Couldn't save it to Canva. Try again in a moment.", canva_import_timeout: 'Canva is taking too long. Check your Canva uploads in a minute.', file_not_found: 'That file is no longer on the assignment.', schoology_error: "Couldn't get the file from Schoology. Try again in a moment." };
+      toast(SAVE_MSG[code] || FST.canvaMessage(code));
     };
     FST.canvaSave([Object.assign({}, f.f, { name: f.name })], ME.name).then(r => {
       if (!r.done) { fail(r.items[0] && r.items[0].error); return; }
