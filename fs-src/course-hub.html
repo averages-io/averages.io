@@ -1587,6 +1587,12 @@
   .ti-file.sent:hover, .ti-file.sent:focus-within { background: var(--panel); }
   .ti-done > svg.i { animation: tiPop .4s cubic-bezier(.34, 1.4, .64, 1) .2s backwards; }
   .ti-yay ~ .ti-done { display: none; }  /* the big check already says it */
+  /* submissions the teacher locked */
+  .aw-locked { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 16px; background: var(--inner); line-height: 1.5; }
+  .aw-locked > svg.i { width: 24px; height: 24px; color: var(--ink); }
+  .aw-locked b { display: block; font-size: 15px; font-weight: 800; color: var(--ink); }
+  .aw-locked small { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .ti-foot:empty { display: none; }
   .potato-mode :is(.ti-scrim, .ti-pop, .ti-row, .ti-drop, .ti-drop svg.i, .ti-add svg.i, .ti-pk, .ti-prog i, .ti-file, .ti-st, .ti-swap, .ti-foot .btn, .ti-yay, .ti-yay *, .ti-done svg, .ti-head .ktile, .ti-hl, .ti-x svg, .ti-close svg) { animation: none !important; transition: none !important; }
   .potato-mode .ti-foot .btn.primary.go::after { display: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -2210,6 +2216,8 @@
   .aw-fact.tl { background: color-mix(in srgb, #d9622b 12%, var(--panel)); color: #d9622b; }
   html[data-theme="dark"] .aw-fact.tl { background: color-mix(in srgb, #ff9466 12%, var(--panel)); color: #ff9466; }
   .aw-fact.ga { color: var(--good); } .aw-fact.gb { color: #7a5400; } .aw-fact.gc { color: var(--bad); }
+  .ag-lk { display: inline-flex; vertical-align: -2px; margin-left: 8px; color: var(--muted); }
+  .ag-lk svg.i { width: 14px; height: 14px; }
   .aw-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
   .aw-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .aw-h span { letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 700; }
@@ -2649,6 +2657,74 @@
   .ti-inline { display: flex; flex-direction: column; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); overflow: hidden; }
   .ti-inline .ti-main { overflow: visible; padding: 16px 20px; }
   .ti-inline .ti-foot { padding: 12px 16px; }
+  /* Comments box: under the instructions beside Your work, under Your work when the page is one column */
+  .aw-grid { grid-template-rows: auto 1fr; grid-template-areas: "main turn" "cm turn"; }
+  .aw-main { grid-area: main; } .aw-turn { grid-area: turn; } .aw-cm { grid-area: cm; }
+  @media (max-width: 1100px) { .aw-grid { grid-template-rows: none; grid-template-areas: "main" "turn" "cm"; } }
+  .aw-cm { --ac-line: color-mix(in srgb, var(--muted) 45%, var(--panel)); padding: 8px 16px 16px; border-radius: 18px; background: var(--field); box-shadow: 0 0 0 2px var(--inner); min-width: 0; }
+  .aw-cm[hidden] { display: none; }
+  .ac-one { margin: 8px 0 12px; }
+  .ac-tabs { position: relative; display: flex; padding: 4px; margin: 0 0 16px; border-radius: 14px; background: var(--panel); }
+  .ac-tabs button { position: relative; z-index: 1; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 800; color: var(--muted); transition: color .15s; }
+  .ac-tabs button:hover, .ac-tabs button[aria-selected="true"] { color: var(--ink); }
+  .ac-pill { position: absolute; top: 4px; left: 4px; height: 36px; border-radius: 10px; background: var(--inner); transition: transform .25s cubic-bezier(.2, .8, .2, 1), width .25s cubic-bezier(.2, .8, .2, 1); }
+  .ac-n { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--inner); color: var(--ink-2); font-size: 11px; letter-spacing: 0; }
+  .ac-tabs .ac-n { background: var(--field); }
+  .ac-list, .ac-thread ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ac-list { gap: 16px; max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
+  .ac-thread { display: flex; flex-direction: column; gap: 8px; }
+  .ac-c { display: flex; align-items: flex-start; gap: 12px; position: relative; }
+  .ac-c.t { flex-direction: row-reverse; }
+  .ac-ava { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: hsl(var(--h, 220) 45% 30%); color: hsl(var(--h, 220) 70% 88%); font-size: 11px; font-weight: 900; background-size: cover; background-position: center; }
+  html:not([data-theme="dark"]) .ac-ava:not(.tch) { background-color: hsl(var(--h, 220) 60% 88%); color: hsl(var(--h, 220) 60% 24%); }
+  .ac-ava.tch { border-radius: 10px; background-color: var(--c, var(--accent)); color: #ffffff; }
+  .ac-ava.photo { color: transparent; }
+  .ac-b { min-width: 0; flex: 1; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--inner); }
+  .ac-c.t .ac-b { border-radius: 14px 4px 14px 14px; background: color-mix(in srgb, var(--c, var(--accent)) 16%, var(--panel)); }
+  .ac-c.pending .ac-b { opacity: .7; }
+  .ac-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 8px; }
+  .ac-h b { font-size: 13px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+  .ac-h small, .ac-ev small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ac-b p { margin: 4px 0 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ac-reply { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0 -4px; padding: 4px; border-radius: 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .ac-reply:hover { color: var(--ink); background: var(--panel); }
+  .ac-reply svg.i, .ac-files svg.i { width: 14px; height: 14px; }
+  .ac-files { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+  .ac-files:hover { text-decoration: underline; }
+  /* replies: one line down from under the photo, curving only into the most recent reply (never into the reply box) */
+  .ac-replies { position: relative; padding-left: 44px !important; gap: 8px !important; }
+  .ac-replies > li { position: relative; }
+  .ac-replies .ac-ava { width: 28px; height: 28px; font-size: 10px; }
+  .ac-thread:has(.ac-replies > li.r, .ac-replies > .ac-more-wrap) > ol:first-child > li::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: -8px; border-left: 2px solid var(--ac-line); pointer-events: none; }
+  .ac-replies > li.r:has(~ li.r)::after, .ac-replies > .ac-more-wrap:has(~ li.r)::after { content: ""; position: absolute; left: -29px; top: -8px; bottom: -8px; border-left: 2px solid var(--ac-line); pointer-events: none; }
+  .ac-replies > li.r:not(:has(~ li.r))::before { content: ""; position: absolute; left: -29px; top: -8px; width: 22px; height: 24px; box-sizing: border-box; border-left: 2px solid var(--ac-line); border-bottom: 2px solid var(--ac-line); border-bottom-left-radius: 14px; pointer-events: none; }
+  .ac-more { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--panel); font-size: 13px; font-weight: 800; color: var(--ink-2); }
+  .ac-more:hover { background: var(--inner); color: var(--ink); }
+  .ac-compose form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel); }
+  .ac-to { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ac-to b { color: var(--ink-2); }
+  .ac-cf { display: flex; justify-content: flex-end; gap: 8px; }
+  .ac-ev { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .ac-ev .tx { display: flex; flex-direction: column; }
+  .ac-ev b { font-weight: 800; color: var(--ink); }
+  .ac-dot { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--good) 14%, var(--panel)); color: var(--good); }
+  .ac-dot svg.i { width: 16px; height: 16px; }
+  .ac-msg { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .ac-msg button { font-weight: 800; color: var(--accent); text-decoration: underline; }
+  .ac-load { display: flex; flex-direction: column; gap: 8px; }
+  .ac-post { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .aw-cm textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; padding: 8px 12px; border-radius: 12px; border: 0; box-shadow: inset 0 0 0 2px var(--inner); background: var(--field); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.45; }
+  .ac-compose textarea { min-height: 56px; border-radius: 10px; }
+  .aw-cm textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .aw-cm textarea:disabled { opacity: .6; }
+  .ac-pf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ac-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ac-note.bad { color: var(--bad); }
+  .aw-cm .btn.primary:disabled { background: var(--inner); color: var(--muted); }
+  .mp-vt h3 { display: flex; align-items: center; gap: 8px; }
+  .mp-lock { display: inline-grid; place-items: center; color: var(--muted); }
+  .mp-lock svg.i { width: 20px; height: 20px; }
+  .ti-foot .btn.locked { background: var(--inner); color: var(--muted); cursor: not-allowed; }
   @media (max-width: 1100px) { .aw-grid { grid-template-columns: minmax(0, 1fr); } .aw-desc { margin-bottom: 20px; } }
   @media (max-width: 560px) { .aw { padding: 0 12px 16px; } .aw-atts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
   .mp-work-h { display: flex; align-items: center; gap: 12px; }
@@ -3496,6 +3572,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   <symbol id="i-chart" viewBox="0 0 24 24" data-adj><g transform="translate(12.6 11.4) scale(1) translate(-12 -12)" style="stroke-width:2.2"><path d="M4 20V4"/><path d="M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/></g></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24" data-adj><g transform="translate(12 11.4) scale(1) translate(-12 -12)" style="stroke-width:2.2"><path d="M3 14h5l1.5 3h5l1.5-3h5"/><path d="M8 7.5H5.5L3 14v6h18v-6l-2.5-6.5H16"/><path d="M12 3v7"/><path d="M8.5 9h7L12 13.5Z" fill="currentColor" stroke="none"/></g></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 12 3 3 6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 14V5.5A1.5 1.5 0 0 1 4.5 4H8c2.4 0 2.1 2 4.4 2h6.1A1.5 1.5 0 0 1 20 7.5V9"/><path d="M3 19v-6a1.5 1.5 0 0 1 1.5-1.5H9c2.4 0 2.1-2 4.4-2h6.1A1.5 1.5 0 0 1 21 11v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19Z"/></symbol>
@@ -3906,7 +3983,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const dueAt = a ? a.dueAt : g.due || null, graded = g.graded && typeof g.score === 'number';
     const handouts = filesOf('assignment', String(id));
     const kind = a ? (a.kind === 'test' ? 'test' : 'assignment') : g.type === 'assessment' || /quiz|test|exam/i.test(title || g.title || '') ? 'test' : 'assignment';
-    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
+    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), locked: a ? !!a.locked : undefined, name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
       turned: a && a.turned ? a.turned : undefined, turnedAt: a && a.turnedAt ? a.turnedAt : 0, turnedLate: a && a.turned ? !!a.turnedLate : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
@@ -5262,7 +5339,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fileIco = (n, size = 38) => window.AveragesFileIcons ? AveragesFileIcons.html(n, { size }) : ico('doc');
   const tiList = () => {
     const a = MATERIALS.filter(m => m.kind === 'assignment' && !m.disc && !m.outside && !m.noDrop); // discussions and outside-tool work aren't turned in here
-    return [a.filter(toTurnIn).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // graded work leaves both lists, unless the teacher marked it missing
+    return [a.filter(m => toTurnIn(m) && !m.locked).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // graded work leaves both lists, unless the teacher marked it missing
   };
   function tiRow(m) {
     const sub = m.turned ? `Turned in ${esc(m.turned)}` : m.due < 0 ? `Missing · was due ${esc(m.dueTxt.split(' · ')[0])}` : m.dueTxt ? `Due ${esc(m.dueTxt.split(' · ')[0])}` : 'No due date';
@@ -5270,7 +5347,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const subUrl = (m, rev, file) => /^\d+$/.test(String(rev)) && /^\d+$/.test(String(file)) ? `${FSX.API}/data/submission-file?section=${encodeURIComponent(m.c)}&assignment=${encodeURIComponent(m.id)}&revision=${encodeURIComponent(rev)}&file=${encodeURIComponent(file)}` : '';
   const tiDone = m => !!m.turned && !(tiInline && m.again);
-  const tiVers = m => (m.prev || []).concat(m.turned ? [{ turned: m.turned, sent: m.sent, answerSent: m.answerSent, note: m.note, sentLog: m.sentLog }] : []);
+  // every version, oldest first; the newest carries the student's own note and the teacher's grade comment
+  const tiVers = m => {
+    const at = (m.revAt || []).slice().reverse(), vs = (m.prev || []).concat(m.turned ? [{ turned: m.turned, sent: m.sent, answerSent: m.answerSent, note: m.myNote, tnote: m.tnote, sentLog: m.sentLog }] : []);
+    return vs.map((v, i) => v.note ? v : Object.assign({}, v, { note: noteAt(m, at[i]) }));
+  };
+  // the note sent with a version: Schoology keeps it as the student's own submission comment, posted right after the turn-in
+  const noteAt = (m, t) => { const a = t && typeof CMS !== 'undefined' && CMS[m.id]; const c = a && a.act.list.find(x => x.mine && !x.pendingPost && +x.created >= t - 5000 && +x.created <= t + 120000); return c ? c.text : ''; };
   let awOpen = {}; // which versions are open, per assignment
   function awSubsHTML(m, older) {
     const vs = tiVers(m), n = vs.length, list = vs.map((v, i) => [v, i + 1]).reverse(); // older: shown under a new version, all closed
@@ -5287,6 +5370,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           ${(v.sent || []).length && !(v.sent.length === 1 && v.sent[0].write) ? `<div class="ti-files">${v.sent.map((f, i) => `<div class="ti-file avfi-host sent" style="--i:${i}"><div class="ti-file-top">${f.write ? `<span class="ti-wicon">${ico('text')}</span>` : fileIco(f.link ? 'link' : f.name)}<span class="tx"><b>${esc(f.name)}</b><small>${esc(f.size)}</small></span>${f.url ? `<span class="ti-sacts"><a class="btn sm" href="${esc(f.url)}&view=1" target="_blank" rel="noopener" aria-label="Open ${esc(f.name)}">Open</a><a class="btn sm" href="${esc(f.url)}" download aria-label="Download ${esc(f.name)}">${ico('dl')}</a></span>` : ''}</div></div>`).join('')}</div>` : ''}
           ${v.answerSent ? `<div class="ti-lbl">Your answer</div><div class="ti-note ti-ans">${v.answerSent}</div>` : ''}
           ${v.note ? `<div class="ti-lbl">Your note</div><p class="ti-note">${esc(v.note)}</p>` : ''}
+          ${v.tnote ? `<div class="ti-lbl">Teacher's note</div><p class="ti-note">${esc(v.tnote)}</p>` : ''}
           ${v.sentLog ? `<details class="aw-sentlog"><summary>${ico('list')}Details</summary><pre class="aw-log">${v.sentLog}</pre></details>` : ''}
         </div></div></section>`; }).join('')}</div>`;
   }
@@ -5303,7 +5387,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const vn = (m.prev || []).length + 1;
       return hero + head + (vn > 1 ? `<p class="ti-hint">You've turned this in ${vn} times. This is the latest. <button data-tipage>See every version</button></p>` : '') + `<div class="ti-lbl">What you turned in</div><div class="ti-files">${(m.sent || []).map((f, i) => `<div class="ti-file avfi-host sent" style="--i:${i}"><div class="ti-file-top">${f.write ? `<span class="ti-wicon">${ico('text')}</span>` : fileIco(f.link ? 'link' : f.name)}<span class="tx"><b>${esc(f.name)}</b><small>${esc(f.size)}</small></span></div></div>`).join('')}</div>
         ${m.answerSent ? `<div class="ti-lbl">Your answer</div><div class="ti-note ti-ans">${m.answerSent}</div>` : ''}
-        ${m.note ? `<div class="ti-lbl">Your note</div><p class="ti-note">${esc(m.note)}</p>` : ''}
+        ${m.myNote ? `<div class="ti-lbl">Your note</div><p class="ti-note">${esc(m.myNote)}</p>` : ''}
+        ${m.tnote ? `<div class="ti-lbl">Teacher's note</div><p class="ti-note">${esc(m.tnote)}</p>` : ''}
         ${m.got != null ? '' : `<div class="ti-done">${ico('ok')}<span>Turned in. ${TEACH()} hasn't graded it yet.</span></div>`}`;
     }
     const files = DRAFT[m.id] || [];
@@ -5323,13 +5408,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <label class="ti-lbl" for="tiNote">Note for ${TEACH()} <span>(optional)</span></label>
       <textarea id="tiNote" class="ti-ta" rows="2" placeholder="Anything ${TEACH()} should know">${esc(m.noteDraft || '')}</textarea>`;
   }
+  // Locked by the teacher with nothing turned in: what happened, instead of a drop box that can't be used
+  const tiLockedHTML = m => `<div class="aw-locked">${ico('lock')}<span><b>Submissions are locked</b><small>${TEACH()} locked this assignment, so Schoology isn't taking submissions.${m.due != null && m.due < 0 && m.got == null ? ' Ask them if you still need to turn it in.' : ''}</small></span></div>`;
   // ---------- Turn in on an assignment's page: the same steps as the popup, laid out for the extra room ----------
   // Upload files or Write an answer side by side, a wide drop box, the apps as tiles, and while it turns in,
   // a step bar (one segment per step, sized by how long it usually takes) with a log of what's being sent.
   function tiDetail() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
-    if (!tiInline) return tiDetailBase();
+    if (m.locked && !tiSending && m.again) m.again = false;   // locked while a new version was being started: back to what's turned in
+    if (!tiInline) return m.locked && !m.turned ? tiLockedHTML(m) : tiDetailBase();
     if (tiDone(m)) return tiDetailBase();
+    if (m.locked && !tiSending) return tiLockedHTML(m);
     if (tiSending) return awSendHTML(tiSending);
     const vn = tiVers(m).length + 1;
     const again = m.turned ? `<div class="aw-again"><span class="aw-vt" aria-hidden="true">V${vn}</span><span class="tx"><b>Turning in version ${vn}</b><small>${TEACH()} will see this one. Your past submissions stay below.</small></span></div>` : '';
@@ -5441,6 +5530,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return h.replace(/<button class="btn"[^>]*>(Cancel|Close)<\/button>/g, ''); };
   function tiFootAll() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
+    if (m.locked && !tiSending) return m.turned ? `<span class="note">${TEACH()} locked submissions, so Schoology isn't taking new versions.</span><button class="btn locked" disabled>${ico('lock')}Locked</button><button class="btn" data-ticlose>Close</button>` : '<button class="btn" data-ticlose>Close</button>';   // nothing turned in: the panel above already says it
     if (tiDone(m)) return `<span class="note">${m.got != null ? `It's graded, but you can still turn in a new version while Schoology takes them. ${TEACH()} sees the newest one and may grade it again.` : `You can turn in a new version. ${TEACH()} sees the newest one.`}</span>${true ? `<button class="btn${tiInline ? ' primary' : ''}" ${tiInline ? 'data-tiagain="1"' : 'data-tiagainpage'}>${ico('upload')}Turn in again</button>` : ''}<button class="btn" data-ticlose>Close</button>`;
     if (tiSending) return `<span class="note ti-stepnote" data-stepnote>${esc(tiSending.steps[0].label)}…</span>${stepsHTML(tiSending)}<button class="btn" disabled title="Can't cancel while it's being turned in">Cancel</button><button class="btn primary sending" disabled><span class="ti-spin" aria-hidden="true"></span>Turning in…</button>`;
     if (m.writing) { const w = wordCount(m.answer); return `<span class="note">${w ? `${w} ${w === 1 ? 'word' : 'words'} · turned in as a written answer` : 'Write something to turn it in'}</span><button class="btn" data-ticlose>Cancel</button><button class="btn primary" data-tisend${w ? '' : ' disabled'}>${ico('upload')}Turn in</button>`; }
@@ -5582,24 +5672,27 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (on) on.scrollIntoView({ block: 'nearest' });
     if (tiInline) awModePlace();
     if (tiInline && typeof awDraftsDraw === 'function') awDraftsDraw();
+    if (tiInline) cmMount(MATERIALS.find(x => x.id === tiSel));   // a version turned in shows in Submission activity
   }
   // The real assignment: its description and points, and what's been turned in (every version, newest last).
   function tiEnsure(m) {
     if (!m || m._loaded) return; m._loaded = 'loading';
     FST.load(m.c, m.id, m.disc).then(r => {
       m._loaded = 'yes'; const d = r.detail;
-      if (d) { if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
+      if (d) { if (d.submissions === 'closed' || d.submissions === 'open') m.locked = d.submissions === 'closed'; if (typeof d.comments === 'boolean') m.comments = d.comments; if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
       const revs = (r.revisions || []).filter(v => !v.draft), sentOf = v => (v.files || []).map(f => ({ name: f.name, size: FST.size(f.size) || 'File', url: subUrl(m, v.id, f.id) })).concat(v.text ? [{ name: 'Written answer', size: 'Text', write: true }] : []);
       const text = v => v.text ? esc(v.text).replace(/\n/g, '<br>') : undefined;
       if (revs.length && !m.justTurned) {
         const [last, ...older] = revs;
         Object.assign(m, { turned: last.when || 'earlier', sent: sentOf(last), answerSent: text(last), prev: older.reverse().map(v => ({ turned: v.when || 'earlier', sent: sentOf(v), answerSent: text(v) })) });
         // late: Schoology's own mark on the newest turn-in, or it came in after the due time
+        m.revAt = revs.map(v => v.created || 0);   // newest first, for Submission activity
         m.turnedAt = last.created || m.turnedAt || 0; m.turnedLate = !!(last.late || (last.created && m.dueAt && last.created > m.dueAt + 60000));
         if (MP.file === m.id) { const st = document.querySelector('#mpBox .mp-vstatus'); if (st) st.innerHTML = status(m, 'lg'); const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); }
       }
       if (ti && !tiSending) tiRender();
       if (MP.file === m.id && $('awDesc')) $('awDesc').innerHTML = awDescHTML(m);
+      if (MP.file === m.id) { const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); const h3 = document.querySelector('#mpBox .mp-vt h3'); if (h3) h3.innerHTML = mpTitle(m); cmMount(m); }
     }).catch(() => { m._loaded = 'failed'; });
   }
   function tiAdd(list) {
@@ -5704,9 +5797,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           FSX.refresh();
           tiSending = false; if (ti) { ti.classList.remove('busy'); ti.querySelector('.ti-main').classList.remove('sending'); }
           m.again = false; m.turnedClock = new Date().toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' }); awOpen[id] = new Set([(m.prev || []).length + 1]); delete awOpen[id + ':again']; m.noteDraft = '';
-          if (m.writing) { const w = wordCount(m.answer); Object.assign(m, { turned: 'just now', justTurned: true, writing: false, answerSent: m.answer, note, sent: [{ name: 'Written answer', size: `${w} ${w === 1 ? 'word' : 'words'}`, write: true }] }); }
+          if (m.writing) { const w = wordCount(m.answer); Object.assign(m, { turned: 'just now', justTurned: true, writing: false, answerSent: m.answer, note, myNote: note, sent: [{ name: 'Written answer', size: `${w} ${w === 1 ? 'word' : 'words'}`, write: true }] }); }
           else {
-            Object.assign(m, { turned: 'just now', justTurned: true, sent: DRAFT[id].map(f => ({ name: shownName(f), size: shownSub(f), link: f.src !== 'local' && f.mode === 'link' })), note });
+            Object.assign(m, { turned: 'just now', justTurned: true, sent: DRAFT[id].map(f => ({ name: shownName(f), size: shownSub(f), link: f.src !== 'local' && f.mode === 'link' })), note, myNote: note });
             const used = DRAFT[id].filter(f => f.src !== 'local'), ds = EDITS[id] || [];
             const gone = ds.filter(d => used.some(f => f.src === d.src && ((d.designId && f.designId === d.designId) || (d.fileId && f.id === d.fileId) || f.name === d.name)));
             if (gone.length) {
@@ -6447,9 +6540,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // one after another, each saying "Downloading <name>…" until it's here
   const mpDownload = list => list.filter(x => x.f).reduce((p, x) => p.then(() => dlFile(FSX.fileUrl(x.f), x.name)), Promise.resolve());
   // The viewer: a header with the item's icon, name and actions, then the item itself on a stage tinted with the class color
+  // the viewer's title: a lock before it when the teacher locked submissions
+  const mpTitle = m => `${m.kind === 'assignment' && m.locked ? `<span class="mp-lock" role="img" aria-label="Locked" title="Submissions are locked">${ico('lock')}</span>` : ''}${esc(m.name)}`;
   function mpVHead(m, meta, extra) {
     const lead = m.kind === 'file' ? fileIco(m.name, 48) : m.kind === 'link' ? fileIco(linkIco(m), 48) : tile(m);
-    return `<div class="mp-vh"><span class="mp-vlead">${lead}</span><div class="mp-vt"><h3>${esc(m.name)}</h3><small>${meta}</small></div>${extra || ''}
+    return `<div class="mp-vh"><span class="mp-vlead">${lead}</span><div class="mp-vt"><h3>${mpTitle(m)}</h3><small>${meta}</small></div>${extra || ''}
       <div class="mp-vacts">${m.kind === 'file' ? `<button class="btn" data-mpact="dl1">${ico('dl')}<span class="lbl">Download</span></button>` : ''}<button class="ibtn" data-mpact="copy" aria-label="Copy link" data-tip="Copy link">${ico('copy')}</button><button class="ibtn" data-mpact="sgy" aria-label="Open in Schoology" data-tip="Open in Schoology">${ico('up')}</button></div></div>`;
   }
   function mpViewHTML(m) {
@@ -6475,11 +6570,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <div class="aw-grid">
         <section class="aw-main">
           <div id="awDesc">${awDescHTML(m)}</div>
-          ${m.tnote ? `<h4 class="aw-h">${esc(ME.teacher || 'Your teacher')}'s comment</h4><div class="aw-tnote">${ico('msg')}<p>${esc(m.tnote)}</p></div>` : ''}
+          ${m.tnote && !(FSD.canTurnIn(m) && m.turned) ? `<h4 class="aw-h">${esc(ME.teacher || 'Your teacher')}'s comment</h4><div class="aw-tnote">${ico('msg')}<p>${esc(m.tnote)}</p></div>` : ''}
           ${atts.length ? `<h4 class="aw-h">From ${esc(ME.teacher || 'your teacher')} <span>${plural(atts.length, 'file')}</span></h4>
           <div class="aw-atts">${atts.map(f => `<div class="aw-att avfi-host"><button class="aw-open" data-mpgo="${f.id}" aria-label="Open ${esc(f.name)}"><span class="aw-thumb" aria-hidden="true">${mpPaper(f)}</span><span class="aw-an">${fileIco(f.name, 24)}<span class="tx"><b>${esc(f.name)}</b><small>${mpKind(f)} · ${esc(f.size)}</small></span></span></button>${FSD.canTurnIn(m) ? awEditBtn(m, f) : ''}</div>`).join('')}</div>` : ''}
         </section>
         ${work}
+        ${m.kind === 'assignment' && !m.disc ? `<section class="aw-cm" id="awCm" data-aw="${m.id}" aria-label="Comments" hidden></section>` : ''}
       </div></div>`;
   }
 
@@ -6814,8 +6910,11 @@ window.AveragesHelp = {
   }
   const D_KIND_NAME = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides', design: 'Canva design' };
   const draftOf = (m, f, k) => (EDITS[m.id] || []).find(d => d.src === k && (d.from === f.id || d.from === (f.f && f.f.id) || d.fromName === f.name));
+  // a picture can't become a Canva design (Canva refuses the import), so it's saved to the student's Canva uploads instead
+  const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'heic'];
   function awEditBtn(m, f) {
     const apps = editApps(f); if (!apps.length) return '';
+    if (IMG_EXT.includes(extOf(f.name)) && apps.includes('canva')) return `<button class="aw-edit" data-awcsave="${f.id}">${srcMark('canva')}<span>Save to Canva</span></button>`;
     if (apps.length === 1) { const k = apps[0], d = draftOf(m, f, k); return `<button class="aw-edit" data-awedit="${k}" data-awfile="${f.id}">${srcMark(k)}<span>${d ? 'Open your draft' : `Edit in ${SOURCES[k].name}`}</span></button>`; }
     // Settings › Open Word, PowerPoint and Excel files in: that app first (Canva unless another is picked), the rest in the menu
     const pref = (() => { try { const v = localStorage.getItem('averages_default_editor'); return v === 'gdrive' ? 'drive' : v === 'onedrive' ? 'onedrive' : 'canva'; } catch (_) { return 'canva'; } })();
@@ -6842,6 +6941,14 @@ window.AveragesHelp = {
     btn.insertAdjacentHTML('afterend', `<div class="aw-emenu" role="menu" aria-label="Edit ${esc(f.name)} in">${editApps(f).map(k => { const d = draftOf(am, f, k); return `<button class="aw-eopt" role="menuitem" data-awedit="${k}" data-awfile="${f.id}">${srcMark(k)}<span class="tx"><b>${d ? `Open your ${SOURCES[k].name} draft` : SOURCES[k].name}</b><small>${d ? 'You already made one' : k === 'drive' ? `A ${({ gdoc: 'Google Doc', gsheet: 'Google Sheet', gslides: 'Google Slides' })[EDIT_DRIVE[extOf(f.name)]]} copy` : 'A Canva design'}</small></span></button>`; }).join('')}</div>`);
     awMenu = { el: btn.nextElementSibling, btn }; btn.setAttribute('aria-expanded', 'true'); awMenu.el.querySelector('button').focus({ preventScroll: true });
   }
+  function awCanvaSave(btn) {
+    const f = mpGet(btn.dataset.awcsave); if (!f || !f.f || btn.getAttribute('aria-busy') === 'true') return;
+    const label = btn.querySelector('span:last-child'); btn.setAttribute('aria-busy', 'true'); label.textContent = 'Saving…';
+    const done = () => { btn.removeAttribute('aria-busy'); label.textContent = 'Save to Canva'; };
+    FST.canvaSave([Object.assign({}, f.f, { name: f.name })], ME.name).then(r => {
+      done(); toast(r.done ? `Saved ${f.name} to your Canva uploads.` : FST.canvaMessage(r.items[0] && r.items[0].error));
+    }, e => { done(); toast(FST.canvaMessage(e && e.code)); });
+  }
   function awEdit(btn) {
     const f = mpGet(btn.dataset.awfile), m = f && MATERIALS.find(x => x.id === f.att), k = btn.dataset.awedit; if (!m || !f.f) return;
     const card = btn.closest('.aw-att'), main = card && card.querySelector('.aw-edit'); awMenuClose();
@@ -6866,6 +6973,7 @@ window.AveragesHelp = {
     if (awMenu && !e.target.closest('.aw-emenu') && !e.target.closest('[data-awemenu]')) awMenuClose();
     const mb = e.target.closest('[data-awemenu]'); if (mb) { const was = awMenu && awMenu.btn === mb; awMenuClose(); if (!was) awMenuOpen(mb); return; }
     const ed = e.target.closest('[data-awedit]'); if (ed) { awEdit(ed); return; }
+    const cs = e.target.closest('[data-awcsave]'); if (cs) { awCanvaSave(cs); return; }
     const box = e.target.closest('#awDrafts'); if (!box) return;
     const m = MATERIALS.find(x => x.id === box.dataset.aw), list = EDITS[m.id] || [], pick = a => list.find(d => d.id === (e.target.closest(`[data-${a}]`) || {}).dataset?.[a]);
     let d;
@@ -6888,6 +6996,139 @@ window.AveragesHelp = {
 
   const awDescHTML = m => m.desc ? `<h4 class="aw-h">Instructions</h4><p class="aw-desc">${esc(m.desc)}</p>` : m._loaded === 'loading' ? `<p class="aw-desc">Loading the instructions…</p>` : '';
   // the key facts as a row of chips under the title
+  // ---------- Comments box beside an assignment: Class comments (everyone in the class sees them, one level of
+  // replies) and Submission activity (each version turned in, and the comments only the student and teacher see).
+  // Under the instructions when the page is wide, under Your work when it's one column.
+  const CMS = {};   // per assignment: { tab, cls: {...}, act: {...} }
+  const cmZone = () => { try { return (window.averagesTimeZone && window.averagesTimeZone()) || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+  // two letters: first and last name ("Ms. Rivera" keeps its title's letter: MR)
+  const cmIni = n => { let w = String(n || '').split(/\s+/).filter(Boolean); if (w.length > 2 && /^(dr|mr|mrs|ms|mx|sra|sr)\.?$/i.test(w[0])) w = w.slice(1); return (w.length > 1 ? [w[0], w[w.length - 1]] : w).map(x => [...x][0] || '').join('').toUpperCase() || '?'; };
+  const cmHue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+  const cmPane = () => ({ st: 'idle', list: [], people: {}, draft: '', posting: false, err: '' });
+  const cmOf = m => CMS[m.id] || (CMS[m.id] = { tab: 'cls', cls: Object.assign(cmPane(), { replyTo: '', replyDraft: '', open: new Set() }), act: cmPane() });
+  const cmHasCls = m => m.comments !== false;   // Schoology's allow_discussion; unknown until the assignment loads: assume on
+  const cmHasAct = (m, s) => FSD.canTurnIn(m) && (!!m.turned || s.act.list.length > 0);
+  const cmTeacher = (c, who) => !c.mine && ((ME.teacherIds || []).map(String).includes(String(c.uid)) || (!!who.name && !!ME.teacher && who.name.toLowerCase() === String(ME.teacher).toLowerCase()));
+  const cmWho = (pane, c) => c.mine ? { name: 'You' } : (pane.people[c.uid] || { name: '' });
+  function cmAva(c, who, tch) {
+    if (c.mine) return `<span class="ac-ava${PROFILE.photo ? ' photo' : ''}" style="--h:220;${PROFILE.photo ? `background-image:url('${PROFILE.photo}')` : ''}" aria-hidden="true">${esc(cmIni(PROFILE.name))}</span>`;
+    const p = who.photo && /^https:\/\//.test(who.photo) ? who.photo : '';
+    if (p) return `<span class="ac-ava photo${tch ? ' tch' : ''}" style="background-image:url(&quot;${esc(p)}&quot;)" aria-hidden="true"></span>`;
+    return tch ? `<span class="ac-ava tch" style="--c:${tchCol(who.name)}" aria-hidden="true">${esc(cmIni(who.name))}</span>` : `<span class="ac-ava" style="--h:${cmHue(who.name || c.uid)}" aria-hidden="true">${esc(cmIni(who.name))}</span>`;
+  }
+  // one comment: the teacher's sit on the right
+  function cmRow(c, who, tch, opts = {}) {
+    const name = c.mine ? 'You' : who.name || (tch ? TNAME.replace(/^your teacher$/, 'Your teacher') : 'Classmate');
+    const when = c.pendingPost ? 'Posting…' : c.pending ? 'Waiting for approval' : esc(c.when || '');
+    const files = +c.files > 0 ? `<a class="ac-files" href="${esc(opts.sgy || '#')}" target="_blank" rel="noopener">${ico('doc')}${plural(+c.files, 'file')} attached · Open on Schoology</a>` : '';
+    return `<li class="ac-c${tch ? ' t' : ''}${opts.r ? ' r' : ''}${c.pendingPost || c.pending ? ' pending' : ''}">${cmAva(c, who, tch)}<div class="ac-b"><div class="ac-h"><b>${esc(name)}</b><small>${when}</small></div>${c.text ? `<p>${esc(c.text)}</p>` : ''}${files}${opts.reply ? `<button class="ac-reply" type="button" data-cmreply="${esc(opts.reply)}">${ico('msg')}Reply</button>` : ''}</div></li>`;
+  }
+  const cmBox = (kind, pane, note) => `<form class="ac-post" data-cmpost="${kind}"><textarea rows="2" maxlength="1000" placeholder="Write a comment" aria-label="Write a comment"${pane.st === 'ok' || pane.st === 'err' ? '' : ' disabled'}>${esc(pane.draft)}</textarea>
+    <div class="ac-pf"><small class="ac-note${pane.err ? ' bad' : ''}" role="status">${pane.err ? esc(pane.err) : note}</small><button class="btn primary sm" type="submit"${pane.posting || !pane.draft.trim() ? ' disabled' : ''}>${pane.posting ? 'Posting…' : 'Post'}</button></div></form>`;
+  const cmState = (pane, none) => pane.st === 'loading' && !pane.list.length ? `<li class="ac-load" aria-hidden="true"><span class="skel-bar" style="width:70%;height:12px"></span><span class="skel-bar" style="width:45%;height:12px"></span></li>`
+    : pane.st === 'err' && !pane.list.length ? `<li class="ac-msg">Couldn't load these. <button type="button" data-cmretry>Try again</button></li>`
+    : pane.st === 'ok' && !pane.list.length ? `<li class="ac-msg">${none}</li>` : '';
+  function cmClassHTML(m, s) {
+    const p = s.cls, tops = p.list.filter(c => !c.parent), kids = id => p.list.filter(c => c.parent === id);
+    const threads = tops.map(t => {
+      const tw = cmWho(p, t), rs = kids(t.id), fold = rs.length > 3 && !p.open.has(t.id), shown = fold ? rs.slice(-2) : rs;
+      const more = fold ? `<li class="ac-more-wrap"><button class="ac-more" type="button" data-cmmore="${esc(t.id)}">Show ${plural(rs.length - 2, 'earlier reply').replace('replys', 'replies')}</button></li>` : '';
+      const replying = p.replyTo === t.id, toName = t.mine ? 'your comment' : tw.name || 'this comment';
+      const box = replying ? `<li class="ac-compose"><form data-cmpost="reply"><div class="ac-to">Replying to <b>${esc(toName)}</b></div><textarea rows="2" maxlength="1000" placeholder="Write a reply" aria-label="Write a reply">${esc(p.replyDraft)}</textarea><div class="ac-cf"><button class="btn sm" type="button" data-cmcancel>Cancel</button><button class="btn primary sm" type="submit"${p.posting || !p.replyDraft.trim() ? ' disabled' : ''}>${p.posting ? 'Posting…' : 'Reply'}</button></div></form></li>` : '';
+      const rows = shown.map(r => { const w = cmWho(p, r); return cmRow(r, w, cmTeacher(r, w), { r: true }); }).join('');
+      return `<li class="ac-thread"><ol>${cmRow(t, tw, cmTeacher(t, tw), { reply: t.pendingPost ? '' : t.id })}</ol>${more || rows || box ? `<ol class="ac-replies">${more}${rows}${box}</ol>` : ''}</li>`;
+    }).join('');
+    return `<ol class="ac-list">${threads}${cmState(p, 'No comments yet. Ask the class or your teacher a question here.')}</ol>${cmBox('cls', p, `Everyone in ${esc(ME.name || 'this class')} can see these.`)}`;
+  }
+  function cmActHTML(m, s) {
+    const p = s.act, vs = tiVers(m), at = (m.revAt || []).slice().reverse(), n = vs.length;
+    const lastAt = m.turned === 'just now' ? (m.justAt || (m.justAt = Date.now())) : m.turnedAt || 0;
+    const items = vs.map((v, i) => ({ v: true, k: i + 1, at: at[i] || (i === n - 1 ? lastAt : 0), turned: v.turned, late: i === n - 1 && lateOf(m) === true }))
+      .concat(p.list.map(c => ({ c, at: +c.created || 0 }))).map((x, i) => Object.assign(x, { i })).sort((x, y) => (x.at || Infinity) - (y.at || Infinity) || x.i - y.i);
+    const rows = items.map(x => x.v ? `<li class="ac-ev"><span class="ac-dot" aria-hidden="true">${ico('upload')}</span><span class="tx"><b>Version ${x.k} turned in</b><small>${esc(x.turned || '')}${x.late ? ' · Late' : ''}</small></span></li>`
+      : (() => { const w = cmWho(p, x.c); return cmRow(x.c, w, !x.c.mine, { sgy: m.sgy }); })()).join('');
+    return `<ol class="ac-list">${rows}${cmState(p, 'No comments on your submission yet.')}</ol>${cmBox('act', p, `Only you and ${TEACH()} can see these.`)}`;
+  }
+  function cmLoad(m, which, force) {
+    const s = cmOf(m), p = s[which];
+    if (which === 'act') { const vn = tiVers(m).length; if (!m.turned || (!force && p.st !== 'idle' && !(p.st === 'ok' && p.vn !== vn))) return; p.vn = vn; }   // a new version: read again (its note is a comment)
+    else if (!force && p.st !== 'idle') return;
+    p.st = 'loading'; cmDraw(m);
+    const z = cmZone(), q = which === 'cls' ? `/comments/assignment?section=${encodeURIComponent(m.c)}&id=${encodeURIComponent(m.id)}` : `/submit/comments?section=${encodeURIComponent(m.c)}&assignment=${encodeURIComponent(m.id)}`;
+    FSX.api(q + (z ? '&tz=' + encodeURIComponent(z) : ''))
+      .then(j => { p.st = 'ok'; p.list = (Array.isArray(j.comments) ? j.comments : []).filter(c => c && c.id); p.people = j.people && typeof j.people === 'object' ? j.people : {};
+          if (which === 'act' && ti && !tiSending && tiSel === m.id && p.list.some(c => c.mine)) tiRender(); },   // notes sent with versions come from these
+        e => { p.st = e && /not_available_in_demo|not_on_classroom|turn_in_on_classroom/.test(String(e.message)) ? 'off' : 'err'; })   // the demo and Classroom have neither
+      .then(() => cmDraw(m));
+  }
+  // what the box shows now: its tabs, or nothing
+  function cmTabs(m, s) { return [cmHasCls(m) && s.cls.st !== 'off' ? 'cls' : '', cmHasAct(m, s) && s.act.st !== 'off' ? 'act' : ''].filter(Boolean); }
+  function cmMount(m) {
+    const box = $('awCm'); if (!box || !m || box.dataset.aw !== m.id) return;
+    if (cmHasCls(m)) cmLoad(m, 'cls');
+    if (FSD.canTurnIn(m)) cmLoad(m, 'act');
+    cmDraw(m);
+  }
+  function cmDraw(m, toEnd) {
+    const box = $('awCm'); if (!box || !m || box.dataset.aw !== m.id) return;
+    const s = cmOf(m), tabs = cmTabs(m, s);
+    box.hidden = !tabs.length; if (!tabs.length) return;
+    if (!tabs.includes(s.tab)) s.tab = tabs[0];
+    const ae = document.activeElement, focus = ae && box.contains(ae) && ae.tagName === 'TEXTAREA' ? [ae.closest('form').dataset.cmpost, ae.selectionStart, ae.selectionEnd] : null;
+    const count = k => k === 'cls' ? s.cls.list.length : s.act.list.length;
+    const label = { cls: 'Class comments', act: 'Submission activity' };
+    const head = tabs.length > 1
+      ? `<div class="ac-tabs" role="tablist" aria-label="Comments"><span class="ac-pill" aria-hidden="true"></span>${tabs.map(k => `<button type="button" role="tab" id="cmTab_${k}" aria-selected="${s.tab === k}" aria-controls="cmPane" tabindex="${s.tab === k ? 0 : -1}" data-cmtab="${k}">${label[k]}${count(k) ? ` <span class="ac-n">${count(k)}</span>` : ''}</button>`).join('')}</div>`
+      : `<h4 class="aw-h ac-one">${label[tabs[0]]}${count(tabs[0]) ? ` <span class="ac-n">${count(tabs[0])}</span>` : ''}</h4>`;
+    box.innerHTML = head + `<div class="ac-pane" id="cmPane"${tabs.length > 1 ? ` role="tabpanel" aria-labelledby="cmTab_${s.tab}"` : ''}>${s.tab === 'cls' ? cmClassHTML(m, s) : cmActHTML(m, s)}</div>`;
+    cmPill(box, false);
+    if (toEnd) { const l = box.querySelector('.ac-list'); if (l) l.scrollTop = l.scrollHeight; }
+    if (focus) { const t = box.querySelector(`[data-cmpost="${focus[0]}"] textarea`); if (t && !t.disabled) { t.focus({ preventScroll: true }); try { t.setSelectionRange(focus[1], focus[2]); } catch (e) { /* fine */ } } }
+  }
+  function cmPill(box, animate) {
+    const pill = box.querySelector('.ac-pill'), on = box.querySelector('.ac-tabs [aria-selected="true"]'); if (!pill || !on) return;
+    if (!animate) pill.style.transition = 'none';
+    pill.style.width = on.offsetWidth + 'px'; pill.style.transform = `translateX(${on.offsetLeft - 4}px)`;
+    if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
+  }
+  function cmPost(m, kind) {
+    const s = cmOf(m), p = kind === 'act' ? s.act : s.cls, reply = kind === 'reply', text = (reply ? p.replyDraft : p.draft).trim(); if (!text || p.posting) return;
+    const parent = reply ? p.replyTo : '';
+    const mine = { id: 'p' + Date.now(), uid: '', mine: true, parent, created: Date.now(), when: '', text, pendingPost: true };
+    p.posting = true; p.err = ''; p.list.push(mine); if (parent) p.open.add(parent); cmDraw(m, !reply);
+    const z = cmZone(), tz = z ? '?tz=' + encodeURIComponent(z) : '';
+    const call = kind === 'act' ? FSX.api('/submit/comment' + tz, { method: 'POST', json: { section: m.c, assignment: m.id, text } })
+      : FSX.api('/comments/assignment' + tz, { method: 'POST', json: { section: m.c, id: m.id, text, ...(parent ? { parent } : {}) } });
+    call.then(j => { p.list[p.list.indexOf(mine)] = j && j.comment ? Object.assign({ parent }, j.comment) : Object.assign(mine, { pendingPost: false, when: 'Just now' }); if (reply) { p.replyDraft = ''; p.replyTo = ''; } else p.draft = ''; },
+      e => {
+        p.list.splice(p.list.indexOf(mine), 1);
+        const code = String(e && e.message || '');
+        p.err = code === 'comment_too_long' ? 'That comment is over 1000 characters.' : code === 'comment_not_allowed' || code === 'comments_not_allowed' ? "Schoology didn't take the comment. Comments may be off for this assignment." : "Couldn't post it. Check your connection and try again.";
+        if (reply) toast(p.err);
+      })
+      .then(() => { p.posting = false; cmDraw(m, !reply); });
+  }
+  const cmM = el => { const box = el.closest && el.closest('#awCm'); return box ? MATERIALS.find(x => x.id === box.dataset.aw) : null; };
+  document.addEventListener('click', e => {
+    const m = cmM(e.target); if (!m) return; const s = cmOf(m);
+    const tab = e.target.closest('[data-cmtab]'); if (tab) { s.tab = tab.dataset.cmtab; cmDraw(m); const b = $('awCm'); cmPill(b, false); const t = b.querySelector('[aria-selected="true"]'); if (t) t.focus({ preventScroll: true }); return; }
+    const rp = e.target.closest('[data-cmreply]'); if (rp) { const p = s.cls; if (p.replyTo !== rp.dataset.cmreply) { p.replyTo = rp.dataset.cmreply; p.replyDraft = ''; } cmDraw(m); const t = $('awCm').querySelector('[data-cmpost="reply"] textarea'); if (t) t.focus(); return; }
+    if (e.target.closest('[data-cmcancel]')) { s.cls.replyTo = ''; s.cls.replyDraft = ''; cmDraw(m); return; }
+    const mo = e.target.closest('[data-cmmore]'); if (mo) { s.cls.open.add(mo.dataset.cmmore); cmDraw(m); return; }
+    if (e.target.closest('[data-cmretry]')) { cmLoad(m, s.tab, true); return; }
+  });
+  document.addEventListener('keydown', e => {
+    const m = cmM(e.target); if (!m) return;
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('[data-cmtab]')) { const s = cmOf(m), tabs = cmTabs(m, s); if (tabs.length < 2) return; e.preventDefault(); s.tab = tabs[(tabs.indexOf(s.tab) + 1) % tabs.length]; cmDraw(m); const t = $('awCm').querySelector('[aria-selected="true"]'); if (t) t.focus(); return; }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.tagName === 'TEXTAREA') { e.preventDefault(); cmPost(m, e.target.closest('form').dataset.cmpost); }
+  });
+  document.addEventListener('input', e => {
+    const m = cmM(e.target); if (!m || e.target.tagName !== 'TEXTAREA') return; const s = cmOf(m), f = e.target.closest('form'), kind = f.dataset.cmpost;
+    const p = kind === 'act' ? s.act : s.cls; if (kind === 'reply') p.replyDraft = e.target.value; else p.draft = e.target.value;
+    if (p.err && kind !== 'reply') { p.err = ''; const n = f.querySelector('.ac-note'); if (n) { n.classList.remove('bad'); n.innerHTML = kind === 'act' ? `Only you and ${TEACH()} can see these.` : `Everyone in ${esc(ME.name || 'this class')} can see these.`; } }
+    const b = f.querySelector('[type="submit"]'); if (b) b.disabled = p.posting || !e.target.value.trim();
+  });
+  document.addEventListener('submit', e => { const m = cmM(e.target); if (!m) return; e.preventDefault(); cmPost(m, e.target.dataset.cmpost); });
   function awFacts(m) {
     const late = m.due != null && m.due < 0 && !m.turned && !m.excused && m.got == null, gp = m.got != null && m.pts ? m.got / m.pts * 100 : null;
     const chip = (k, v, cls = '') => `<span class="aw-fact${cls}"><small>${k}</small>${v}</span>`;
@@ -6959,7 +7200,7 @@ window.AveragesHelp = {
     if (!MP.showWork && MP.type === 'work') MP.type = 'all';
     $('mpTypes').querySelectorAll('[data-mptype]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.mptype === MP.type); b.hidden = b.dataset.mptype === 'work' && !MP.showWork; });
     $('mpBox').innerHTML = file ? mpViewHTML(file) : mpListHTML(); if (file) mpHydrate();
-    if (file && file.kind === 'assignment' && $('awTurn')) tiMount(file.id, $('awTurn'));
+    if (file && file.kind === 'assignment' && $('awTurn')) tiMount(file.id, $('awTurn')); if (file && file.kind === 'assignment') cmMount(file);
     mpPill($('mpTypes'), false); mpPill($('mpViews'), false); mpDetSync();
     if (anim && !calm()) {
       [...$('mpBox').querySelectorAll('.mp-row, .mp-vh, .mp-stage .mp-paper, .mp-work:not(.aw) > *, .aw-facts, .aw-main > *, .aw-turn, .mp-linkcard, .mp-empty, .mp-dl')].slice(0, 14).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 24, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
@@ -7201,10 +7442,10 @@ window.AveragesHelp = {
   const agPts = m => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts }) : `<span class="ag-pts">${m.got} pts</span>`) : `<span class="ag-pts">${m.pts ? m.pts + ' pts' : ''}</span>`;
   function agRow(m) {
     const st = agState(m), f = m.unit ? mpFolder(m.unit) : null;
-    const turn = FSD.canTurnIn(m) && (st === 'todo' || st === 'missing') ? `<button class="btn sm${st === 'missing' ? ' primary' : ''}" data-turnin="${m.id}">Turn in</button>` : '';
+    const turn = FSD.canTurnIn(m) && !m.locked && (st === 'todo' || st === 'missing') ? `<button class="btn sm${st === 'missing' ? ' primary' : ''}" data-turnin="${m.id}">Turn in</button>` : '';
     const sub = [m.dueTxt ? (st === 'missing' ? 'Missing · was due ' : st === 'todo' ? 'Due ' : 'Was due ') + m.dueTxt.split(' · ')[0] : 'No due date', m.got != null ? (m.pts ? `${letter(m.got / m.pts * 100)} · ${m.got} / ${m.pts}` : `${m.got} points`) : st === 'turned' ? 'Turned in' : null].filter(Boolean).join(' · ');
     return `<div class="ag-row" role="row" tabindex="0" data-agopen="${m.id}">
-      <span class="ag-n" role="cell">${tile(m)}<span class="ag-nt"><b>${esc(m.name)}</b><small>${kindL(m)}${m.cat ? ' · ' + esc(m.cat) : ''}${f ? ' · ' + esc(f.name) : ''}</small><small class="ag-sub">${esc(sub)}</small></span></span>
+      <span class="ag-n" role="cell">${tile(m)}<span class="ag-nt"><b>${esc(m.name)}${m.locked ? `<span class="ag-lk" role="img" aria-label="Submissions locked" title="Submissions locked">${ico('lock')}</span>` : ''}</b><small>${kindL(m)}${m.cat ? ' · ' + esc(m.cat) : ''}${f ? ' · ' + esc(f.name) : ''}</small><small class="ag-sub">${esc(sub)}</small></span></span>
       <span class="c-due" role="cell">${agDue(m)}</span><span class="c-st" role="cell">${agStatus(m)}</span><span class="c-pts" role="cell">${agPts(m)}</span>
       <span class="ag-act" role="cell">${turn}${false ? '' : `<button class="ibtn" data-agmore="${m.id}" aria-label="More for ${esc(m.name)}" aria-haspopup="menu">${ico('dots')}</button>`}</span></div>`;
   }
@@ -7842,6 +8083,7 @@ window.AveragesHelp = {
     MATERIALS.filter(m => m.kind === 'assignment' || m.kind === 'test').forEach(m => {
       const n = asgMat(m.id, m.name, m.unit, m.disc);
       FROM_SGY.forEach(k => { m[k] = n[k]; });
+      if (n.locked !== undefined) m.locked = n.locked;   // the bundle only knows dated work; the assignment's own load says for the rest
       if (n.turned && !m.justTurned) { m.turned = n.turned; m.turnedAt = n.turnedAt || m.turnedAt; m.turnedLate = n.turnedLate; if (n.sent && !m.sent) m.sent = n.sent; }
     });
     [...new Set(ASG.map(a => a.id).concat(GB.flatMap(k => (k.assignments || []).map(a => String(a.id)))))].filter(id => !MATERIALS.some(m => m.id === id)).forEach(id => MATERIALS.push(asgMat(id, '', unitOfKey('assignment:' + id))));

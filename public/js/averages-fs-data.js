@@ -2235,7 +2235,7 @@
       // the teacher's Missing mark wins over the 0 Schoology records with it, as on Schoology's own To Do
       if (g.missing && !sub && !noDrop) st = 'missing';
       WORK_ALL.push({
-        id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox,
+        id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox, locked: !!base.locked && !base.noDropbox,
         dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[W(dueMs).getDay()] : '', time: dueMs != null ? timeOf(dueMs) : '',   // shown in the picked zone, not the label the API made
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
         marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)
