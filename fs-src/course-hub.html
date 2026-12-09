@@ -3971,7 +3971,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const dueAt = a ? a.dueAt : g.due || null, graded = g.graded && typeof g.score === 'number';
     const handouts = filesOf('assignment', String(id));
     const kind = a ? (a.kind === 'test' ? 'test' : 'assignment') : g.type === 'assessment' || /quiz|test|exam/i.test(title || g.title || '') ? 'test' : 'assignment';
-    return { id: String(id), c: ME.id, kind, disc, outside: !!(a && a.outside), noDrop: !!(a && a.noDrop), locked: a ? !!a.locked : undefined, name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
+    return { id: String(id), c: ME.id, kind, disc, outside: !!((a && a.outside) || g.outside), noDrop: !!((a && a.noDrop) || (g.noDropbox && !disc)), locked: a ? !!a.locked : g.locked ? true : undefined, name: (a && a.t) || g.title || title || 'Assignment', unit, desc: '', cat: catOf(id),
       pts: (a && a.pts) || (g.points > 0 ? g.points : null), dueAt, due: offOf(dueAt), dueTxt: dueTxtOf(dueAt),
       got: graded ? g.score : a && a.got != null ? a.got : undefined, gradedAt: g.gradedAt || 0, note: g.comment || (wk && wk.note) || '', tnote: g.comment || (wk && wk.note) || '',
       turned: a && a.turned ? a.turned : undefined, turnedAt: a && a.turnedAt ? a.turnedAt : 0, turnedLate: a && a.turned ? !!a.turnedLate : undefined, sent: a && a.sent ? a.sent : undefined, missing: !g.excused && !!(g.missing || (a && a.st === 'missing')),
@@ -5613,8 +5613,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function tiEnsure(m) {
     if (!m || m._loaded) return; m._loaded = 'loading';
     FST.load(m.c, m.id, m.disc).then(r => {
-      m._loaded = 'yes'; const d = r.detail;
-      if (d) { if (d.submissions === 'closed' || d.submissions === 'open') m.locked = d.submissions === 'closed'; if (typeof d.comments === 'boolean') m.comments = d.comments; if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
+      m._loaded = 'yes'; const d = r.detail, wasOpen = FSD.canTurnIn(m) && !m.locked;
+      // Schoology's own answer for this assignment: submissions off ('none'), locked ('closed') or open
+      if (d) { if (d.submissions === 'none') { m.noDrop = true; m.locked = false; } else if (d.submissions === 'closed' || d.submissions === 'open') { m.noDrop = false; m.locked = d.submissions === 'closed'; } if (typeof d.comments === 'boolean') m.comments = d.comments; if (d.description) m.desc = d.description; if (typeof d.maxPoints === 'number' && d.maxPoints > 0) m.pts = d.maxPoints; if (d.score && d.score.possible > 0) m.got = d.score.earned; }
       const revs = (r.revisions || []).filter(v => !v.draft), sentOf = v => (v.files || []).map(f => ({ name: f.name, size: FST.size(f.size) || 'File', url: subUrl(m, v.id, f.id) })).concat(v.text ? [{ name: 'Written answer', size: 'Text', write: true }] : []);
       const text = v => v.text ? esc(v.text).replace(/\n/g, '<br>') : undefined;
       if (revs.length && !m.justTurned) {
@@ -5628,6 +5629,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (ti && !tiSending) tiRender();
       if (MP.file === m.id && $('awDesc')) $('awDesc').innerHTML = awDescHTML(m);
       if (MP.file === m.id) { const fx = document.querySelector('#mpBox .aw-facts'); if (fx) fx.outerHTML = awFacts(m); const h3 = document.querySelector('#mpBox .mp-vt h3'); if (h3) h3.innerHTML = mpTitle(m); cmMount(m); }
+      // Schoology said it isn't taking turn-ins after all (submissions off or locked): the page drops its turn-in panel
+      if (wasOpen && !(FSD.canTurnIn(m) && !m.locked)) {
+        if (typeof MP !== 'undefined' && MP.file === m.id && mpTabOn()) { const y = $('scroller').scrollTop; mpRender(false); $('scroller').scrollTop = y; }
+        if (ti && !tiSending) tiRender();
+      }
     }).catch(() => { m._loaded = 'failed'; });
   }
   function tiAdd(list) {
