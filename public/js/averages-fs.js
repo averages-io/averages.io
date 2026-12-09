@@ -153,8 +153,9 @@
   function schoology() {
     var host = '';
     try { var s = (JSON.parse(get('averages_login_school') || 'null') || {}).schoology; host = s && s.domain || ''; } catch (e) { /* none saved */ }
-    host = String(host).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-    return 'https://' + (/^[a-z0-9.-]+\.schoology\.com$/i.test(host) ? host : 'app.schoology.com');
+    host = String(host).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    // any web address: some schools use their own (lms.lausd.net) instead of <name>.schoology.com
+    return 'https://' + (/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : 'app.schoology.com');
   }
   // Only the sign-in page's "In the app, this opens …" notes move you somewhere. Every other toast is just a toast:
   // words like "in Schoology" or "new message" in an ordinary message used to open Schoology or reload Messages.

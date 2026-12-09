@@ -1203,7 +1203,9 @@
     var host = '';
     try { var s = (JSON.parse(LS.getItem('averages_login_school') || 'null') || {}).schoology; host = s && s.domain || ''; } catch (e) { /* none saved */ }
     host = String(host).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-    return /^[a-z0-9.-]+\.schoology\.com$/i.test(host) ? host : 'app.schoology.com';
+    // any web address: most schools are <name>.schoology.com, but some use their own (lms.lausd.net). The sign-in
+    // page only ever saves an address the API accepts, so this check is only against a damaged value.
+    return /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : 'app.schoology.com';
   }
   // When each piece of graded work was turned in, and whether Schoology called it late: { 'course:assignment': { at, late } },
   // or { none: true } when nothing was turned in. It can't change once it's graded, so it's kept for this tab; asked 20 at a time.
