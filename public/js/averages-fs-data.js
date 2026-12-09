@@ -1708,9 +1708,13 @@
       }
       var me = window.FSD && window.FSD.me, old = (window.FSD && window.FSD.raw) || {}, plan = extrasPlan(), tz = zone(), P = {};
       // what counts as different: anything but when it was asked, and times only to the hour (answers carry times
-      // worked out when they're asked, so two answers seconds apart never match to the second)
+      // worked out when they're asked, so two answers seconds apart never match to the second). Labels worked out from
+      // the clock ("5m ago", the New and unread marks that run out after a day or two) change by themselves as time
+      // passes, and marks changed on this page (a conversation read) aren't news either: none of them count. A new
+      // message, grade or post still does, by its id, score or text.
       var norm = function (v) { try { return JSON.stringify(v, function (k, x) {
-        if (k === 'generatedAt') return undefined;
+        if (k === 'generatedAt' || k === 'unread' || k === 'isNew') return undefined;
+        if (typeof x === 'string' && /^(just now|\d+[mhd] ago)$/.test(x)) return '';
         if (typeof x === 'number' && x > 1e12 && x < 1e13) return Math.round(x / 36e5);
         if (typeof x === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(x)) return x.slice(0, 13);
         return x;
@@ -2294,20 +2298,22 @@
       var key = c + ':' + a.id; if (!C[c] || !a.id || seenW[key]) return; seenW[key] = true;
       var g = gbById[key] || {}, sub = subs[key], graded = g.graded && typeof g.score === 'number';
       if (g.excused && !graded && !sub) return;   // excused by the teacher (Schoology's exception 1): nothing to do
-      var type = base.type || g.type || 'assignment', outside = !!base.outside;   // the gradebook says when it's a graded discussion or a test
+      var type = base.type || g.type || 'assignment', outside = !!(base.outside || g.outside);   // the gradebook says when it's a graded discussion or a test
+      // submissions off or locked: from the due lists, or (work only in the gradebook) from the gradebook itself
+      var noDropbox = !!(base.noDropbox || g.noDropbox), lockedNow = !!(base.locked || g.locked) && !noDropbox;
       // posted: a discussion the student has replied in (Schoology's discussion replies), done the way
       // Schoology's own To Do counts it. A teacher's "missing" in the gradebook still wins.
       var tin = turnins[key];
       var done = !sub && (!!posted[key] || !!tin);
       // an assignment with no dropbox has nothing to turn in: Schoology's To Do never lists it as overdue, even with
       // the teacher's Missing mark, so neither do we (it shows once it has a grade)
-      var noDrop = !!base.noDropbox && type !== 'discussion';
+      var noDrop = noDropbox && type !== 'discussion';
       if (noDrop && !sub && !done && !(graded && !g.missing) && dueMs != null && dueMs < now) return;
       var st = graded ? 'graded' : sub || done ? 'turned' : dueMs != null && dueMs < now ? (outside ? 'due' : 'missing') : 'due';
       // the teacher's Missing mark wins over the 0 Schoology records with it, as on Schoology's own To Do
       if (g.missing && !sub && !noDrop) st = 'missing';
       WORK_ALL.push({
-        id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: !!base.noDropbox, locked: !!base.locked && !base.noDropbox,
+        id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: noDropbox, locked: lockedNow,
         dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[W(dueMs).getDay()] : '', time: dueMs != null ? timeOf(dueMs) : '',   // shown in the picked zone, not the label the API made
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
         marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)

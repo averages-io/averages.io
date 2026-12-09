@@ -2490,7 +2490,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const longWhen = off => off <= 6 ? new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' }) : off <= 13 ? 'next ' + new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' }) : new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long', month: 'short', day: 'numeric' });
   const toDue = a => ({ id: a.id, c: a.c, t: a.t, k: a.st === 'missing' ? 'late' : a.off === 0 ? 'today' : '', date: a.dueAt ? FSD.fmt.shortDate(a.dueAt) : '', day: a.day || '', time: a.time || '', pts: a.pts,
     off: a.off == null ? 99 : a.off, kind: a.kind === 'test' ? 'test' : undefined, canTurnIn: FSD.canTurnIn(a) && !a.locked, tag: a.off != null && a.off > 6 ? FSD.fmt.shortDate(a.dueAt) : '', long: a.off != null && a.off > 1 ? longWhen(a.off) : '', desc: '', a });
-  let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
+  // work with submissions turned off (not locked) has nothing to turn in: Home's Assignments leaves it out
+  let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
   const DONE = FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned }));
   // Newest graded work first (the gradebook), with the teacher's comment when there is one
   // a New sticker taken away here (resting on the row) stays away on this device, at that score; the bell keeps the grade
@@ -2851,7 +2852,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     FSD.CLASSES.forEach((x, i) => { const c = C[x.id]; if (!c) return; const look = { emoji: c.emoji, color: c.color }; Object.assign(c, homeClass(x, i), look); homeTrend(c); });
     const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
-    DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
+    DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
     put(DONE, FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned })));
     if ((ch.asg || []).length) loadDrafts(true);   // new or changed assignments: their drafts too
     put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
