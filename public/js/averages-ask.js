@@ -168,6 +168,7 @@
     '.ask-ub:hover,.ask-uw:focus-within .ask-ub{background:var(--inner)}',
     '.ask-ub:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}',
     '.ask-ub svg{transform:rotate(-90deg)}',
+    '.ask-ub svg.inf{transform:none;color:var(--accent)}',
     '.ask-ub .tk{stroke:var(--inner)}.ask-ub:hover .tk,.ask-uw:focus-within .ask-ub .tk{stroke:color-mix(in srgb,var(--ink) 18%,transparent)}',
     '.ask-ub .fl{stroke:var(--series,#3e64b0)}.ask-up .bar i{background:var(--series,#3e64b0)}',
     '.ask-uw.out .ask-ub .fl{stroke:var(--bad,#a12d28)}.ask-uw.out .ask-up .bar i{background:var(--bad,#a12d28)}',
@@ -192,7 +193,9 @@
   // ---------- today's allowance, in neurons (Workers AI's unit), as the last answer reported it ----------
   // kept on this device for Settings > A.I. Models > Ask A.I.: just the numbers and the day (UTC, when the API resets them)
   function fmtN(n) { n = Number(n) || 0; return n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString(); }
-  function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, who: who() })); showLeft(); }
+  function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, unlimited: !!nr.unlimited, who: who() })); showLeft(); }
+  // the Averages.io school has no daily limit (the API says so): an infinity sign instead of the ring
+  var INF = '<svg class="inf" width="18" height="14" viewBox="0 0 24 16" aria-hidden="true"><path d="M18.3 2.6c-2.6 0-4.2 1.9-6.3 4.6C9.9 4.5 8.3 2.6 5.7 2.6a5.4 5.4 0 0 0 0 10.8c2.6 0 4.2-1.9 6.3-4.6 2.1 2.7 3.7 4.6 6.3 4.6a5.4 5.4 0 0 0 0-10.8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
   // next to the send button (the window and the page): a ring of today's share used; hovering or focusing it shows the
   // daily limit, when it resets (midnight UTC, in the student's own time) and how many neurons are left
   var RING_C = 2 * Math.PI * 8;
@@ -214,6 +217,22 @@
     var d = usageToday();
     [].forEach.call(document.querySelectorAll('.ask-uw'), function (w) {
       if (!d) { w.hidden = true; return; }
+      var tip0 = w.querySelector('.ask-up'), btn0 = w.querySelector('.ask-ub'), ring = btn0.querySelector('svg:not(.inf)'), inf = btn0.querySelector('svg.inf');
+      if (!tip0.id) tip0.id = 'ask-up-' + (++upN);
+      if (d.unlimited) {
+        w.hidden = false; w.classList.remove('out'); w.classList.add('unl');
+        if (ring) ring.style.display = 'none';
+        if (!inf) btn0.insertAdjacentHTML('beforeend', INF);
+        btn0.setAttribute('aria-describedby', tip0.id);
+        btn0.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + t('no daily limit'));
+        tip0.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/IS/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
+          '<span class="r"><b>' + esc(t('No daily limit')) + '</b><span class="pc">&infin;</span></span>' +
+          '<span class="sm">' + esc(t('Your school has unlimited Ask A.I.')) + '</span>';
+        return;
+      }
+      w.classList.remove('unl');
+      if (inf) inf.remove();
+      if (ring) ring.style.display = '';
       var limit = Number(d.limit) || 0, left = Math.max(0, Number(d.left) || 0);
       var pct = typeof d.pct === 'number' ? d.pct : limit ? ((limit - left) / limit) * 100 : 0;
       pct = Math.max(0, Math.min(100, pct));
@@ -236,7 +255,7 @@
   function loadLeft() {
     if (!on()) return;
     fetch(API + '/ai/usage', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (u) { if (u && typeof u.left === 'number') saveDay(u); }).catch(function () { /* stays as it was */ });
+      .then(function (u) { if (u && (u.unlimited || typeof u.left === 'number')) saveDay(u); }).catch(function () { /* stays as it was */ });
   }
   function usageToday() {
     try { var d = JSON.parse(LS.get('averages_ask_day') || 'null'); if (d && d.day === new Date().toISOString().slice(0, 10) && d.who === who()) return d; } catch (e) { /* none */ }
@@ -512,7 +531,8 @@
         if (nr) saveDay(nr);
         var ft = document.createElement('div'); ft.className = 'ask-ft';
         ft.innerHTML = '<button type="button" class="ask-cp" aria-label="' + esc(t('Copy')) + '" title="' + esc(t('Copy')) + '">' + I_COPY + '</button>' +
-          (nr ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + Number(nr.left).toLocaleString() + ' ' + t('neurons left today')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + nr.pct + '% ' + t('of today\'s used')) + '</span>'
+          (nr && nr.unlimited ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + t('No daily limit')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + t('no daily limit')) + '</span>'
+            : nr ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + Number(nr.left).toLocaleString() + ' ' + t('neurons left today')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + nr.pct + '% ' + t('of today\'s used')) + '</span>'
             : used ? '<span title="' + esc(tokTip) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
           '<span class="ask-ago">' + esc(ago(at)) + '</span>';
         a.appendChild(ft);
