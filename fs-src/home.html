@@ -2537,16 +2537,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }); };
   build_FILES();
   function FSA_SIZE(b) { return !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
-  // Drafts started from an assignment page, for the work that's still due: Canva designs (GET /canva/drafts, one call
-  // per assignment, for the 8 due soonest) and Google Drive copies (one list for every assignment). Asked for while the
-  // Drafts card is showing, and again on each refresh.
+  // Drafts started from an assignment page, for work that's still to do (due, late, or with no due date): Canva designs
+  // (GET /canva/drafts, one call for every assignment) and Google Drive copies (one list for every assignment). Asked for
+  // while the Drafts card is showing, again on each refresh, and when a background check brings new assignments.
   const DRAFTS = [];
   let draftsAsked = false, draftsN = 0;
+  // the work a draft can belong to: everything not turned in or graded yet in this term, dated or not
+  const openWork = () => FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && FSX.term.has(a.c, a.id, a.st === 'missing') && FSD.canTurnIn(a) && !a.locked);
+  const draftFor = id => DUE.find(x => x.id === id) || (() => { const a = openWork().find(x => x.id === id); return a ? toDue(a) : null; })();
   const DRIVE_KIND = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' }, DRIVE_APP = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides' };
   function loadDrafts(again) {
     if (state.hidden.has('drafts') || (draftsAsked && !again)) return; draftsAsked = true;
-    const n = ++draftsN, due = DUE.filter(d => d.canTurnIn), ids = new Set(due.map(d => d.id));
-    const canva = Promise.all(due.slice(0, 8).map(d => FST.canvaDrafts(d.c, d.id).then(l => l.map(x => ({ id: 'c-' + x.designId, designId: String(x.designId), name: String(x.title || x.sourceName || 'Canva design'), app: 'Canva', icon: 'canva', due: d.id, t: Number(x.updatedAt) || 0 })))));
+    const n = ++draftsN, due = openWork(), ids = new Set(due.map(d => String(d.id)));
+    const row = (x, id) => ({ id: 'c-' + x.designId, designId: String(x.designId), name: String(x.title || x.sourceName || 'Canva design'), app: 'Canva', icon: 'canva', due: id, t: Number(x.updatedAt) || 0 });
+    // one call for every draft; an API from before that answers bad_request, and then it's one call per assignment (the 8 due soonest)
+    const canva = FST.canvaAllDrafts().then(l => [l.filter(x => ids.has(String(x.assignment))).map(x => row(x, String(x.assignment)))], e => e && e.code === 'bad_request'
+      ? Promise.all(due.filter(a => a.dueAt && a.dueAt >= Date.now()).sort((x, y) => x.dueAt - y.dueAt).slice(0, 8).map(a => FST.canvaDrafts(a.c, a.id).then(l => l.map(x => row(x, a.id))))) : [[]]);
     const drive = FST.ready().catch(() => {}).then(() => window.AveragesCloud && AveragesCloud.listDriveDrafts ? AveragesCloud.listDriveDrafts() : []).catch(() => [])
       .then(l => (l || []).filter(x => x && x.fileId && ids.has(String(x.assignment))).map(x => { const k = DRIVE_KIND[String(x.ext || 'docx')] || 'gdoc';
         return { id: 'g-' + x.fileId, name: String(x.name || 'Google file'), app: DRIVE_APP[k], icon: k, link: x.webViewLink, due: String(x.assignment), t: Number(x.modifiedTime) || 0 }; }));
@@ -2815,9 +2821,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       : `<div class="empty">Nothing new from your teachers this week.</div>`;
   }
   function renderDrafts() {
-    const list = DRAFTS.filter(r => DUE.some(d => d.id === r.due));
-    $('draftRows').innerHTML = list.length ? list.map(r => { const d = DUE.find(x => x.id === r.due);
-      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.icon, { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · ${r.t ? 'edited ' + esc(FSD.fmt.dayLabel(r.t, Date.now())) : esc(d.t)}</small></span>${dueTag(d)}</a>`; }).join('')
+    const list = DRAFTS.map(r => [r, draftFor(r.due)]).filter(([, d]) => d);
+    $('draftRows').innerHTML = list.length ? list.map(([r, d]) => {
+      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.icon, { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · ${r.t ? 'edited ' + esc(FSD.fmt.dayLabel(r.t, Date.now())) : esc(d.t)}</small></span>${d.date ? dueTag(d) : ''}</a>`; }).join('')
       : `<div class="list-empty">No drafts in progress. Open an assignment and pick Edit in Canva or Google Drive on one of its files to start one.</div>`;
   }
   function renderRecent() {}
@@ -2839,6 +2845,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
     DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
     put(DONE, FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned })));
+    if ((ch.asg || []).length) loadDrafts(true);   // new or changed assignments: their drafts too
     put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
     build_FEED();
     renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts();
@@ -4540,7 +4547,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     stab(k) { state.sTab = k; render('search', big.value); big.focus(); },
     srecent(q) { big.value = q; runSearch(); big.focus(); big.setSelectionRange(q.length, q.length); },
     srecentx(q) { FSX.recentRemove(q); render('search', big.value); big.focus(); },
-    showall() { state.hidden.clear(); applySections(); swap('customize'); },
     customizepage() { closePop(); const me = document.querySelector('#meBtn'); if (me) openPop(me, 'customize'); },
     sctoggle(id) {
       const r = state.scRows.find(x => x.includes(id));
@@ -5305,7 +5311,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (k === 'class') { kind = 'Course'; label = C[a].name; touchRecent(kind, label, go); FSX.hub(a); return; }
     if (k === 'due') { const d = DUE.find(x => x.id === a) || DONE.find(x => x.id === a); if (!d) return; touchRecent('Assignment', d.t, go); FSX.hub(d.c, 'assignments', { a: d.id }); return; }
     if (k === 'file') { const f = F(a); if (!f) return; if (f.isNew) { f.isNew = false; renderMaterials(); } touchRecent('Files', f.name, go); FSX.newTab(FSX.fileUrl(f.src, true)); return; }
-    if (k === 'draft') { const r = DRAFTS.find(x => x.id === a), d = r && DUE.find(x => x.id === r.due); if (!r) return;
+    if (k === 'draft') { const r = DRAFTS.find(x => x.id === a), d = r && draftFor(r.due); if (!r) return;
       if (r.designId) { toast('Opening Canva…'); FST.canvaOpen(r.designId).then(u => location.assign(u), e => toast(FST.canvaMessage(e && e.code))); return; }
       if (r.link) { FSX.newTab(r.link); return; }
       if (d) FSX.hub(d.c, 'assignments', { a: d.id }); return; }

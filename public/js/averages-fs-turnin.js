@@ -257,6 +257,10 @@
     canvaDrafts: function (section, id) {
       return get('/canva/drafts?section=' + encodeURIComponent(section) + '&assignment=' + encodeURIComponent(id)).then(function (j) { return (Array.isArray(j.drafts) ? j.drafts : []).filter(function (d) { return d && d.designId; }); }).catch(function () { return []; });
     },
+    /** Every Canva draft (the newest 20), each with its section and assignment. Rejects with { code } (bad_request: an API from before this). */
+    canvaAllDrafts: function () {
+      return get('/canva/drafts').then(function (j) { return (Array.isArray(j.drafts) ? j.drafts : []).filter(function (d) { return d && d.designId && d.section && d.assignment; }); });
+    },
     canvaOpen: function (designId) {
       return post('/canva/designs/' + encodeURIComponent(designId) + '/open', { returnTo: here() }).then(function (j) {
         if (typeof j.editUrl !== 'string' || !CANVA_URL.test(j.editUrl)) throw { code: 'canva' };
