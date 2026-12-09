@@ -2500,7 +2500,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const DONE = FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned }));
   // Newest graded work first (the gradebook), with the teacher's comment when there is one
   // a New sticker taken away here (resting on the row) stays away on this device, at that score; the bell keeps the grade
-  const HOME_SEEN = new Set((store.get('fshome_grades_seen') || []).map(String)), homeKey = w => String(w.id) + '@' + w.got + '/' + w.of;
+  const HOME_SEEN = FSX.stickers('home-g', 'fshome_grades_seen'), homeKey = w => String(w.id) + '@' + w.got + '/' + w.of;
   const GRADED = FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) }));
   const dueText = d => d.k === 'late' ? 'Late' : d.k === 'today' ? d.time : (d.tag || d.day);
   // the status, the same as everywhere (FSX.st)
@@ -2798,7 +2798,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   {
     const seeGrade = id => {
       const g = GRADED.find(x => String(x.id) === String(id)); if (!g || !g.isNew) return;
-      g.isNew = false; HOME_SEEN.add(homeKey(g)); store.set('fshome_grades_seen', [...HOME_SEEN].slice(-300));
+      g.isNew = false; HOME_SEEN.add(homeKey(g));
       document.querySelectorAll(`.rg-row[data-open="graded:${CSS.escape(String(id))}"] .newtag`).forEach(t => {
         if (calm() || !t.animate) { t.remove(); return; }
         const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
@@ -2852,6 +2852,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
     build_FEED();
     renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts();
+  });
+  // looked at on another device (or tab): its New goes here too
+  addEventListener('fs:seen', e => {
+    if (!(e.detail && e.detail.pulled)) return;
+    let n = 0; GRADED.forEach(g => { if (g.isNew && HOME_SEEN.has(homeKey(g))) { g.isNew = false; n++; } });
+    if (n) renderGraded();
   });
   function renderClasses() {
     $('gradesRows').innerHTML = sortedClasses().map(c => `<a class="gt-row" href="#" role="listitem" data-open="class:${c.id}">

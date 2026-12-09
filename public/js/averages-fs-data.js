@@ -10,7 +10,8 @@
   function sset(k, v) { try { SS.setItem(k, v); } catch (e) { /* storage full or off */ } }
   function sdel(k) { try { SS.removeItem(k); } catch (e) { /* off */ } }
   function lget(k) { try { return JSON.parse(LS.getItem(k) || 'null'); } catch (e) { return null; } }
-  function lset(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) { /* off */ } }
+  var stickCache = null;   // the New stickers' seen ids (FSX.stickers), read once per change
+  function lset(k, v) { if (k === 'averages_seen') stickCache = null; try { LS.setItem(k, JSON.stringify(v)); } catch (e) { /* off */ } }
   function zone() { try { return (window.averagesTimeZone && window.averagesTimeZone()) || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
@@ -391,6 +392,7 @@
     if (notisBusy || !window.FSD || !window.FSA || (document.visibilityState !== 'visible' && !notifAllowed())) return;
     var me = window.FSD.me || {}; if (!me.uid) return;
     notisBusy = true; notisAt = Date.now();
+    seenRefresh();
     var tz = zone(), withFiles = Date.now() - filesAt >= FILES_EVERY || !(window.FSD.raw && window.FSD.raw.files);
     // Messages and Home show the conversations themselves: those pages ask for the inbox too, so new messages come in
     var withMsgs = (page === 'messages' || page === 'home') && window.FSD.raw && ('messages' in window.FSD.raw);
@@ -694,9 +696,23 @@
     if (window.FS_INK) try { window.FS_INK(); } catch (e) { /* the numbers stay as text */ }
   }
   ['fs:ready', 'fs:notis', 'fs:seen', 'fs:synced'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(sideCounts, ev === 'fs:ready' ? 400 : 0); }); });
-  window.addEventListener('storage', function (e) { if (e.key === 'averages_seen') { try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (x) { sideCounts(); } } });   // another tab: fs:seen recounts the sidebar and the bell
+  window.addEventListener('storage', function (e) { if (e.key === 'averages_seen') { stickCache = null; try { window.dispatchEvent(new CustomEvent('fs:seen', { detail: { pulled: true } })); } catch (x) { sideCounts(); } } });   // another tab: fs:seen recounts the sidebar and the bell
   // a Windowed color was swapped for Fullscreen's red (averages-fs.js): the account's copy gets it too
   window.addEventListener('fs:ready', function () { if (window.__fsAccentReset) { window.__fsAccentReset = false; setTimeout(function () { FSX.syncPush(); }, 2500); } });
+  // What's been seen on the student's other devices: read again when this tab comes back and with each background check,
+  // not only when a page opens. A page left open on one device used to keep showing a notification that was already
+  // seen on another, until it was reloaded. Only ever adds to this device's list (seenPull), at most every 10 s.
+  var seenPulledAt = 0;
+  function seenRefresh() {
+    if (Date.now() - seenPulledAt < 10000) return;
+    seenPulledAt = Date.now();
+    session().then(function (me) { return seenPull(me && me.mode === 'live' ? me : null); }).catch(function () {});
+  }
+  window.addEventListener('fs:ready', function () {
+    seenPulledAt = Date.now();   // the page's own pull just ran
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') seenRefresh(); });
+    window.addEventListener('focus', seenRefresh);
+  });
   // the synced settings: on open, every 5 minutes, and when the tab comes back (FSX.syncPull)
   window.addEventListener('fs:ready', function () {
     setTimeout(function () { FSX.syncPull(); }, 1500);
@@ -1079,11 +1095,13 @@
     return l.indexOf(s) >= 0;
   }
   function today() { return Math.floor(Date.now() / 86400000); }
+  // 's' is every page's New stickers (FSX.stickers), so it keeps more (the API's sync.ts STICKER_CAP)
+  function seenCap(k) { return k === 's' ? 600 : 300; }
   function seenAtRead() { var v = lget('averages_seen_at'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   function seenTrim() {
     var v = lget('averages_seen'), at = seenAtRead(), d = today(), changed = false;
     if (!v || typeof v !== 'object' || Array.isArray(v)) return;
-    ['u', 'g', 'm', 'a', 'f'].forEach(function (k) {
+    ['u', 'g', 'm', 'a', 'f', 's'].forEach(function (k) {
       if (!Array.isArray(v[k])) return;
       var m = at[k] && typeof at[k] === 'object' ? at[k] : {}, keep = [], km = {};
       v[k].map(String).forEach(function (id) { var day = typeof m[id] === 'number' ? m[id] : d; if (day >= d - SEEN_DAYS) { keep.push(id); km[id] = day; } });
@@ -1109,11 +1127,11 @@
       if (!j || !j.seen || typeof j.seen !== 'object') return;
       var local = lget('averages_seen'); local = local && typeof local === 'object' && !Array.isArray(local) ? local : {};
       var out = Object.assign({}, local), added = false, theirsMissing = false, at = seenAtRead(), theirAt = j.seenAt && typeof j.seenAt === 'object' ? j.seenAt : {};
-      ['u', 'g', 'm', 'a', 'f'].forEach(function (k) {
+      ['u', 'g', 'm', 'a', 'f', 's'].forEach(function (k) {
         var mine = Array.isArray(local[k]) ? local[k].map(String) : [], theirs = Array.isArray(j.seen[k]) ? j.seen[k].map(String) : [];
         // each id keeps the later day either side knows (the server drops what's over 15 days)
         theirs.forEach(function (x) { var d = theirAt[k] && theirAt[k][x]; if (typeof d === 'number') { at[k] = at[k] || {}; if (!(at[k][x] >= d)) at[k][x] = d; } });
-        var all = mine.slice(); theirs.forEach(function (x) { if (all.indexOf(x) < 0) all.push(x); }); all = all.slice(-300);
+        var all = mine.slice(); theirs.forEach(function (x) { if (all.indexOf(x) < 0) all.push(x); }); all = all.slice(-seenCap(k));
         if (all.length > mine.length) added = true;
         if (mine.some(function (x) { return theirs.indexOf(x) < 0; })) theirsMissing = true;
         if (all.length) out[k] = all;
@@ -1121,7 +1139,7 @@
       if (added) lset('averages_seen', out);
       lset('averages_seen_at', at); seenTrim();
       // arrived after the page drew (the page waits 1.5 s at most): its counts update now, not on the next refresh
-      if (added) { try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (e) { /* fine */ } }
+      if (added) { try { window.dispatchEvent(new CustomEvent('fs:seen', { detail: { pulled: true } })); } catch (e) { /* fine */ } }
       if (theirsMissing) seenPush();
     }).catch(function () {});
     return settle(got, 1500);   // never holds the page up for long
@@ -1733,7 +1751,7 @@
           if (kind === 'g' && s.indexOf('@') > 0) { var base = s.slice(0, s.indexOf('@') + 1); l = l.filter(function (x) { return x.indexOf(base) !== 0; }); }   // only the newest score's mark
           l.push(s); at[kind][s] = d;
         });
-        v[kind] = l.slice(-300); lset('averages_seen', v); lset('averages_seen_at', at);
+        v[kind] = l.slice(-seenCap(kind)); lset('averages_seen', v); lset('averages_seen_at', at);
         seenPush(); try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (e) { /* fine */ }
       },
       unmark: function (kind, ids) {
@@ -1743,6 +1761,31 @@
         var at = seenAtRead(); if (at[kind]) { drop.forEach(function (id) { delete at[kind][id]; }); lset('averages_seen_at', at); }
         seenPush(); try { window.dispatchEvent(new CustomEvent('fs:seen')); } catch (e) { /* fine */ }
       },
+    },
+    /**
+     * A page's New stickers, kept with the notifications' seen list (kind 's', "ns:id"), so looking at
+     * something on one device clears its New on the others too. Works like the Set each page used to keep:
+     * has(id) and add(id). legacy: the page's old list on this device, moved in once and then removed.
+     */
+    stickers: function (ns, legacy) {
+      function key(id) {
+        var s = ns + ':' + String(id);
+        if (/^[A-Za-z0-9_.:@\/-]{1,96}$/.test(s)) return s;
+        var h1 = 0x811c9dc5, h2 = 0x01000193;   // an id the sync can't take as it is (odd characters, too long): a short hash of it
+        for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+        return ns + ':h' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+      }
+      function all() { if (!stickCache) { var l = FSX.seen.read().s; stickCache = new Set(Array.isArray(l) ? l.map(String) : []); } return stickCache; }
+      if (legacy) {
+        var old = lget(legacy);
+        if (Array.isArray(old) && old.length) FSX.seen.mark('s', old.slice(-200).map(key));
+        try { if (old != null) LS.removeItem(legacy); } catch (e) { /* stays */ }
+      }
+      var api = {
+        has: function (id) { return all().has(key(id)); },
+        add: function (id) { if (!api.has(id)) FSX.seen.mark('s', key(id)); return api; },
+      };
+      return api;
     },
     lget: lget,
     lset: lset,

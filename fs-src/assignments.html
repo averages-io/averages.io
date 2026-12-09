@@ -4239,7 +4239,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const dueWhen = a => a.date == null ? 'No due date' : a.date === TODAY ? 'Today' : a.date === TODAY + 1 ? 'Tomorrow' : `${a.day}, ${monthDay(a.date)}`;
   const canTurnIn = a => FSD.canTurnIn(a);
   const isTodo = a => a.st === 'missing' || a.st === 'due';
-  const AS = { type: store.get('fsasg_type') || 'todo', c: '', q: '', att: store.get('fsasg_att') === true, seen: new Set(store.get('fsasg_seen') || []) };
+  const AS = { type: store.get('fsasg_type') || 'todo', c: '', q: '', att: store.get('fsasg_att') === true, seen: FSX.stickers('asg', 'fsasg_seen') };
   // which work has files from the teacher attached (the class files list, /data/files); null when that list didn't load
   const ATT = FSD.raw.files && Array.isArray(FSD.raw.files.files) ? new Set(FSD.raw.files.files.filter(f => f && f.kind === 'assignment').map(f => f.course + ':' + f.parent)) : null;
   const hasAtt = a => !!ATT && ATT.has(a.c + ':' + a.id);
@@ -4413,6 +4413,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ASG.length = 0; FSD.ASG.filter(inTerm).forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
     asRender(false);
   });
+  // looked at on another device (or tab): its New goes here too
+  addEventListener('fs:seen', e => { if (e.detail && e.detail.pulled) asRender(false); });
   function mpPill(group, animate) {
     if (!group) return; const pill = group.querySelector('.mp-pill'), on = group.querySelector('[aria-pressed="true"]'); if (!pill || !on) return;
     if (!on.offsetWidth) { group.classList.remove('ready'); return; }
@@ -4475,7 +4477,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   $('asWeek').addEventListener('click', e => { const d = e.target.closest('[data-wkgo]'); if (!d) return; const a = ASG.find(x => x.id === d.dataset.wkgo); if (a) FSX.hub(a.c, 'assignments', { a: a.id }); });
   $('asList').addEventListener('keydown', e => { const r = e.target.closest('[data-asgo]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
   // New goes away once you've rested on it or tabbed to it
-  const seeRow = r => { const a = ASG.find(x => x.id === r.dataset.asgo); if (!a || !isNew(a)) return; AS.seen.add(a.id); store.set('fsasg_seen', [...AS.seen]);
+  const seeRow = r => { const a = ASG.find(x => x.id === r.dataset.asgo); if (!a || !isNew(a)) return; AS.seen.add(a.id);
     const t = r.querySelector('.newtag'); if (!t) return; if (calm() || !t.animate) { t.remove(); return; }
     const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
     t.animate([{ opacity: 1, transform: base || 'none' }, { opacity: 0, transform: base + 'scale(.7)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' }).onfinish = () => t.remove(); };

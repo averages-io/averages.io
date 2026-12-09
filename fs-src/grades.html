@@ -3848,7 +3848,7 @@
   const change = c => c.none ? 0 : stepsOf(c)[stepsOf(c).length - 1] - fromOf(c);
   const deltaChip = (d, long, weeks) => { const k = Math.abs(d) < .15 ? 'flat' : d > 0 ? 'up' : 'down'; return `<span class="gr-d ${k}" title="${weeks ? 'Change in the last two weeks' : 'Change over the last 2 grades'}">${k === 'flat' ? 'Steady' : (d > 0 ? '+' : '-') + Math.abs(d).toFixed(1)}${long && k !== 'flat' ? ' over the last 2 grades' : ''}</span>`; };
   const pctOf = w => w.got == null ? 0 : w.got / w.of * 100;
-  const GR = { q: '', sort: store.get('fsgrades_sort') || 'period', open: new Set(store.get('fsgrades_open') || []), cats: new Set(store.get('fsgrades_cats') || []), each: false, seen: new Set(store.get('fsgrades_seen') || []) };
+  const GR = { q: '', sort: store.get('fsgrades_sort') || 'period', open: new Set(store.get('fsgrades_open') || []), cats: new Set(store.get('fsgrades_cats') || []), each: false, seen: FSX.stickers('grd', 'fsgrades_seen') };
   const isNew = w => w.fresh && !GR.seen.has(w.id);
   // more than one grading term: the icon and the term's name open the term menu (FSX.term, averages-fs-data.js)
   if (FSX.term.on()) $('grLogo').outerHTML = '<button class="hub-logo gr-logo" id="grLogo" data-term-open aria-haspopup="dialog" aria-expanded="false"></button><span class="hub-tip" aria-hidden="true">Grading term</span>';
@@ -4145,7 +4145,7 @@
     t.animate([{ opacity: 1, transform: base || 'none' }, { opacity: 0, transform: base + 'scale(.7)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' }).onfinish = () => t.remove(); };
   function seeWork(id) {
     const w = WORK.find(v => v.id === id); if (!w || !isNew(w)) return;
-    GR.seen.add(id); store.set('fsgrades_seen', [...GR.seen].slice(-300));
+    GR.seen.add(id);
     document.querySelectorAll(`[data-gw="${id}"] .newtag, [data-rgw="${id}"] .newtag`).forEach(fadeTag);
     const left = WORK.filter(v => v.c === w.c && isNew(v)).length, pill = $('grList').querySelector(`[data-gc="${w.c}"] .gc-new`);
     if (pill) { if (left) pill.textContent = `${left} new`; else fadeTag(pill); }
@@ -4221,6 +4221,8 @@
     put(EV, evBuild()); put(OVERALL, EV.map(e => e.v)); put(DAYS, daysBuild()); put(DAYV, DAYS.map(d => d.v));
     grMeta(); grSum(false); grList(false); grRecent(); grMoves();
   });
+  // looked at on another device (or tab): its New goes here too
+  addEventListener('fs:seen', e => { if (e.detail && e.detail.pulled) { grList(false); grRecent(); } });
   function syncRun(first) {
     if (loading) return; loading = true;
     const S = FSX.sync(first);

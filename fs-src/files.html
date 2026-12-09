@@ -4407,7 +4407,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const TYPE_ICO = { doc: 'doc', slides: 'window', sheet: 'table', image: 'image', design: 'brush' };
   const WHENS = [['day', 'Today', 1440], ['week', 'This week', 10080], ['month', 'This month', 43200]];
   const SORTS = [['edited', 'Last changed'], ['name', 'Name'], ['size', 'Size']];
-  const FL = { naming: false, q: '', place: 'all', type: '', when: '', sort: store.get('fsfiles_sort') || 'edited', view: store.get('fsfiles_view') || 'grid', seen: new Set(store.get('fsfiles_seen') || []) };
+  const FL = { naming: false, q: '', place: 'all', type: '', when: '', sort: store.get('fsfiles_sort') || 'edited', view: store.get('fsfiles_view') || 'grid', seen: FSX.stickers('file', 'fsfiles_seen') };
   // Open in Schoology: the class you're in (a class, or one of its teacher's folders), its materials; otherwise your
   // course list, since Schoology keeps files in each course
   $('flSgy').addEventListener('click', () => {
@@ -4629,6 +4629,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       d.style.transform = Math.abs(dy) > .2 ? `translateY(${dy.toFixed(2)}px)` : '';
     });
   }
+  // looked at on another device (or tab): its New goes here too
+  addEventListener('fs:seen', e => { if (e.detail && e.detail.pulled) { flRecent(); flSections(false); flAll(false); flMeta(); } });
   function flRender(anim) { flSide(); $('flSort').innerHTML = ddButton('sort'); flSections(anim); flAll(anim); shCenter(); }
 
   // ---------- dropdowns: the filters under the search, and the sort ----------
@@ -5154,7 +5156,7 @@ window.AveragesHelp = {
   $('flClear').addEventListener('click', e => { e.preventDefault(); $('flFind').value = ''; FL.q = ''; flSearchSync(); flRender(true); $('flFind').focus(); });
 
   // New goes away once you've rested on a file or opened it
-  const seeFile = (id, el) => { const f = FILES.find(x => x.id === id); if (!f || !isNew(f)) return; FL.seen.add(id); store.set('fsfiles_seen', [...FL.seen]);
+  const seeFile = (id, el) => { const f = FILES.find(x => x.id === id); if (!f || !isNew(f)) return; FL.seen.add(id);
     document.querySelectorAll(`[data-flgo="${id}"] .newtag`).forEach(t => { if (calm() || !t.animate) { t.remove(); return; } const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
       t.animate([{ opacity: 1, transform: base || 'none' }, { opacity: 0, transform: base + 'scale(.7)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' }).onfinish = () => t.remove(); });
     flMeta(); };

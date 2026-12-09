@@ -3949,7 +3949,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const whenOf = ms => ms ? FSD.fmt.dayLabel(ms, NOW) : '';
   const sizeOf = b => !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
   const withExt = (n, x) => x && !new RegExp('\\.' + x + '$', 'i').test(n) ? `${n}.${x}` : n;
-  const SEEN_FILES = new Set(store.get('fshub_seen_files') || []);
+  const SEEN_FILES = FSX.stickers('hub-f', 'fshub_seen_files');
   const SGY = path => FSX.schoology(path);
   // Folders (a folder inside a folder is listed on its own, saying where it is). Units are 1, 2, 3...
   const RAWF = FSD.raw.folders || {}, FLD = Array.isArray(RAWF.folders) ? RAWF.folders : [];
@@ -7214,7 +7214,7 @@ window.AveragesHelp = {
   // Clears the New sticker everywhere it shows (Materials, the Overview card, pins, quick facts) and its notification
   function mpSeen(m) {
     m.isNew = false;
-    if (m.f) { SEEN_FILES.add(m.f.id); store.set('fshub_seen_files', [...SEEN_FILES].slice(-400)); }
+    if (m.f) SEEN_FILES.add(m.f.id);
     renderList(); renderPins(); mpStats();
   }
   function mpRender(anim) {
@@ -7263,7 +7263,7 @@ window.AveragesHelp = {
   const GD_ICON = new Proxy({}, { get: (_, n) => catIcon(String(n)) });   // each category's emoji, from its name
   const GD = { type: 'all' };
   // a New sticker taken away here (resting on the row) stays away on this device at that score; the bell keeps the grade
-  const GD_LOCAL = new Set((store.get('fshub_gd_seen') || []).map(String));
+  const GD_LOCAL = FSX.stickers('hub-g', 'fshub_gd_seen');
   const gdKey = id => { const w = WORK.find(x => String(x.id) === String(id)); return String(id) + '@' + (w ? w.got + '/' + w.of : ''); };
   const gdSeen = id => (typeof ntIsSeen === 'function' && ntIsSeen('g:' + id)) || GD_LOCAL.has(gdKey(id));
   // every graded assignment in this class, and what's missing (Schoology's gradebook), newest first
@@ -7338,7 +7338,7 @@ window.AveragesHelp = {
   // keeps it until the assignment's own page is opened
   function gdSee(id) {
     if (gdSeen(id) || !WORK.some(x => String(x.id) === id && x.fresh)) return;
-    GD_LOCAL.add(gdKey(id)); store.set('fshub_gd_seen', [...GD_LOCAL].slice(-300)); renderGraded();
+    GD_LOCAL.add(gdKey(id)); renderGraded();
     const t = $('grdWork').querySelector(`[data-gdopen="${id}"] .newtag`); if (!t) return;
     if (calm() || !t.animate) { t.remove(); return; }
     const tr = getComputedStyle(t).transform, base = tr === 'none' ? '' : tr + ' ';
@@ -7584,7 +7584,7 @@ window.AveragesHelp = {
     return { id: String(u.id), kind: 'note', from: u.from || ME.teacher || 'Your teacher', day: o === 0 ? 'Today' : o === -1 ? 'Yesterday' : 'Earlier', at: at ? (o === 0 || o === -1 ? FSD.fmt.timeOf(at) : `${FSD.fmt.shortDate(at)} · ${FSD.fmt.timeOf(at)}`) : (u.when || ''), t: at, body: String(u.body || ''), fresh: !!u.unread, comments: [] }; })
     .sort((a, b) => b.t - a.t);
   const UPD = updBuild();
-  const UP = { type: 'all', seen: new Set(store.get('fshub_up_seen') || []), open: new Set(), votes: store.get('fshub_up_votes') || {} };
+  const UP = { type: 'all', seen: FSX.stickers('hub-u', 'fshub_up_seen'), open: new Set(), votes: store.get('fshub_up_votes') || {} };
   const upNew = u => u.fresh && !UP.seen.has(u.id) && !FSX.seen.has('u', u.id);
   const UP_TYPES = [['all', 'All'], ['new', 'New']];
   const upList = t => UPD.filter(u => t === 'new' ? upNew(u) : t === 'files' ? (u.files || []).length > 0 || !!(u.att && mpGet(u.att) && mpGet(u.att).kind === 'file') || (u.links || []).some(id => (mpGet(id) || {}).kind === 'file') : true);
@@ -7709,7 +7709,7 @@ window.AveragesHelp = {
   // New goes away once you've looked at an update (resting on it, tabbing to it) or with Mark all as seen
   function upSee(id, quiet) {
     const u = UPD.find(x => x.id === id); if (!u || !upNew(u)) return;
-    UP.seen.add(id); store.set('fshub_up_seen', [...UP.seen].slice(-400)); if (quiet) FSX.seen.mark('u', id); else { upCounts(); renderUpdates(); }
+    UP.seen.add(id); if (quiet) FSX.seen.mark('u', id); else { upCounts(); renderUpdates(); }
     const el = $('upFeed').querySelector(`[data-upid="${id}"]`); if (el) el.classList.remove('fresh');
     const t = el && el.querySelector('.newtag'); if (!t) return;
     if (calm() || !t.animate) { t.remove(); return; }
@@ -8090,6 +8090,13 @@ window.AveragesHelp = {
   // A background check brought new grades, statuses or posts (averages-fs-data.js freshTry): every list on the page takes
   // them where it is. What this page learned on its own stays: descriptions, turn-ins loaded from Schoology, and work
   // just turned in here that Schoology hasn't caught up on.
+  // looked at on another device (or tab): its New goes here too
+  addEventListener('fs:seen', e => {
+    if (!(e.detail && e.detail.pulled)) return;
+    MATERIALS.forEach(m => { if (m.isNew && m.f && SEEN_FILES.has(m.f.id)) m.isNew = false; });
+    renderGraded(); renderList(); renderPins(); renderUpdates(); upCounts();
+    if (HUB_TAB === 'grades') gdWork(); else if (HUB_TAB === 'updates') upFeed(false);
+  });
   addEventListener('fs:fresh', e => {
     const ch = (e && e.detail) || {};
     FSX.freshClasses(C);
