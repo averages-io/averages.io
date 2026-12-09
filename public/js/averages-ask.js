@@ -168,7 +168,7 @@
     '.ask-ub:hover,.ask-uw:focus-within .ask-ub{background:var(--inner)}',
     '.ask-ub:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}',
     '.ask-ub svg{transform:rotate(-90deg)}',
-    '.ask-ub svg.inf{transform:none;color:var(--accent)}',
+    '.ask-ub svg.inf{transform:none;color:var(--ink)}',
     '.ask-ub .tk{stroke:var(--inner)}.ask-ub:hover .tk,.ask-uw:focus-within .ask-ub .tk{stroke:color-mix(in srgb,var(--ink) 18%,transparent)}',
     '.ask-ub .fl{stroke:var(--series,#3e64b0)}.ask-up .bar i{background:var(--series,#3e64b0)}',
     '.ask-uw.out .ask-ub .fl{stroke:var(--bad,#a12d28)}.ask-uw.out .ask-up .bar i{background:var(--bad,#a12d28)}',
@@ -194,8 +194,8 @@
   // kept on this device for Settings > A.I. Models > Ask A.I.: just the numbers and the day (UTC, when the API resets them)
   function fmtN(n) { n = Number(n) || 0; return n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString(); }
   function saveDay(nr) { LS.set('averages_ask_day', JSON.stringify({ day: new Date().toISOString().slice(0, 10), pct: nr.pct, left: nr.left, limit: nr.limit, unlimited: !!nr.unlimited, who: who() })); showLeft(); }
-  // the Averages.io school has no daily limit (the API says so): an infinity sign instead of the ring
-  var INF = '<svg class="inf" width="18" height="14" viewBox="0 0 24 16" aria-hidden="true"><path d="M18.3 2.6c-2.6 0-4.2 1.9-6.3 4.6C9.9 4.5 8.3 2.6 5.7 2.6a5.4 5.4 0 0 0 0 10.8c2.6 0 4.2-1.9 6.3-4.6 2.1 2.7 3.7 4.6 6.3 4.6a5.4 5.4 0 0 0 0-10.8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+  // the Averages.io school has no daily limit (the API says so): Twemoji's infinity sign (without its blue circle) instead of the ring
+  var INF = '<svg class="inf" width="20" height="10" viewBox="3.2 10.8 29.6 14.4" aria-hidden="true"><path fill="currentColor" d="M25.565 11.295c-2.116 0-4.195 1.322-5.799 2.712.609.669 1.021 1.198 1.147 1.364.172.227.423.534.733.882 1.236-1.084 2.689-2.044 3.919-2.044 2.09 0 3.79 1.7 3.79 3.79s-1.7 3.79-3.79 3.79c-2.337 0-5.484-3.456-6.402-4.668-.45-.596-4.521-5.826-8.729-5.826-3.697 0-6.705 3.008-6.705 6.705s3.008 6.704 6.705 6.704c2.055 0 4.073-1.248 5.657-2.594-.67-.726-1.122-1.307-1.255-1.483-.151-.199-.366-.462-.624-.757-1.204 1.032-2.594 1.919-3.778 1.919-2.09 0-3.79-1.7-3.79-3.79s1.7-3.79 3.79-3.79c2.338 0 5.484 3.456 6.402 4.668.45.596 4.521 5.826 8.729 5.826 3.697 0 6.704-3.007 6.704-6.704.001-3.696-3.006-6.704-6.704-6.704z"/></svg>';
   // next to the send button (the window and the page): a ring of today's share used; hovering or focusing it shows the
   // daily limit, when it resets (midnight UTC, in the student's own time) and how many neurons are left
   var RING_C = 2 * Math.PI * 8;
