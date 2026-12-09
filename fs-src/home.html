@@ -2545,7 +2545,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // the work a draft can belong to: everything not turned in or graded yet in this term, dated or not
   const openWork = () => FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && FSX.term.has(a.c, a.id, a.st === 'missing') && FSD.canTurnIn(a) && !a.locked);
   const draftFor = id => DUE.find(x => x.id === id) || (() => { const a = openWork().find(x => x.id === id); return a ? toDue(a) : null; })();
-  const DRIVE_KIND = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' }, DRIVE_APP = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides' };
+  const DRIVE_KIND = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' }, DRIVE_APP = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides' },
+    DRIVE_OPEN = { gdoc: 'https://docs.google.com/document/d/', gsheet: 'https://docs.google.com/spreadsheets/d/', gslides: 'https://docs.google.com/presentation/d/' };
   function loadDrafts(again) {
     if (state.hidden.has('drafts') || (draftsAsked && !again)) return; draftsAsked = true;
     const n = ++draftsN, due = openWork(), ids = new Set(due.map(d => String(d.id)));
@@ -2555,10 +2556,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       ? Promise.all(due.filter(a => a.dueAt && a.dueAt >= Date.now()).sort((x, y) => x.dueAt - y.dueAt).slice(0, 8).map(a => FST.canvaDrafts(a.c, a.id).then(l => l.map(x => row(x, a.id))))) : [[]]);
     const drive = FST.ready().catch(() => {}).then(() => window.AveragesCloud && AveragesCloud.listDriveDrafts ? AveragesCloud.listDriveDrafts() : []).catch(() => [])
       .then(l => (l || []).filter(x => x && x.fileId && ids.has(String(x.assignment))).map(x => { const k = DRIVE_KIND[String(x.ext || 'docx')] || 'gdoc';
-        return { id: 'g-' + x.fileId, name: String(x.name || 'Google file'), app: DRIVE_APP[k], icon: k, link: x.webViewLink, due: String(x.assignment), t: Number(x.modifiedTime) || 0 }; }));
+        // a draft kept without Google's link still opens the file itself (by its id), not the assignment
+        const link = /^https:\/\/(docs|drive)\.google\.com\//.test(String(x.webViewLink || '')) ? x.webViewLink : DRIVE_OPEN[k] + encodeURIComponent(x.fileId) + '/edit';
+        return { id: 'g-' + x.fileId, name: String(x.name || 'Google file'), app: DRIVE_APP[k], icon: k, link, due: String(x.assignment), sec: String(x.section || ''), t: Number(x.modifiedTime) || 0 }; }));
     Promise.all([canva, drive]).then(([c, g]) => {
       if (n !== draftsN) return;   // a newer refresh asked again
       DRAFTS.splice(0, DRAFTS.length, ...c.flat().concat(g).sort((a, b) => b.t - a.t)); renderDrafts();
+      // then the Drive ones are brought up to date (new names and edit times; a file deleted in Drive drops off), only with a
+      // Google sign-in this tab already has (no window opens); once per load, so it can't loop
+      if (again === 'drive' || !g.length || !window.AveragesCloud || !AveragesCloud.refreshDriveDrafts) return;
+      const pairs = [...new Set(g.filter(r => r.sec).map(r => r.sec + ':' + r.due))];
+      Promise.all(pairs.map(k => AveragesCloud.refreshDriveDrafts(...k.split(':')).catch(() => false))).then(ch => { if (ch.some(Boolean) && n === draftsN) loadDrafts('drive'); });
     });
   }
   const F = id => FILES.find(f => f.id === id);
