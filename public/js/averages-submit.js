@@ -554,7 +554,6 @@
     schoology_error: 'Schoology didn’t take the file. Try again in a moment.',
     network: 'Couldn’t connect right now. Check your internet and try again.',
     signed_out: 'You’ve been signed out of Averages.io. Sign in again.',
-    turn_in_on_classroom: 'Turn this in on Google Classroom.',
     not_available_in_demo: 'Turning in work isn’t available in the demo.',
     incognito_mode: 'Canva is off in Incognito mode.',
     bad_request: 'Something about this didn’t look right. Reload the page and try again.',

@@ -1727,7 +1727,6 @@
 
     const LIVE = window.__AVERAGES_MODE__ === 'live';
     const LIVE_DATA = (window.__AVERAGES__ && window.__AVERAGES__.data) || {};
-    const CLASSROOM = LIVE && LIVE_DATA.platform === 'classroom';
     const ALL_ITEMS = [];
     OVERDUE.forEach(o => ALL_ITEMS.push({ status: o.outside ? 'pending' : 'overdue', type: o.type, title: o.title, courseId: o.courseId, due: o.due, id: o.id, outside: !!o.outside }));
     UPCOMING.forEach(u => ALL_ITEMS.push({ status: 'upcoming', type: u.type, title: u.title, courseId: u.courseId, due: u.due, id: u.id, outside: !!u.outside }));
@@ -1936,7 +1935,7 @@
       return 'https://' + (/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? host : 'app.schoology.com');
     }
     const LIVE_DETAIL = LIVE && ID_OK(item.id) && ID_OK(item.courseId);
-    const SUBMIT_LIVE = LIVE_DETAIL && !CLASSROOM;
+    const SUBMIT_LIVE = LIVE_DETAIL;
     // Does Schoology take a submission now? 'open', 'closed' (the teacher closed it) or 'none' (no dropbox); '' until known.
     let submissionsState = '';
     const SUBMIT_MAX_BYTES = 95 * 1024 * 1024;   // the API's limit per file
@@ -1968,32 +1967,9 @@
           <a class="material-name material-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.title)}</a>
         </div>`;
     }
-    // Classroom materials are links: Drive files open in Google Drive, plus
-    // web links, YouTube videos and Google Forms.
-    const CLASSROOM_BADGE = { drive: ['DRIVE', '#3b6fd1'], youtube: ['VIDEO', '#c1443a'], form: ['FORM', '#7a4fae'], link: ['LINK', '#4f6b8c'] };
-    function classroomMaterialRowHTML(m) {
-      const ext = (String(m.title || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1];
-      const u = String(m.url || '');
-      const badge = m.kind !== 'drive' ? (CLASSROOM_BADGE[m.kind] || CLASSROOM_BADGE.link)
-        : ext ? [ext.toUpperCase(), EXT_COLOR[ext.toLowerCase()] || '#3b6fd1']
-        : /^https:\/\/docs\.google\.com\/document\//.test(u) ? ['DOC', '#3b6fd1']
-        : /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u) ? ['SHEET', '#2f7d54']
-        : /^https:\/\/docs\.google\.com\/presentation\//.test(u) ? ['SLIDES', '#d1852f']
-        : CLASSROOM_BADGE.drive;
-      const small = badge[0].length > 4 ? ';font-size:0.44rem;letter-spacing:0' : '';
-      return `
-        <div class="material-row file-bar">
-          ${fileIcon(m.kind === 'youtube' ? 'video' : m.kind === 'form' ? 'gform' : m.kind === 'link' ? 'link' : ext ? ext : ({ DOC: 'gdoc', SHEET: 'gsheet', SLIDES: 'gslide' })[badge[0]] || 'file', `<span class="material-badge" style="background:${badge[1]}${small}">${escapeHtml(badge[0])}</span>`)}
-          <a class="material-name material-link" href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.title)}</a>
-        </div>`;
-    }
-    let liveMaterials = null;   // { files, links, materials } once loaded
+    let liveMaterials = null;   // { files, links } once loaded
     function renderLiveMaterials() {
       if (!liveMaterials) return;
-      if (liveMaterials.materials) {
-        materialsEl.innerHTML = liveMaterials.materials.map(classroomMaterialRowHTML).join('') || '<p class="assign-empty">No materials attached to this assignment.</p>';
-        return;
-      }
       const rows = liveMaterials.files.map(f => materialRowHTML({ name: f.name, ext: String(f.ext || '').toLowerCase(), fileId: String(f.id) }, 'full')).join('')
         + liveMaterials.links.map(linkRowHTML).join('');
       materialsEl.innerHTML = rows || '<p class="assign-empty">No materials attached to this assignment.</p>';
@@ -2048,15 +2024,15 @@
         const gp = d.gradingPeriod;
         if (gp && typeof gp.title === 'string' && gp.title) document.getElementById('gradebookLink').textContent = gp.title;
         if (typeof d.maxPoints === 'number' && d.maxPoints > 0) item.maxPoints = d.maxPoints;
-        if (!CLASSROOM && (d.submissions === 'open' || d.submissions === 'closed' || d.submissions === 'none') && d.submissions !== submissionsState) { submissionsState = d.submissions; renderSubmissionsPanel(); }
-        if (!CLASSROOM && d.outside === true && !item.outside) {
+        if ((d.submissions === 'open' || d.submissions === 'closed' || d.submissions === 'none') && d.submissions !== submissionsState) { submissionsState = d.submissions; renderSubmissionsPanel(); }
+        if (d.outside === true && !item.outside) {
           item.outside = true;
           if (currentStatus === 'overdue') currentStatus = 'pending';
           renderSubmissionsPanel();
           renderDrafts();
         }
         const sc = d.score;
-        if (!CLASSROOM && sc && typeof sc.earned === 'number' && typeof sc.possible === 'number' && sc.possible > 0) {
+        if (sc && typeof sc.earned === 'number' && typeof sc.possible === 'number' && sc.possible > 0) {
           if (!(item.maxPoints > 0)) item.maxPoints = sc.possible;
           item.earned = sc.earned;
           item.score = Math.round(sc.earned / sc.possible * 100);
@@ -2066,10 +2042,8 @@
         liveMaterials = {
           files: Array.isArray(d.files) ? d.files : [],
           links: Array.isArray(d.links) ? d.links : [],
-          materials: CLASSROOM && Array.isArray(d.materials) ? d.materials.filter(m => m && /^https?:\/\//i.test(String(m.url || ''))).map(m => ({ kind: String(m.kind || 'link'), title: String(m.title || 'Link'), url: String(m.url) })) : null,
         };
         showMaterials(renderLiveMaterials);
-        if (CLASSROOM) applyClassroomSubmission(d);
       } catch {
         desc.textContent = 'Couldn’t load this assignment’s details right now.';
         showMaterials(() => { materialsEl.innerHTML = '<p class="assign-empty">Couldn’t load the attached materials.<button class="assign-retry" type="button" data-live-retry>Try again</button></p>'; });
@@ -2452,16 +2426,6 @@
       returned: () => ({ label: 'Returned: revision requested', meta: item.returnedOn ? `Returned ${item.returnedOn}` : '' }),
       pending: () => ({ label: 'Pending: no grade yet', meta: item.due ? `Was due ${item.due}` : '' }),
     };
-    let classroomLink = '';
-    let classroomLate = false;
-    const CLASSROOM_URL = u => /^https:\/\/classroom\.google\.com\//.test(String(u || ''));
-    if (CLASSROOM) {
-      BANNER_COPY.overdue = () => ({ label: 'Missing: not turned in', meta: item.due ? `Was due ${item.due}` : '' });
-      BANNER_COPY.upcoming = () => ({ label: 'Not turned in yet', meta: item.due ? `Due ${item.due}` : '' });
-      BANNER_COPY.submitted = () => ({ label: 'Turned in: awaiting grade', meta: classroomLate ? 'Turned in late' : '' });
-      BANNER_COPY.graded = () => ({ label: 'Graded', meta: typeof item.score === 'number' ? `${item.score}%${item.points ? ' · ' + item.points + ' points' : ''}` : '' });
-      BANNER_COPY.returned = () => ({ label: 'Returned by your teacher', meta: '' });
-    }
     if (SUBMIT_LIVE) {
       BANNER_COPY.submitted = () => {
         const latest = liveHistory.revisions.find(r => !r.draft);
@@ -2469,28 +2433,6 @@
         if (previousScore !== null) meta += meta ? ` · previously graded ${previousScore}%` : `Previously graded ${previousScore}%`;
         return { label: 'Submitted: awaiting grade', meta };
       };
-    }
-    /** The student's real state on Classroom, from /data/assignment. */
-    function applyClassroomSubmission(d) {
-      classroomLink = CLASSROOM_URL(d.classroomUrl) ? String(d.classroomUrl) : '';
-      const s = d.submission || {};
-      classroomLate = s.late === true;
-      if (d.due) item.due = String(d.due);
-      if (typeof s.maxPoints === 'number' && s.maxPoints > 0) item.maxPoints = s.maxPoints;
-      if (s.state === 'unknown') { renderSubmissionsPanel(); return; }   // Classroom didn't say: keep the list's status
-      if (s.state === 'turned_in') currentStatus = 'submitted';
-      else if (s.state === 'returned') {
-        if (typeof s.grade === 'number' && typeof s.maxPoints === 'number' && s.maxPoints > 0) {
-          currentStatus = 'graded';
-          item.score = Math.round(s.grade / s.maxPoints * 100);
-          item.points = `${s.grade}/${s.maxPoints}`;
-          item.earned = s.grade;
-        } else currentStatus = 'returned';
-      } else {
-        const due = d.dueAt ? new Date(d.dueAt) : null;
-        currentStatus = due && !isNaN(due) && due < new Date() ? 'overdue' : 'upcoming';
-      }
-      renderSubmissionsPanel();
     }
 
     function submissionHistoryHTML() {
@@ -2799,20 +2741,6 @@
 
       const bodyEl = document.getElementById('submissionBody');
       let html = '';
-      if (CLASSROOM) {
-        const done = currentStatus === 'submitted' || currentStatus === 'graded' || currentStatus === 'returned';
-        const href = classroomLink || (CLASSROOM_URL(course.link) ? course.link : 'https://classroom.google.com/');
-        bodyEl.innerHTML = `
-          <div class="submit-dropzone quiz-redirect-notice classroom-turnin">
-            ${EXTERNAL_LINK_ICON}
-            <div>${done ? 'Turned in on Google Classroom. Open it there to see comments.' : 'Turn this in on Google Classroom. Your grade shows here after.'}</div>
-            <a class="quiz-redirect-btn" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
-              ${done ? 'Open in Google Classroom' : 'Turn in on Google Classroom'}
-              ${EXTERNAL_LINK_ICON}
-            </a>
-          </div>`;
-        return;
-      }
       if (item.type === 'assessment' || item.type === 'discussion' || item.outside) {
         const sgy = schoologyHome(), sec = ID_OK(item.courseId) ? item.courseId : '';
         const toolHref = item.type === 'assessment'
@@ -4927,7 +4855,7 @@
           window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
         } catch (e) {}
       }
-      if (!INCOGNITO && !CLASSROOM) {
+      if (!INCOGNITO) {
         loadLiveDrafts(back === 'saved');
         let draftsAt = Date.now();
         document.addEventListener('visibilitychange', () => {
@@ -4937,7 +4865,7 @@
         });
         loadCloud();
         loadCanvaReady();
-      } else if (INCOGNITO && !CLASSROOM) {
+      } else {
         loadCloud();
       }
     }

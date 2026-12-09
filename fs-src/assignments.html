@@ -3810,7 +3810,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('fs:seen', () => { let n = 0; NT_ITEMS.forEach(it => { if (!NT_SEEN.has(it.id) && FSX.seen.has(it.kind, it.raw)) { Set.prototype.add.call(NT_SEEN, it.id); n++; } }); if (n) { ntBadge(); NT.onChange(); } });
   const NT = Object.assign({ here: null, onChange: () => {} }, typeof NT_HOOKS === 'object' ? NT_HOOKS : {});
   let ntEl = null, ntFrom = null, ntScope = NT.here || 'all';
-  const ntIsSeen = id => NT_SEEN.has(id);
   const ntLive = scope => NT_ITEMS.filter(it => !NT_SEEN.has(it.id) && (scope === 'all' || it.c === scope)).sort((a, b) => a.ago - b.ago); // newest first
   function ntBadge() {
     const n = ntLive('all').length, ct = $('ntCt'), b = $('ntBtn'); if (!ct || !b) return;
@@ -4389,19 +4388,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('asByCls').innerHTML = CLASSES.map(c => { const l = ASG.filter(a => a.c === c.id), todo = l.filter(isTodo).length, miss = l.filter(a => a.st === 'missing').length, next = l.filter(a => a.st === 'due').sort(dueSort)[0];
       return `<button class="ac-row" data-ascls="${c.id}" aria-pressed="${AS.c === c.id}" style="--c:${c.color}">${badge(c)}<span class="tx"><b>${esc(c.name)}</b><small>${miss ? `<span class="bad">${miss} missing</span> · ` : ''}${next ? `Next: ${esc(next.t)}${next.date == null ? '' : ', ' + esc(next.date === TODAY ? 'today' : next.day)}` : 'Nothing due'}</small></span><span class="ac-n${todo ? '' : ' z'}" aria-label="${todo} to do">${todo}</span></button>`; }).join('');
   }
-  // the count next to the class button: the digits are drawn by their ink, so they sit dead center like the sidebar's counts
-  function inkCenter(root, sel) {
-    const dpr = window.devicePixelRatio || 1;
-    root.querySelectorAll(sel).forEach(el => {
-      const t = el.dataset.n || el.textContent.trim(); if (!t) return;
-      const cs = getComputedStyle(el), ink = inkOf(t, cs); if (!ink) return;
-      if (!el.querySelector('canvas.ink')) { el.style.width = el.offsetWidth + 'px'; el.style.height = el.offsetHeight + 'px'; el.style.padding = '0'; el.dataset.n = t; el.innerHTML = `<span class="ink-sr">${esc(t)}</span><canvas class="ink" aria-hidden="true"></canvas>`; }
-      const cv = el.querySelector('canvas.ink'), w = el.clientWidth, h = el.clientHeight, size = parseFloat(cs.fontSize);
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
-      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.font = `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`; c.fillStyle = cs.color; c.textBaseline = 'alphabetic';
-      { const tx = w / 2 - ink.cx * size, ty = h / 2 - ink.mid * size, nd = window.FSX && FSX.inkNudge ? FSX.inkNudge(t, c.font, tx, ty, w, h, dpr) : [0, 0]; c.fillText(t, tx + nd[0], ty + nd[1]); }
-    });
-  }
   // Open in Schoology: the picked class's materials (its assignments are there), else Schoology's calendar, which lists
   // every class's work by due date (Schoology has no single assignments page)
   $('asSgy').addEventListener('click', () => FSX.newTab(FSX.schoology(AS.c ? '/course/' + encodeURIComponent(AS.c) + '/materials' : '/calendar')));
@@ -4803,44 +4789,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <div class="aw-segs">${R.steps.map((x, i) => awSegHTML(x, i, i ? 'next' : 'now')).join('')}</div></div>
       <pre class="aw-log" data-awlog aria-label="What's being sent"></pre></div>`;
   }
-  // what each step sends, ids hidden (like the live page's log)
-  function awLines(x, m) {
-    const fs = DRAFT[m.id] || [], H = '••••', b = t => `<span class="aw-lb">${t}</span>`, M = (v, u, rest = '') => `<span class="aw-lm">${v}</span> <span class="aw-lu">${u}</span>${rest ? '  ' + b(rest) : ''}`, ok = (c, t) => `  <span class="aw-lok">← ${c}</span>${t ? ' ' + b(t) : ''}`;
-    const api = 'https://api.averages.io/v1', sec = `${api}/sections/${H}/assignments/${H}`;
-    if (x.k === 'copy') return fs.filter(f => f.src !== 'local' && f.mode === 'copy').map(f => [f.src === 'canva' ? M('POST', 'https://api.canva.com/rest/v1/exports', `{"design_id":"${H}","format":"${f.fmt}"}`) : f.src === 'drive' ? M('GET', `https://www.googleapis.com/drive/v3/files/${H}/export?type=${f.fmt}`) : M('GET', `https://graph.microsoft.com/v1.0/me/drive/items/${H}/content`), ok(200, shownName(f))]);
-    if (x.k === 'link') return fs.filter(f => f.src !== 'local' && f.mode === 'link').map(f => [M('POST', `https://www.googleapis.com/drive/v3/files/${H}/permissions`, '{"role":"reader","type":"anyone"}'), ok(200, 'anyone with the link can view')]);
-    if (x.k === 'attach') return fs.map(f => [M('PUT', `${api}/uploads/${H}`, f.src === 'local' ? fmtSize(f.bytes || 1024) : shownName(f)), ok(201, 'stored')]);
-    if (x.k === 'pen') return [[M('PUT', `${api}/drafts/${H}`, `{"body":"${esc(answerText(m.answer).slice(0, 40))}…"}`), ok(200, 'saved')]];
-    if (x.k === 'send') return [[M('POST', `${sec}/submissions`, m.writing ? '{"body":"…"}' : `{"files":[${fs.map(() => '"' + H + '"').join(',')}]${(m.noteDraft || '').trim() ? ',"comment":"…"' : ''}}`), ok(200, 'submitted')]];
-    return [[M('GET', `${sec}/submissions/${H}`), ok(200, `revision ${(m.prev || []).length + 1}, turned in just now`)]];
-  }
-  function awRun(R, m, done) {
-    const segs = [...ti.querySelectorAll('.aw-seg')], head = ti.querySelector('[data-awh]'), right = ti.querySelector('[data-awr]'), log = ti.querySelector('[data-awlog]');
-    const fs = DRAFT[m.id] || [], total = fs.reduce((n, f) => n + (f.bytes || 64 * 1024), 0), lines = [];
-    const add = (ln, cur) => { lines.push(ln); if (!log) return; log.querySelectorAll('.cur').forEach(x => x.classList.remove('cur')); log.insertAdjacentHTML('beforeend', `<span class="aw-ln${cur ? ' cur' : ''}">${ln}</span>`); log.scrollTop = log.scrollHeight; };
-    add(`<span class="aw-lb"># turning in ${esc(m.name)} for ${TEACH()}</span>`);
-    let at = -1;
-    const go = i => {
-      if (!ti || !ti.contains(head)) return; at = i;
-      segs.forEach((g, j) => { const cls = j < i ? 'done' : j === i ? 'now' : 'next'; if (g.dataset.cls !== cls) { g.dataset.cls = cls; const t = document.createElement('div'); t.innerHTML = awSegHTML(R.steps[j], j, cls); g.replaceWith(t.firstElementChild); segs[j] = ti.querySelectorAll('.aw-seg')[j]; } });
-      if (i >= R.steps.length) {
-        segs.forEach(g => g.classList.add('ok')); head.innerHTML = `${stepIco('check')}Turned in`; head.classList.add('ok');
-        right.textContent = m.writing ? 'Written answer sent to Schoology' : `${plural(fs.length, 'file')} sent to Schoology`;
-        add(`<span class="aw-lok">✓ turned in</span>`); m.sentLog = lines.map(l => `<span class="aw-ln">${l}</span>`).join('');
-        setTimeout(done, 1100); return;
-      }
-      const x = R.steps[i], ls = awLines(x, m), per = x.ms / Math.max(1, ls.length);
-      head.textContent = x.label + '…';
-      if (x.k === 'attach' && total) {
-        const t0 = performance.now(), fill = () => ti.querySelector('.aw-seg.now [data-awfill]') || ti.querySelectorAll('.aw-seg')[i].querySelector('.aw-fill');
-        const tick = now => { if (at !== i) return; const k = Math.min(1, (now - t0) / x.ms), el = fill(); if (el) el.style.width = (k * 100) + '%'; right.textContent = `${fmtSize(total * k)} of ${fmtSize(total)}`; if (k < 1 && at === i && ti && ti.contains(right)) requestAnimationFrame(tick); };
-        requestAnimationFrame(tick);
-      } else right.textContent = `Step ${i + 1} of ${R.steps.length}`;
-      ls.forEach(([req, res], n) => { setTimeout(() => add(req, true), n * per + 40); setTimeout(() => add(res), n * per + per * .75); });
-      setTimeout(() => go(i + 1), x.ms);
-    };
-    go(0);
-  }
   // a written answer keeps only plain formatting (bold, italic, underline, lists, line breaks)
   function cleanHtml(html) {
     const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'), OK = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'BR', 'P', 'DIV']);
@@ -4956,21 +4904,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     tiStepTo('look'); said('GET', 'Schoology · your turn-ins'); await FST.history(m.c, m.id).catch(() => []); ok('it\'s there');
   }
   const stepsHTML = R => `<div class="ti-steps" role="progressbar" aria-label="Turning in" aria-valuemin="0" aria-valuemax="${R.steps.length}" aria-valuenow="0">${R.steps.map((x, i) => `<div class="ti-step${i ? '' : ' now'}" style="flex:${x.ms} 1 0;--ms:${x.ms}ms" title="${esc(x.label)}"><span class="ti-track"><i></i></span><span class="ti-slab">${stepIco(i ? x.k : 'spin')}<span>${esc(x.short)}</span></span></div>`).join('')}</div>`;
-  function runSteps(R, done) {
-    const segs = [...ti.querySelectorAll('.ti-step')], note = ti.querySelector('[data-stepnote]'), bar = ti.querySelector('.ti-steps');
-    const go = i => {
-      if (!ti) return;
-      segs.forEach((g, j) => {
-        g.className = 'ti-step' + (j < i ? ' done' : j === i ? ' now' : '');
-        g.querySelector('.ti-si').outerHTML = stepIco(j < i ? 'check' : j === i ? 'spin' : R.steps[j].k);
-      });
-      if (bar) bar.setAttribute('aria-valuenow', i);
-      if (i >= R.steps.length) { if (note) note.textContent = 'Turned in'; segs.forEach(g => g.classList.add('ok')); setTimeout(done, 450); return; }
-      if (note) note.textContent = R.steps[i].label + '…';
-      setTimeout(() => go(i + 1), R.steps[i].ms);
-    };
-    go(0);
-  }
   let tiHL = null, tiShown = null, tiReady = {};
   function tiRender(keepFocus) {
     if (!ti) return;
@@ -5167,13 +5100,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ti.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('over'); } });
     ti.addEventListener('dragleave', e => { const d = e.target.closest('[data-drop]'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
     ti.addEventListener('drop', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); tiAdd(e.dataTransfer.files); } });
-  }
-  // Built into an assignment's page (Materials): the same pieces as the popup, without its frame
-  function tiMount(id, box) {
-    if (ti && !tiInline) return;
-    tiInline = true; tiFull = true; tiSel = id; tiSrc = null; tiHL = null; tiShown = null; tiReady = {};
-    box.innerHTML = `<div class="ti-inline"><div class="ti-list" hidden></div><div class="ti-main"></div><div class="ti-foot"></div></div>`;
-    ti = box.firstElementChild; tiWire(); tiRender();
   }
   function tiUnmount() { if (!tiInline) return; if (ti) saveNote(); ti = null; tiInline = false; tiSrc = null; }
   function tiOpen(id, full) {

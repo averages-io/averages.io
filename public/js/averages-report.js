@@ -7,7 +7,7 @@
  *
  * data: {
  *   name, studentId,                          // the student (studentId may be '')
- *   source: 'Schoology' | 'Google Classroom',
+ *   source: 'Schoology',
  *   classes: [{ period, name, teacher, pct }],   // pct: number, or null for a class with nothing graded
  *   overall: { letter, pct } | null,
  *   gpa: { unweighted, weighted } | null,

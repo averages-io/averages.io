@@ -333,7 +333,7 @@ export default function LegacyPage({
       (window as any).__AVERAGES_MODE__ = session.mode;
       (window as any).__AVERAGES_NAME__ = typeof session.name === "string" ? session.name : "";
       (window as any).__AVERAGES_SCHOOL_EMAIL__ = typeof session.email === "string" ? session.email : "";
-      (window as any).__AVERAGES_PROVIDER__ = session.mode === "live" ? (session.provider === "google" ? "google" : "schoology") : "";
+      (window as any).__AVERAGES_PROVIDER__ = session.mode === "live" ? "schoology" : "";
       let pickedIncognito = false;
       try {
         if (session.incognito) window.localStorage.setItem("averages_account_mode", "incognito");

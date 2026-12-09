@@ -101,7 +101,7 @@ export interface SessionState {
   name?: string;
   /** Signed in as under 13: Incognito only (sealed into the session by the API). */
   incognito?: boolean;
-  provider?: "schoology" | "google";
+  provider?: "schoology";
   uid?: string;
   /** The school email Schoology has for them. */
   email?: string;
@@ -137,7 +137,7 @@ export async function getSession(opts?: { fresh?: boolean }): Promise<SessionSta
         mode: data?.demo ? "demo" : "live",
         name: data?.name,
         incognito: data?.incognito === true,
-        provider: data?.provider === "google" ? "google" : "schoology",
+        provider: "schoology",
         uid: data?.uid != null ? String(data.uid) : undefined,
         email: typeof data?.email === "string" ? data.email.slice(0, 200) : undefined,
       };
@@ -350,7 +350,7 @@ export async function loadBundle(): Promise<Bundle | null | "signed_out"> {
 
   try {
     // The student's time zone (Settings > Time Zone, else this device's), so
-    // Schoology's local due times and Classroom's UTC ones land on the right day.
+    // Schoology's local due times land on the right day.
     let tz = "";
     try {
       tz = studentTimeZone();

@@ -1670,7 +1670,6 @@
     ];
     const AV_LIVE = !!(window.__AVERAGES__ && window.__AVERAGES__.data) && window.__AVERAGES__.mode !== 'demo';
     const AV_DATA = AV_LIVE ? window.__AVERAGES__.data : {};
-    const AV_CLASSROOM = AV_LIVE && (AV_DATA.platform === 'classroom' || AV_DATA.PEOPLE_PLATFORM === 'classroom');
     // The directory comes from the people extra; if that failed, nobody's
     // card is filled from the sample teachers above.
     if (AV_LIVE && !Array.isArray(AV_DATA.CONTACTS)) CONTACTS.length = 0;
@@ -1704,7 +1703,7 @@
         });
         const deptKey = document.getElementById('tcDept').closest('.tc-row').querySelector('.k');
         if (deptKey) deptKey.textContent = String(c.dept || '').includes(',') ? 'Classes' : 'Class';
-        document.getElementById('tcMessage').hidden = AV_CLASSROOM || !/^\d{1,20}$/.test(String(c.id || ''));
+        document.getElementById('tcMessage').hidden = !/^\d{1,20}$/.test(String(c.id || ''));
       }
       document.getElementById('tcMessage').onclick = () => {
         window.location.href = `messages.html?compose=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name)}&dept=${encodeURIComponent(c.dept || '')}&color=${encodeURIComponent(color)}`;
@@ -1744,10 +1743,6 @@
     ];
     applyCourseCustomizationsInPlace(COURSES);
     COURSES.forEach(c => { ['code', 'period', 'teacher', 'section'].forEach(k => { if (c[k] === undefined || c[k] === null) c[k] = ''; }); });
-    function courseMetaLine(c) {
-      const left = [c.period !== '' ? `Pd:${c.period}` : '', c.teacher].filter(Boolean).join(' ');
-      return [left, c.section].filter(Boolean).join(' - ');
-    }
 
     // Which course this hub is showing — from ?course=<id> in the URL,
     // same route shape as site-map.md's /courses/{course_id}. Falls back
@@ -1959,12 +1954,6 @@
     announceModal.addEventListener('click', e => { if (e.target === announceModal) closeAnnounceModal(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && announceModal.classList.contains('show')) closeAnnounceModal(); });
 
-    function gradeBand(letter) {
-      if (letter.startsWith('A')) return 'good';
-      if (letter.startsWith('B')) return 'mid';
-      if (letter.startsWith('C')) return 'mid';
-      return 'bad';
-    }
     const TREND_ARROW = { up: '↗', down: '↘', flat: '–' };
     const TREND_WORD = { up: 'Trending up', down: 'Trending down', flat: 'Holding steady' };
 
@@ -2085,7 +2074,6 @@
       const mi = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].toLowerCase());
       return new Date(m[3] ? Number(m[3]) : 2026, mi, Number(m[2]));
     }
-    function upDayLabel(d) { return `${FULL_DAYS[d.getDay()]}, ${FULL_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; }
     function upTime(item) { if (item.type === 'event' && item.allDay) return 'All day'; return item.time ? item.time.toLowerCase() : '11:59 pm'; }
     // Overdue rows: "Due 3 days ago" / "Due 5 hours ago" (11:59 PM unless a time is given).
     // "Now" for due math: the real time with live data; with the sample data
@@ -2542,10 +2530,7 @@
       const btn = document.getElementById('openLmsBtn');
       if (!btn || !AV_LIVE) return;
       let href = '';
-      if (AV_CLASSROOM) {
-        if (/^https:\/\/classroom\.google\.com\//.test(String(course.link || ''))) href = course.link;
-        document.getElementById('openLmsLabel').textContent = 'Open in Google Classroom';
-      } else if (avgIsId(course.id)) {
+      if (avgIsId(course.id)) {
         let host = '';
         try { const s = JSON.parse(localStorage.getItem('averages_login_school') || 'null'); host = String((s && s.schoology && s.schoology.domain) || '').toLowerCase(); } catch (e) {}
         if (!/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) host = 'app.schoology.com';

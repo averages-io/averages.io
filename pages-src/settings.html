@@ -4532,9 +4532,8 @@
     (function schoolSection() {
       if (window.__AVERAGES_MODE__ !== 'live') return;
       const $ = id => document.getElementById(id);
-      const lms = window.__AVERAGES_PROVIDER__ === 'google' ? 'classroom' : 'schoology';
       let saved = null;
-      try { saved = (JSON.parse(localStorage.getItem('averages_login_school') || 'null') || {})[lms] || null; } catch {}
+      try { saved = (JSON.parse(localStorage.getItem('averages_login_school') || 'null') || {}).schoology || null; } catch {}
       const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
       const domain = saved && HOST.test(String(saved.domain || '').toLowerCase()) ? String(saved.domain).toLowerCase() : '';
       const name = saved && typeof saved.name === 'string' && saved.name.trim() && saved.name !== 'Your school' ? saved.name.trim().slice(0, 120) : '';
@@ -4542,10 +4541,9 @@
       $('studentIdRow').hidden = true;
       $('schoolNameRow').hidden = !name;
       if (name) $('schoolNameValue').textContent = name;
-      // Schoology only: Classroom has no school address to link to.
       const link = $('schoolLmsLink');
-      $('schoolLmsRow').hidden = !(lms === 'schoology' && domain);
-      if (lms === 'schoology' && domain) { link.href = 'https://' + domain; link.textContent = domain; }
+      $('schoolLmsRow').hidden = !domain;
+      if (domain) { link.href = 'https://' + domain; link.textContent = domain; }
       const em = typeof window.__AVERAGES_SCHOOL_EMAIL__ === 'string' ? window.__AVERAGES_SCHOOL_EMAIL__.trim() : '';
       $('schoolEmailRow').hidden = !em;
       if (em) $('schoolEmailValue').textContent = em;

@@ -1085,14 +1085,6 @@
      stretching the bubble past the panel. */
   .msgs-shell.live .msgs-bubble { white-space: pre-wrap; overflow-wrap: anywhere; }
   .msgs-row-context-menu-item[hidden], .modal-row[hidden] { display: none; }
-  /* Google Classroom has no messages: one panel with a note, no list and
-     no composer. After the 720px rule above on purpose, so this wins on
-     phones too. */
-  .msgs-shell.no-messaging .msgs-list-panel { display: none; }
-  .msgs-shell.no-messaging .msgs-thread-panel { display: flex; }
-  .msgs-shell.no-messaging .msgs-thread-empty p { max-width: 340px; }
-  .msgs-shell.no-messaging .msgs-thread-empty .msgs-no-messaging-title { color: var(--text-dark); }
-  .msgs-shell.no-messaging .msgs-thread-empty .msgs-state-btn { margin-top: 4px; }
   /* Messages are read, not glanced at: the device's own text font, a little bigger */
   .msgs-bubble, .msgs-thread-row-preview, .msgs-shell textarea, .msgs-shell [contenteditable="true"] {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1445,7 +1437,6 @@
     const MSG_AV = window.__AVERAGES__;
     const MSG_LIVE = !!(MSG_AV && MSG_AV.data && MSG_AV.mode === 'live');
     const MSG_DATA = MSG_LIVE ? MSG_AV.data : {};
-    const MSG_CLASSROOM = MSG_LIVE && (MSG_DATA.platform === 'classroom' || MSG_DATA.PEOPLE_PLATFORM === 'classroom');
     const MSG_API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
     // Anyone who isn't one of the student's teachers gets this grey.
     const MSG_NEUTRAL = '#83849a';
@@ -1757,7 +1748,6 @@
     // real Schoology id is digits; a course page that couldn't match the
     // teacher sends a made-up id with their name, so they're found by name.
     function liveComposeDeepLink(composeId, params) {
-      if (MSG_CLASSROOM) return;
       const name = liveText(params.get('name'), 120);
       const realId = /^\d+$/.test(composeId) ? composeId : '';
       const known = () => (realId && TEACHERS[realId] ? realId : (name ? livePersonIdByName(name) : ''));
@@ -1911,17 +1901,6 @@
       threadList.addEventListener('click', e => {
         if (e.target.closest('[data-action="retry-inbox"]')) liveRetryInbox();
       });
-      if (MSG_CLASSROOM) {
-        msgsShell.classList.add('no-messaging');
-        const emo = threadEmpty.querySelector('.emo');
-        threadEmpty.textContent = '';
-        if (emo) threadEmpty.appendChild(emo);
-        threadEmpty.insertAdjacentHTML('beforeend', `
-          <p class="msgs-no-messaging-title">Google Classroom doesn't have messages.</p>
-          <p class="hint">Your teachers' announcements are on Home and each class page.</p>
-          <a class="msgs-state-btn" href="home.html">Go to Home</a>`);
-        updateSubtitle();
-      }
     }
 
     const TEACHERS = {
@@ -2162,7 +2141,7 @@
     }
 
     function updateSubtitle() {
-      if (MSG_LIVE && (MSG_CLASSROOM || liveInboxState !== 'ready')) {
+      if (MSG_LIVE && liveInboxState !== 'ready') {
         document.getElementById('msgsSubtitle').textContent = '';
         return;
       }

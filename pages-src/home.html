@@ -1688,7 +1688,6 @@
 
     const HOME_LIVE = !!(window.__AVERAGES__ && window.__AVERAGES__.data) && window.__AVERAGES__.mode !== 'demo';
     const HOME_DATA = HOME_LIVE ? window.__AVERAGES__.data : {};
-    const HOME_CLASSROOM = HOME_LIVE && (HOME_DATA.platform === 'classroom' || HOME_DATA.PEOPLE_PLATFORM === 'classroom');
     let UPDATES_FAILED = HOME_LIVE && !Array.isArray(HOME_DATA.COURSE_UPDATES);
     function avWall(x) { return window.averagesWallClock ? window.averagesWallClock(x) : (x == null ? new Date() : new Date(x)); }
     if (HOME_LIVE) {
@@ -1920,9 +1919,7 @@
     const messagesList = document.getElementById('messagesList');
     function renderMessagesWidget() {
       if (HOME_LIVE && !(Array.isArray(MESSAGES) && MESSAGES.length)) {
-        messagesList.innerHTML = HOME_CLASSROOM
-          ? '<p class="widget-empty">Google Classroom doesn’t have messages.</p>'
-          : '<p class="widget-empty">No messages yet.</p>';
+        messagesList.innerHTML = '<p class="widget-empty">No messages yet.</p>';
         return;
       }
       messagesList.innerHTML = MESSAGES.map(m => `
@@ -1989,7 +1986,7 @@
         UPDATES_FAILED = !Array.isArray(HOME_DATA.COURSE_UPDATES);
         COURSE_UPDATES = UPDATES_FAILED ? [] : HOME_DATA.COURSE_UPDATES;
       }
-      // people: Classroom posts show the class's teacher, now that it's known.
+      // people: posts show the class's teacher, now that it's known.
       if (name === 'updates' || name === 'people') renderCourseUpdates();
     };
 

@@ -883,7 +883,7 @@
     var raw = sget('averages_session_state');
     if (raw) { try { var p = JSON.parse(raw); if (Date.now() - p.at < 60000 && p.state && p.state.mode === 'live' && p.state.uid) return Promise.resolve(p.state); } catch (e) { /* ask */ } }
     return getJSON('/auth/me').then(function (d) {
-      var state = { mode: d && d.demo ? 'demo' : 'live', name: d && d.name, incognito: !!(d && d.incognito), provider: d && d.provider === 'google' ? 'google' : 'schoology', uid: d && d.uid != null ? String(d.uid) : undefined, email: d && d.email || '', picture: d && d.pictureUrl || '' };
+      var state = { mode: d && d.demo ? 'demo' : 'live', name: d && d.name, incognito: !!(d && d.incognito), provider: 'schoology', uid: d && d.uid != null ? String(d.uid) : undefined, email: d && d.email || '', picture: d && d.pictureUrl || '' };
       sset('averages_session_state', JSON.stringify({ at: Date.now(), state: state }));
       return state;
     });
@@ -2152,7 +2152,7 @@
     var prof = incog ? {} : window.FSX.lget('averages_profile') || {};
     var name = (typeof prof.name === 'string' && prof.name.trim()) || (me.name || '').trim() || 'You';
     var photo = typeof prof.photo === 'string' && /^data:image\//.test(prof.photo) ? prof.photo : '';
-    var schoolSaved = ((window.FSX.lget('averages_login_school') || {})[me.provider === 'google' ? 'classroom' : 'schoology']) || {};
+    var schoolSaved = ((window.FSX.lget('averages_login_school') || {}).schoology) || {};
     var school = typeof schoolSaved.name === 'string' && schoolSaved.name.trim() && schoolSaved.name !== 'Your school' ? schoolSaved.name.trim().slice(0, 120) : '';
 
     // ---------- classes ----------

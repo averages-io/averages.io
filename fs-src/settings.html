@@ -4298,7 +4298,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('fs:seen', () => { let n = 0; NT_ITEMS.forEach(it => { if (!NT_SEEN.has(it.id) && FSX.seen.has(it.kind, it.raw)) { Set.prototype.add.call(NT_SEEN, it.id); n++; } }); if (n) { ntBadge(); NT.onChange(); } });
   const NT = Object.assign({ here: null, onChange: () => {} }, typeof NT_HOOKS === 'object' ? NT_HOOKS : {});
   let ntEl = null, ntFrom = null, ntScope = NT.here || 'all';
-  const ntIsSeen = id => NT_SEEN.has(id);
   const ntLive = scope => NT_ITEMS.filter(it => !NT_SEEN.has(it.id) && (scope === 'all' || it.c === scope)).sort((a, b) => a.ago - b.ago); // newest first
   function ntBadge() {
     const n = ntLive('all').length, ct = $('ntCt'), b = $('ntBtn'); if (!ct || !b) return;
@@ -5670,14 +5669,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   };
   document.addEventListener('pointerup', cDrop); document.addEventListener('pointercancel', cDrop);
   const pushTypes = () => ({ grades: SG.nGrades, assignments: SG.nAssign, due: SG.nDue, messages: SG.nMsgs, announcements: SG.nAnn });
-  // the test notification: slides in, stays 5 seconds (longer while you point at it), then slides back out to the right
-  function noteGo(n) {
-    if (!n || n.dataset.going) return; n.dataset.going = '1'; clearTimeout(n._t);
-    if (calm() || !n.animate) { n.remove(); return; }
-    const h = n.offsetHeight;
-    n.style.pointerEvents = 'none';
-    n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(calc(100% + 24px))' }], { duration: 280, easing: 'cubic-bezier(.4, 0, .8, .2)', fill: 'forwards' }).onfinish = () => n.remove();
-  }
   function testNote() {
     window.AveragesPush.test().then(r => toast(r.ok ? 'Sent. It shows up in a moment.' : 'Couldn\'t send a test. Try again in a moment.'));
   }
@@ -5999,20 +5990,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           }
           window.axT2 = setTimeout(() => { SGV.askSetup = false; if (SG.sec === 'ai') sgPane(); }, w);
         }, 3000);
-      };
-      // (not used now) the "is initializing" card from A.I. search (public/js/averages-ai.js)
-      const axCard = () => {
-        const el = document.createElement('div'); el.className = 'av-ai-init'; el.setAttribute('role', 'status');
-        el.innerHTML = '<span class="av-ai-load" aria-hidden="true"></span><span class="tx"><b>Getting it set up for your account</b><small></small><i class="bar"><i></i></i></span>';
-        document.body.appendChild(el);
-        const t0 = Date.now(), est = 3000, fill = el.querySelector('.bar > i'), sm = el.querySelector('small');
-        const paint = () => { const g = Date.now() - t0, left = Math.ceil((est - g) / 1000); sm.textContent = left > 1 ? 'About ' + left + ' s left' : 'Almost there…'; fill.style.width = Math.min(96, g / est * 100).toFixed(1) + '%'; };
-        paint(); const tick = setInterval(paint, 250);
-        setTimeout(() => {
-          clearInterval(tick); el.classList.add('ok'); el.querySelector('b').textContent = 'Ask A.I. is ready'; sm.textContent = 'Ask it anything about your classes in search.'; fill.style.width = '100%';
-          SGV.askSetup = false; if (SG.sec === 'ai') sgPane();
-          setTimeout(() => { el.style.transition = 'opacity .2s ease'; el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2200);
-        }, est);
       };
       const AX2 = (R) => {
         const arrow = '<svg class="ax2-arr" viewBox="0 0 64 12" aria-hidden="true"><path d="M1 6h52" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 3" stroke-linecap="round"/><path d="M54 1.8 59.5 6 54 10.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';

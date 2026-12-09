@@ -48,7 +48,7 @@ export const LATE_EXTRAS: Readonly<Record<string, Readonly<Partial<Record<ExtraN
 export const EXTRAS_LATE_GIVE_UP_MS = 20000;
 
 const COURSE_PAGES = new Set(["course-home", "gradebook", "course-materials"]);
-/** An assignment or class id from Schoology or Classroom. */
+/** An assignment or class id from Schoology. */
 const LMS_ID = /^\d{1,24}$/;
 
 /**
@@ -62,7 +62,7 @@ export const HUB_DAYS_BACK = 60;
 export const HUB_DAYS_AHEAD = 120;
 
 /**
- * A class id as it may appear in ?course=. Schoology and Classroom ids are
+ * A class id as it may appear in ?course=. Schoology ids are
  * digits; anything that isn't a plain token never reaches a URL or a key.
  */
 const COURSE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -189,9 +189,7 @@ export function mergeExtra(data: Data, req: Pick<ExtraRequest, "name" | "course"
       return true;
     }
     case "updates":
-      // Classroom answers { COURSE_UPDATES: null }: the bundle already has
-      // its announcements, so leave those alone.
-      if (!Array.isArray(payload.COURSE_UPDATES)) return payload.COURSE_UPDATES === null;
+      if (!Array.isArray(payload.COURSE_UPDATES)) return false;
       data.COURSE_UPDATES = payload.COURSE_UPDATES;
       return true;
     case "events":
@@ -201,8 +199,7 @@ export function mergeExtra(data: Data, req: Pick<ExtraRequest, "name" | "course"
       if (payload.partial === true) data.EVENTS_PARTIAL = true;
       return true;
     case "gradebook": {
-      // Classroom answers { GRADEBOOK: null }: the bundle's is exact already.
-      if (!isRecord(payload.GRADEBOOK)) return payload.GRADEBOOK === null;
+      if (!isRecord(payload.GRADEBOOK)) return false;
       const merged: Data = isRecord(data.GRADEBOOK) ? { ...data.GRADEBOOK } : {};
       for (const [id, entry] of Object.entries(payload.GRADEBOOK)) {
         // Replace that class's entry whole: the extra's categories and

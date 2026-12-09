@@ -331,8 +331,7 @@
         canva_duplicate_import: 'That file is already in your Canva.', canva_rate_limited: 'Canva is busy. Try again in a minute.',
         canva_invalid_file: 'Canva can’t open this file. Download it instead.', file_too_large: 'Files over 25 MB can’t open in Canva.',
         file_not_found: 'That file was removed. Reload to see what’s attached.', canva_design_gone: 'That design was deleted in Canva.',
-        too_many_save_jobs: 'Two saves to Canva are already running. Try again when one finishes.', too_many_files: 'Pick at most 50 files to save to Canva.',
-        save_unavailable: 'Saving to Canva isn’t available right now. Try again later.', incognito_mode: 'Canva is off in Incognito.',
+        incognito_mode: 'Canva is off in Incognito.',
         not_available_in_demo: 'Canva isn’t available in the demo.',
       })[code] || 'Couldn’t open this in Canva. Try again in a moment.';
     },

@@ -37,7 +37,6 @@
   function liveData() {
     var av = window.__AVERAGES__;
     if (!av || av.mode !== 'live' || !av.data || !Array.isArray(av.data.COURSES)) return null;
-    if (window.__AVERAGES_PROVIDER__ === 'google' || av.data.platform === 'classroom') return null;
     return av.data;
   }
   function switchedOn() {
