@@ -1090,9 +1090,30 @@
   // A grade's seen mark carries its score ("id@18/20"), so a regrade (same assignment, a new score) is new again.
   // A plain id is a mark from before scores were kept: it still counts as seen, unless a scored mark replaced it.
   function seenKey(kind, id) { var s = String(id == null ? '' : id); return kind === 'g' && GVER[s] ? s + '@' + GVER[s] : s; }
+  // A plain id can also come from another device (scores never leave this one, seenBase): it counts unless the
+  // grade was posted on a later day than the one it was marked seen (a regrade since).
   function gradeSeen(l, s) {
     if (GVER[s]) { if (l.indexOf(s + '@' + GVER[s]) >= 0) return true; if (l.some(function (x) { return x.indexOf(s + '@') === 0; })) return false; }
-    return l.indexOf(s) >= 0;
+    return plainSeen(l, 'g', s, s);
+  }
+  function plainSeen(l, kind, key, gradeId) {
+    if (l.indexOf(key) < 0) return false;
+    var day = (seenAtRead()[kind] || {})[key], posted = seenAge['g:' + gradeId];
+    return !(typeof day === 'number' && posted && Math.floor(posted / 86400000) > day);
+  }
+  /** What leaves this device: every id without a grade's score ("9@18/20" goes as "9"). The API's sync.ts does the same. */
+  function seenBase(id) { var s = String(id), at = s.indexOf('@'); return at < 0 ? s : s.slice(0, at); }
+  function seenOut(v, at) {
+    var out = {}, outAt = {};
+    Object.keys(v || {}).forEach(function (k) {
+      if (!Array.isArray(v[k])) return;
+      var l = []; v[k].forEach(function (id) { var b = seenBase(id); if (l.indexOf(b) < 0) l.push(b); }); out[k] = l;
+    });
+    Object.keys(at || {}).forEach(function (k) {
+      var m = at[k]; if (!m || typeof m !== 'object') return; outAt[k] = {};
+      Object.keys(m).forEach(function (id) { var b = seenBase(id); if (!(outAt[k][b] >= m[id])) outAt[k][b] = m[id]; });
+    });
+    return { seen: out, seenAt: outAt };
   }
   function today() { return Math.floor(Date.now() / 86400000); }
   // 's' is every page's New stickers (FSX.stickers), so it keeps more (the API's sync.ts STICKER_CAP)
@@ -1117,7 +1138,7 @@
     clearTimeout(seenPushT);
     seenPushT = setTimeout(function () {
       seenTrim();
-      fetch(API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: lget('averages_seen') || {}, seenAt: lget('averages_seen_at') || {} }) }).catch(function () {});
+      fetch(API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seenOut(lget('averages_seen'), lget('averages_seen_at'))) }).catch(function () {});
     }, 1500);
   }
   function seenPull(me) {
@@ -1133,7 +1154,7 @@
         theirs.forEach(function (x) { var d = theirAt[k] && theirAt[k][x]; if (typeof d === 'number') { at[k] = at[k] || {}; if (!(at[k][x] >= d)) at[k][x] = d; } });
         var all = mine.slice(); theirs.forEach(function (x) { if (all.indexOf(x) < 0) all.push(x); }); all = all.slice(-seenCap(k));
         if (all.length > mine.length) added = true;
-        if (mine.some(function (x) { return theirs.indexOf(x) < 0; })) theirsMissing = true;
+        if (mine.some(function (x) { return theirs.indexOf(seenBase(x)) < 0; })) theirsMissing = true;
         if (all.length) out[k] = all;
       });
       if (added) lset('averages_seen', out);
@@ -1776,13 +1797,19 @@
         return ns + ':h' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
       }
       function all() { if (!stickCache) { var l = FSX.seen.read().s; stickCache = new Set(Array.isArray(l) ? l.map(String) : []); } return stickCache; }
+      // a grade's sticker is kept at its score on this device and as the id alone on the others (seenBase)
+      function scored(k) {
+        var b = seenBase(k); if (b === k) return false;
+        var l = Array.from(all()); if (l.some(function (x) { return x !== k && x.indexOf(b + '@') === 0; })) return false;
+        return plainSeen(l, 's', b, b.slice(ns.length + 1));
+      }
       if (legacy) {
         var old = lget(legacy);
         if (Array.isArray(old) && old.length) FSX.seen.mark('s', old.slice(-200).map(key));
         try { if (old != null) LS.removeItem(legacy); } catch (e) { /* stays */ }
       }
       var api = {
-        has: function (id) { return all().has(key(id)); },
+        has: function (id) { var k = key(id); return all().has(k) || scored(k); },
         add: function (id) { if (!api.has(id)) FSX.seen.mark('s', key(id)); return api; },
       };
       return api;

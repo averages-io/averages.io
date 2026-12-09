@@ -59,12 +59,15 @@
       return !!o && o.syncAcrossDevices === false;
     } catch { return true; }
   }
+  // Grades are never stored on our servers: a grade's score stays on this device ("9@18/20" goes as "9").
+  const seenBase = (id) => { const s = String(id), at = s.indexOf('@'); return at < 0 ? s : s.slice(0, at); };
+  function seenOut(v) { const out = {}; Object.keys(v).forEach((k) => { if (Array.isArray(v[k])) out[k] = [...new Set(v[k].map(seenBase))]; }); return out; }
   let seenPushT = 0;
   function seenPush() {
     if (seenSyncOff()) return;
     clearTimeout(seenPushT);
     seenPushT = setTimeout(() => {
-      fetch(SYNC_API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: readSeen() }) }).catch(() => {});
+      fetch(SYNC_API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: seenOut(readSeen()) }) }).catch(() => {});
     }, 1500);
   }
   function seenPull() {
@@ -77,7 +80,7 @@
         const mine = Array.isArray(local[k]) ? local[k].map(String) : [], theirs = Array.isArray(j.seen[k]) ? j.seen[k].map(String) : [];
         const all = [...new Set([...mine, ...theirs])].slice(-SEEN_CAP);
         if (all.length > mine.length) added = true;
-        if (mine.some((x) => !theirs.includes(x))) theirsMissing = true;
+        if (mine.some((x) => !theirs.includes(seenBase(x)))) theirsMissing = true;
         if (all.length) out[k] = all;
       });
       if (added) {
