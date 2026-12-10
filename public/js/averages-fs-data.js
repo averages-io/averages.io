@@ -133,8 +133,13 @@
     + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}'
     // "Letter grades on stickers" off: just the score, in the grade's color
     + '.fst.f-gr.f-nol{padding:0 11px;margin-left:0}.fst.f-sm.f-gr.f-nol{padding:0 8px}.fst.f-lg.f-gr.f-nol{padding:0 14px}.fst.f-gr.f-nol .fpt{color:color-mix(in srgb,var(--fk) 80%,var(--ink))}'
-    + 'html.fsx-hide :is(' + HIDE_SEL + '):not(.fsx-shown){filter:blur(7px);cursor:pointer;user-select:none}'
-    + 'html.fsx-hide :is(.gs-box,.gd-chartbox):not(.fsx-shown) *{pointer-events:none}';   // no hover tips on a hidden chart
+    + 'html.fsx-hide :is(' + HIDE_SEL + '):not(.fsx-shown){filter:blur(10px);scale:.9;opacity:.75;cursor:pointer;user-select:none}'
+    // a chart doesn't shrink (#fsx-x only lifts this rule to the one above's weight) and shows no hover tips
+    + 'html.fsx-hide :is(.gs-box,.gd-chartbox,#fsx-x):not(.fsx-shown){scale:none}html.fsx-hide :is(.gs-box,.gd-chartbox):not(.fsx-shown) *{pointer-events:none}'
+    // a tapped grade defogs: the blur clears while it springs up to full size (shown at once with Reduce motion or Potato mode)
+    + '.fsx-in{animation:fsxClear .45s ease,fsxGrow .55s cubic-bezier(.34,1.56,.64,1)}'
+    + '@keyframes fsxClear{from{filter:blur(10px);opacity:.75}}@keyframes fsxGrow{from{scale:.9}}'
+    + '@media (prefers-reduced-motion:reduce){.fsx-in{animation:none}}body.potato-mode .fsx-in{animation:none}';
   // blurred until tapped: the first tap shows it (and anything blurred inside it) instead of opening it
   root.classList.toggle('fsx-hide', !!fsOpt().hideGrades);
   document.addEventListener('click', function (e) {
@@ -143,6 +148,7 @@
     for (var up = el.parentElement && el.parentElement.closest(HIDE_SEL); up && !up.classList.contains('fsx-shown'); up = up.parentElement && up.parentElement.closest(HIDE_SEL)) el = up;
     e.preventDefault(); e.stopPropagation();
     [el].concat([].slice.call(el.querySelectorAll(HIDE_SEL))).forEach(function (x) { x.classList.add('fsx-shown'); });
+    el.classList.add('fsx-in'); setTimeout(function () { el.classList.remove('fsx-in'); }, 700);   // only the tapped one animates, once
   }, true);
   (function () { var st = document.createElement('style'); st.id = 'fstStyle'; st.textContent = ST_CSS; (document.head || root).appendChild(st); })();
   var ST_ICON = { alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
