@@ -4421,7 +4421,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   /* ===== end Notifications ===== */
 
   // ---------- frame: sidebar classes, avatar, pin, menu, toast (same as Home) ----------
-  const renderSide = () => { $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + c.pct.toFixed(1) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${c.pct.toFixed(1)}%</small></span>`}</a>`).join(''); };
+  const renderSide = () => { $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + FSX.pf(c.pct) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${FSX.pf(c.pct)}%</small></span>`}</a>`).join(''); };
   renderSide();
   const inkCv = document.createElement('canvas'), inkC2 = inkCv.getContext('2d', { willReadFrequently: true }), inkMemo = new Map();
   function inkOf(text, cs) {
@@ -4636,7 +4636,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const cmark = (s, q) => { const w = cwords(q).sort((a, b) => b.length - a.length)[0], t = String(s); if (!w) return esc(t); const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
   let cmdk = null, cmdkFrom = null;
   const crow = (attrs, lead, th, sub, cls = '') => `<button class="mi${cls}" ${attrs}>${lead}<span class="tx"><b>${th}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${c.pct.toFixed(1)}%`);
+  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${FSX.pf(c.pct)}%`);
   function cmdkRender() {
     const q = cmdk.querySelector('input').value.trim(), res = cmdk.querySelector('.cmdk-res'); let html = '';
     const page = ([p, ic]) => crow(p === HERE ? 'data-cmdkx' : `data-toast="the ${p} page"`, ico(ic), cmark(p, q), p === HERE ? "You're here" : '');
@@ -4780,7 +4780,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['Europe/Athens', 'Eastern Europe'], ['Asia/Dubai', 'Dubai'], ['Asia/Kolkata', 'India'], ['Asia/Shanghai', 'China'], ['Asia/Tokyo', 'Japan'],
     ['Asia/Seoul', 'Korea'], ['Australia/Sydney', 'Sydney'], ['Pacific/Auckland', 'New Zealand'], ['UTC', 'UTC']];
   const tzLabel = z => { const c = TZ_COMMON.find(x => x[0] === z); return c ? `${c[1]} (${zoneName(z.split('/').pop())})` : zoneName(z); };
-  const zoneNow = z => { try { return new Intl.DateTimeFormat(window.AvI18n ? AvI18n.locale : 'en-US', { timeZone: z, hour: 'numeric', minute: '2-digit' }).format(new Date()); } catch (e) { return ''; } };
+  const zoneNow = z => { try { return new Intl.DateTimeFormat(window.AvI18n ? AvI18n.locale : 'en-US', Object.assign({ timeZone: z }, FSX.tOpt())).format(new Date()); } catch (e) { return ''; } };
   // what's being tried out right now: each one can be turned on by itself once New features early is on
   const EXPS = [['planner', 'Study planner', 'Splits big assignments into small steps and spreads them across the days before they\'re due.'],
                 ['goals', 'Grade goals', 'Set the grade you want in a class and see what you need on what\'s left.'],
@@ -4788,9 +4788,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
                 ['recap', 'Weekly recap', 'A Sunday summary on Home: what you turned in, new grades and what\'s due next week.']];
   const startOf = v => STARTS.find(x => x[0] === v) || STARTS[0];
   const startNow = () => startOf(optGet().openTo)[0];
-  // Scores on status stickers (Appearance): points or percent on graded stickers where no percent sits beside them
-  const SCORES = [['points', 'Points'], ['percent', 'Percent']];
-  const scoreNow = () => optGet().stickerScores === 'percent' ? 'percent' : 'points';
+  // the choice menus in Appearance: the saved option, its choices (the first is the default, saved as no value) and the toast
+  const PICKS = {
+    score: { k: 'stickerScores', t: 'Scores on status stickers', list: [['points', 'Points'], ['percent', 'Percent']], done: v => v === 'percent' ? 'Graded stickers now show the percent.' : 'Graded stickers now show the points.' },
+    dec: { k: 'gradeDecimals', t: 'Decimals on grades', list: [['one', '97.3%'], ['none', '97%']], done: v => v === 'none' ? 'Grades now show whole percents.' : 'Grades now show one decimal.' },
+    week: { k: 'weekStart', t: 'Week starts on', list: [['sun', 'Sunday'], ['mon', 'Monday']], done: v => `The calendar's weeks now start on ${v === 'mon' ? 'Monday' : 'Sunday'}.` },
+    clock: { k: 'clock', t: 'Time', list: [['12', '12-hour'], ['24', '24-hour']], done: v => v === '24' ? 'Times now show as 15:30.' : 'Times now show as 3:30 PM.' },
+    due: { k: 'dueStyle', t: 'Due dates', list: [['date', 'Dates'], ['count', 'Countdown']], done: v => v === 'count' ? 'Due dates now count down the days.' : 'Due dates now show the date.' },
+  };
+  const pickNow = id => { const P = PICKS[id], v = optGet()[P.k]; return P.list.some(x => x[0] === v) ? v : P.list[0][0]; };
+  const pickT = id => PICKS[id].list.find(x => x[0] === pickNow(id))[1];
+  const scoreNow = () => pickNow('score');
   const PLANS = { plus: { t: 'Averages Plus', pr: '$1.99 a month plus tax' }, free: { t: 'Free', pr: '' } };   // $1.99 + tax
   // What Plus costs, from GET /billing/status's price ({ amount in cents, currency, interval, intervalCount }),
   // in the student's own currency: "$1.99 a month", "€34.99 a year". Empty when Stripe hasn't said yet.
@@ -4810,7 +4818,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['account', 'profile', 'Name and photo', 'profile picture edit name avatar'], ['account', 'email', 'Email', 'address school'], ['account', 'school', 'School', 'lincoln high district student id'], ['account', 'sgy', 'Schoology website', 'schoology url address domain site link'],
     ['account', 'avemail', 'Averages email', 'email address verify change add code'], ['account', 'start', 'Open to', 'start page open first home default landing'], ['account', 'tz', 'Time zone', 'timezone zone clock time due dates'], ['account', 'bgrefresh', 'Background refresh', 'background refresh auto update sync check new battery data'], ['account', 'signin', 'Signed in with Schoology', 'sign in password login account'], ['account', 'signout', 'Sign out', 'log out leave'], ['account', 'signoutall', 'Sign out everywhere', 'sign out all devices everywhere log out lost phone stolen other computer'],
     ['plan', 'current', 'Your plan', 'averages plus subscription renew billing'], ['plan', 'other', 'Other plans', 'free classic switch cancel downgrade get plus upgrade'], ['plan', 'payment', 'Payment and receipts', 'card billing cancel receipt'], ['plan', 'early', 'New features early', 'beta preview try'], ['plan', 'experiments', 'Experiments', 'beta labs try new features study planner grade goals focus timer weekly recap'],
-    ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
+    ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'],
+    ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'],
+    ['appearance', 'decimals', 'Decimals on grades', 'decimal decimals percent round whole number grade'], ['appearance', 'week', 'Week starts on', 'week start sunday monday calendar first day'],
+    ['appearance', 'clock', 'Time', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
     ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
@@ -4832,6 +4843,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const tile = s => `<span class="sg-tile" style="--c:${s.id === 'ai' && AI_LIT ? 'var(--ink)' : s.c}" aria-hidden="true">${ico(s.ic)}</span>`;
   const tx = (t, sub) => `<span class="tx"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>`;
   const row = (id, t, sub, right = '', cls = '') => `<div class="sg-row${cls}" data-set="${id}">${tx(t, sub)}${right}</div>`;
+  const pick = (id, set, sub) => `<div class="sg-row" data-set="${set}">${tx(PICKS[id].t, sub)}<button class="btn sg-ddb" data-act="startdd" data-dd="${id}" aria-haspopup="listbox" aria-expanded="false"><span>${pickT(id)}</span>${ico('chev-d', 'i chev')}</button></div>`;
   const tog = (id, t, sub, on, dis = false, lead = '') => `<button class="sg-row${lead ? ' has-ic' : ''}" role="switch" aria-checked="${!!on}" data-set="${id}" data-tog="${id}"${dis ? ' aria-disabled="true"' : ''}>${lead}${tx(t, sub)}<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
   const seg = (key, opts, val, label, off = []) => `<div class="seg sg-seg" role="group" aria-label="${label}"><span class="sg-thumb" aria-hidden="true"></span>${opts.map(([v, t, ic]) => `<button data-seg="${key}" data-v="${v}" aria-pressed="${v === val}"${off.includes(v) ? ' aria-disabled="true"' : ''}>${ic ? ico(ic) : ''}${t}</button>`).join('')}</div>`;
   // a section without the white box (Window and Theme: their buttons are the boxes)
@@ -4975,7 +4987,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         `<div class="sg-row wrapr" data-set="theme">${tx('Mode', SG.theme === 'auto' ? 'Follows your device: light or dark to match it.' : 'Light, dark, or follow your device.')}<div class="sg-modes" role="group" aria-label="Mode">${[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['auto', 'System', 'window']].map(([v, t, ic]) => `<button class="sg-mode" data-seg="theme" data-v="${v}" aria-pressed="${SG.theme === v}">${ico(ic)}${t}</button>`).join('')}</div></div>` +
         `<div class="sg-row wrapr" data-set="accent">${tx('Accent color', 'Buttons, highlights and the page you\'re on.')}<div class="sg-sws" role="group" aria-label="Accent color">${ACCENTS.map(([k, n, c]) => `<button class="sg-swb" style="--c:${c}" data-accent="${k}" aria-pressed="${SG.accent === k}" aria-label="${n}" title="${n}">${ico('ok')}</button>`).join('')}</div></div>`)}
       ${grp('Grades',
-        `<div class="sg-row" data-set="scores">${tx('Scores on status stickers', scoreNow() === 'percent' ? 'Graded stickers show the percent, like A 90%. On Grades, points stay, with the percent beside them.' : 'Graded stickers show the points, like A 18/20.')}<button class="btn sg-ddb" data-act="startdd" data-dd="score" aria-haspopup="listbox" aria-expanded="false"><span>${scoreNow() === 'percent' ? 'Percent' : 'Points'}</span>${ico('chev-d', 'i chev')}</button></div>`)}
+        tog('hideGrades', 'Hide grades until tapped', 'Grades and scores stay blurred until you tap one. Handy in class or when sharing your screen.', !!optGet().hideGrades) +
+        pick('score', 'scores', scoreNow() === 'percent' ? 'Graded stickers show the percent, like A 90%. On Grades, points stay, with the percent beside them.' : 'Graded stickers show the points, like A 18/20.') +
+        tog('letters', 'Letter grades on stickers', optGet().stickerLetters === false ? 'Graded stickers show just the score.' : 'Graded stickers show the letter, like A 18/20.', optGet().stickerLetters !== false) +
+        pick('dec', 'decimals', pickNow('dec') === 'none' ? 'Your grades show whole percents, like 97%.' : 'Your grades show one decimal, like 97.3%.'))}
+      ${grp('Dates and times',
+        pick('week', 'week', 'The first day of each week on the calendar.') +
+        pick('clock', 'clock', pickNow('clock') === '24' ? 'Times show as 15:30.' : 'Times show as 3:30 PM.') +
+        pick('due', 'duestyle', pickNow('due') === 'count' ? 'Home and the calendar show how many days are left, like In 3 days.' : 'Home and the calendar show the day, like Fri, Dec 12.'))}
       ${grp('Speed',
         tog('potato', 'Potato mode', 'Turns off animation and effects and uses the system font. Good for Chromebooks and older computers.', potato) +
         row('motion', 'Reduce motion', potato ? 'On because Potato mode is on. Otherwise it follows your device\'s setting.' : 'Follows your device\'s setting. Potato mode turns off motion too.', `<span class="val">${rm || potato ? 'On' : 'Off'}</span>`) +
@@ -5908,6 +5927,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (k === 'officePdf') { SG.officePdf = !SG.officePdf; saveOpt('officePdfPreviews', SG.officePdf); t.setAttribute('aria-checked', SG.officePdf); t.querySelector('.sw').classList.toggle('on', SG.officePdf); toast(SG.officePdf ? 'Office files preview as PDFs.' : 'Office files open as the original.'); return; }
       if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); toast(SG.previews ? 'File previews on.' : 'File previews off.'); return; }
       if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (!r.ok) toast('Couldn\'t save that. Try again in a moment.'); }); return; }
+      if (k === 'hideGrades') { const on = !optGet().hideGrades; optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); toast(on ? 'Grades stay blurred until you tap them.' : 'Grades show right away.'); return; }
+      if (k === 'letters') { const on = optGet().stickerLetters === false; optSet('stickerLetters', on ? null : false); sgPane(); toast(on ? 'Graded stickers show the letter.' : 'Graded stickers show just the score.'); return; }
       SG[k] = !SG[k];
       // switches that change what else shows redraw the section; the rest just flip
       if (['notif', 'nDue', 'cal', 'early'].includes(k)) { SGV.flip = k; redraw(); }
@@ -6149,11 +6170,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let dd = null;
   function ddOpen(b) {
     if (dd) { ddClose(true); return; }
-    // the same menu for Open to and Scores on status stickers
-    const score = b.dataset.dd === 'score', list = score ? SCORES.map(([v, t]) => [v, t, '']) : STARTS, now = score ? scoreNow() : startNow();
-    document.body.insertAdjacentHTML('beforeend', `<div class="sg-ddm" role="listbox" aria-label="${score ? 'Scores on status stickers' : 'Start page'}">${list.map(([v, t, ic]) => `<button class="sg-ddo" role="option" data-v="${v}" aria-selected="${now === v}" tabindex="-1">${ic ? ico(ic) : ''}<span>${t}</span>${ico('ok', 'i ck')}</button>`).join('')}</div>`);
+    // the same menu for Open to and the Appearance choices
+    const pk = PICKS[b.dataset.dd] ? b.dataset.dd : '', list = pk ? PICKS[pk].list.map(([v, t]) => [v, t, '']) : STARTS, now = pk ? pickNow(pk) : startNow();
+    document.body.insertAdjacentHTML('beforeend', `<div class="sg-ddm" role="listbox" aria-label="${pk ? PICKS[pk].t : 'Start page'}">${list.map(([v, t, ic]) => `<button class="sg-ddo" role="option" data-v="${v}" aria-selected="${now === v}" tabindex="-1">${ic ? ico(ic) : ''}<span>${t}</span>${ico('ok', 'i ck')}</button>`).join('')}</div>`);
     const m = document.body.lastElementChild;
-    dd = { m, b, score }; const below = ddPlace();
+    dd = { m, b, pk }; const below = ddPlace();
     // grows out of the button's corner, like a menu unfolding from it (not sliding in from nowhere)
     m.style.transformOrigin = `right ${below ? 'top' : 'bottom'}`;
     if (!calm() && m.animate) m.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'cubic-bezier(.2, .9, .3, 1)' });
@@ -6179,9 +6200,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('resize', () => { if (dd) ddPlace(); });
   function ddClose(refocus) { if (!dd) return; const { m, b } = dd; dd = null; m.remove(); if (b.isConnected) { b.setAttribute('aria-expanded', 'false'); if (refocus) b.focus({ preventScroll: true }); } }
   function ddPick(v) {
-    const score = dd && dd.score;
+    const pk = dd && dd.pk;
     ddClose(true);
-    if (score) { if (scoreNow() === v) return; optSet('stickerScores', v === 'percent' ? 'percent' : null); sgPane(); toast(v === 'percent' ? 'Graded stickers now show the percent.' : 'Graded stickers now show the points.'); return; }
+    if (pk) { const P = PICKS[pk]; if (pickNow(pk) === v) return; optSet(P.k, v === P.list[0][0] ? null : v); sgPane(); toast(P.done(v)); return; }
     if (startNow() === v) return;
     optSet('openTo', v === 'home' ? null : v); sgPane(); toast(`Averages opens to ${startOf(v)[1]} next time.`);
   }

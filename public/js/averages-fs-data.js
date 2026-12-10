@@ -82,6 +82,11 @@
   // straight tag. Each sticker's lean comes from its assignment, so it's the same
   // every visit. It only drops in the first time it's shown (averages_st_seen). With six or more Missing / Late on a page
   // they lie flat (html.fst-busy), so a hard day doesn't look like a wall of alarms.
+  // display choices from Settings > Appearance (averages_settings_options), read each time they show
+  var optRaw = null, optVal = {};
+  function fsOpt() { var r = null; try { r = localStorage.getItem('averages_settings_options'); } catch (e) { /* storage off */ } if (r !== optRaw) { optRaw = r; try { optVal = JSON.parse(r || '{}') || {}; } catch (e) { optVal = {}; } } return optVal; }
+  // "Hide grades until tapped": what's blurred (any page can add class fsx-g to something of its own)
+  var HIDE_SEL = '.fst.f-gr,.fsx-g,.side-cl .g,.gt-g,.gt-p,.rg-s,.rg2 .sc,.gs-gr,.gs-tiles b,.gs-box,.mv small,.cr-g,#gNow,.wleg .v,#gdSum,.gd-gr,.gd-tiles b,.gd-chartbox,.gd-cp,.gd-total b,.gd-pc,.gd-note,.nt-end';
   var ST_CSS = ''
     + '.fst{--edge:var(--field);display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:9px;font-size:13px;font-weight:800;white-space:nowrap;line-height:1;flex:none;vertical-align:middle;'
     + 'background:color-mix(in srgb,var(--fk,var(--muted)) 15%,transparent);color:var(--fk,var(--ink-2));font-style:normal}'
@@ -123,7 +128,20 @@
     // a hard day: Missing / Late lie flat and lose the shadow (still solid, so they're still easy to spot)
     + 'html.fst-busy .fst.f-stk{transform:none!important;box-shadow:0 0 0 2px var(--edge)}'
     + 'body.potato-mode .fst,body.potato-mode .fst *{animation:none!important;transition:none!important}'
-    + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.fst,.fst *{animation:none!important;transition:none!important}}'
+    // "Letter grades on stickers" off: just the score, in the grade's color
+    + '.fst.f-gr.f-nol{padding:0 11px;margin-left:0}.fst.f-sm.f-gr.f-nol{padding:0 8px}.fst.f-lg.f-gr.f-nol{padding:0 14px}.fst.f-gr.f-nol .fpt{color:color-mix(in srgb,var(--fk) 80%,var(--ink))}'
+    + 'html.fsx-hide :is(' + HIDE_SEL + '):not(.fsx-shown){filter:blur(7px);cursor:pointer;user-select:none}'
+    + 'html.fsx-hide :is(.gs-box,.gd-chartbox):not(.fsx-shown) *{pointer-events:none}';   // no hover tips on a hidden chart
+  // blurred until tapped: the first tap shows it (and anything blurred inside it) instead of opening it
+  root.classList.toggle('fsx-hide', !!fsOpt().hideGrades);
+  document.addEventListener('click', function (e) {
+    var el = root.classList.contains('fsx-hide') && e.target && e.target.closest && e.target.closest(HIDE_SEL);
+    if (!el || el.classList.contains('fsx-shown')) return;
+    for (var up = el.parentElement && el.parentElement.closest(HIDE_SEL); up && !up.classList.contains('fsx-shown'); up = up.parentElement && up.parentElement.closest(HIDE_SEL)) el = up;
+    e.preventDefault(); e.stopPropagation();
+    [el].concat([].slice.call(el.querySelectorAll(HIDE_SEL))).forEach(function (x) { x.classList.add('fsx-shown'); });
+  }, true);
   (function () { var st = document.createElement('style'); st.id = 'fstStyle'; st.textContent = ST_CSS; (document.head || root).appendChild(st); })();
   var ST_ICON = { alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     check: '<path d="M5.5 12.5l4.2 4.2 8.8-9.2"/>', cal: '<rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
@@ -178,8 +196,8 @@
    * o: { id (the assignment, for its lean, its corner and "first time"), text (replaces the default words),
    *      size: 'sm' | 'lg', letter, got, pts (graded; text replaces the points), title,
    *      swap (graded: show the percent instead of the points when Settings > Appearance says so) }
+   * Settings > Appearance can also leave the letter off graded stickers (stickerLetters: false).
    */
-  function stickerPct() { try { return (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).stickerScores === 'percent'; } catch (e) { return false; } }
   function fsSt(kind, o) {
     o = o || {};
     var sz = o.size ? ' f-' + o.size : '', id = o.id != null ? String(o.id) : '', h = stHash(id + ':' + kind);
@@ -188,9 +206,11 @@
     if (kind === 'graded') {
       var L = String(o.letter || ''), g = L.charAt(0).toLowerCase(), cls = g === 'a' ? 'f-ga' : g === 'b' ? 'f-gb' : g === 'c' ? 'f-gc' : 'f-gd';
       // "Scores on status stickers: Percent" (Settings > Appearance), only where the page asks (no percent beside it)
-      if (o.swap && o.text == null && o.pts && stickerPct()) o = Object.assign({}, o, { text: Math.round(o.got / o.pts * 100) + '%' });
+      if (o.swap && o.text == null && o.pts && fsOpt().stickerScores === 'percent') o = Object.assign({}, o, { text: Math.round(o.got / o.pts * 100) + '%' });
       var pts = o.text != null ? '<span class="fpt">' + stEsc(o.text) + '</span>' : o.pts ? '<span class="fpt">' + stEsc(o.got) + '<i>/</i>' + stEsc(o.pts) + '</span>' : '<span class="fpt">' + stEsc(o.got) + ' pts</span>';
-      return '<span class="fst f-gr ' + cls + sz + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg' + stInk(L) + '"' + t + '><span class="fgl"><b>' + stEsc(L) + '</b></span>' + pts + '</span>';
+      // "Letter grades on stickers" (Settings > Appearance) off: no letter, just the score
+      var noL = fsOpt().stickerLetters === false;
+      return '<span class="fst f-gr ' + cls + sz + (noL ? ' f-nol' : '') + (stIsNew(id && id + ':g') ? ' f-new' : '') + '" style="--ft:' + lean.toFixed(1) + 'deg' + (noL ? '' : stInk(L)) + '"' + t + '>' + (noL ? '' : '<span class="fgl"><b>' + stEsc(L) + '</b></span>') + pts + '</span>';
     }
     var stk = kind === 'missing' ? 'f-miss' : kind === 'late' ? 'f-late' : kind === 'today' ? 'f-tdy' : '';
     if (stk) {
@@ -1468,7 +1488,7 @@
       if (mins < 1) return 'just now';
       if (mins < 60) return mins + (mins === 1 ? ' minute ago' : ' minutes ago');
       var d = new Date(at), today = new Date().toDateString() === d.toDateString();
-      return (today ? 'today' : d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' })) + ' at ' + d.toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' });
+      return (today ? 'today' : d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' })) + ' at ' + d.toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), FSX.tOpt());
     },
     hub: function (course, tab, params) { FSX.go('course-hub', Object.assign({ course: course }, params || {}), tab || ''); },
     hubUrl: function (course, tab, params) { return FSX.url('course-hub', Object.assign({ course: course }, params || {}), tab || ''); },
@@ -1903,7 +1923,7 @@
       v.at = now; lset('averages_fs_visit', v);
       if (!v.prev) return 'your first visit';
       var d = new Date(v.prev), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86400000);
-      var t = d.toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' });
+      var t = d.toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), FSX.tOpt());
       return (days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' }) : d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { month: 'short', day: 'numeric' })) + ' at ' + t;
     },
     /** A class by its name ("AP Chemistry"), for the few places a page only has the name. */
@@ -1938,6 +1958,15 @@
     },
   };
   FSX.st = fsSt;
+  // Settings > Appearance: decimals on grades (97.3% or 97%), the calendar's first day, 12- or 24-hour time, due dates as countdowns
+  FSX.dp = function () { return fsOpt().gradeDecimals === 'none' ? 0 : 1; };
+  FSX.pf = function (v) { return (+v).toFixed(FSX.dp()); };
+  FSX.weekStart = function () { return fsOpt().weekStart === 'mon' ? 1 : 0; };
+  FSX.h24 = function () { return fsOpt().clock === '24'; };
+  FSX.tOpt = function () { var o = { hour: 'numeric', minute: '2-digit' }; if (FSX.h24()) o.hourCycle = 'h23'; return o; };
+  // a time the API sent as text ("3:15 PM"), in 24-hour time when that's picked
+  FSX.clk = function (s) { return !s || !FSX.h24() ? s : String(s).replace(/\b(\d{1,2}):(\d{2})\s*([ap])\.?m\b\.?/gi, function (m, h, mm, ap) { return ('0' + (+h % 12 + (ap.toLowerCase() === 'p' ? 12 : 0))).slice(-2) + ':' + mm; }); };
+  FSX.countdown = function () { return fsOpt().dueStyle === 'count'; };
   // Anything with data-go="<address>" moves there (the pages use it for real links built from data).
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('[data-go]');
@@ -1985,7 +2014,7 @@
   function shortDate(ms) { var L = window.AvI18n && window.AvI18n.shortDate(ms); if (L) return L; var d = W(ms); return MON[d.getMonth()] + ' ' + d.getDate(); }
   function timeOf(ms) {
     var L = window.AvI18n && window.AvI18n.timeOf(ms); if (L) return L;
-    var o = { hour: 'numeric', minute: '2-digit' }, z = window.averagesManualTimeZone && window.averagesManualTimeZone(); if (z) o.timeZone = z;
+    var o = FSX.tOpt(), z = window.averagesManualTimeZone && window.averagesManualTimeZone(); if (z) o.timeZone = z;
     return new Date(ms).toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), o);
   }
   function initials(n) { return String(n || '').replace(/^(Dr|Mr|Mrs|Ms|Mx|Sra|Sr|Srta|Prof)\.?\s+/i, '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '?'; }

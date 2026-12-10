@@ -3499,7 +3499,7 @@
   /* ===== end Notifications ===== */
 
   // ---------- frame: sidebar classes, avatar, pin, menu, toast (same as Home) ----------
-  $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + c.pct.toFixed(1) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${c.pct.toFixed(1)}%</small></span>`}</a>`).join('');
+  $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + FSX.pf(c.pct) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${FSX.pf(c.pct)}%</small></span>`}</a>`).join('');
   const inkCv = document.createElement('canvas'), inkC2 = inkCv.getContext('2d', { willReadFrequently: true }), inkMemo = new Map();
   function inkOf(text, cs) {
     const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontFamily}|${text}`;
@@ -3712,7 +3712,7 @@
   const cmark = (s, q) => { const w = cwords(q).sort((a, b) => b.length - a.length)[0], t = String(s); if (!w) return esc(t); const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
   let cmdk = null, cmdkFrom = null;
   const crow = (attrs, lead, th, sub, cls = '') => `<button class="mi${cls}" ${attrs}>${lead}<span class="tx"><b>${th}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${c.pct.toFixed(1)}%`);
+  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${FSX.pf(c.pct)}%`);
   function cmdkRender() {
     const q = cmdk.querySelector('input').value.trim(), res = cmdk.querySelector('.cmdk-res'); let html = '';
     const page = ([p, ic]) => crow(p === HERE ? 'data-cmdkx' : `data-toast="the ${p} page"`, ico(ic), cmark(p, q), p === HERE ? "You're here" : '');
@@ -3898,7 +3898,7 @@
     const graded = WORK.filter(w => !w.missing).length, miss = WORK.filter(w => w.missing).length, fresh = WORK.filter(isNew).length;
     const m = (icon, html, cls = '') => `<span class="gm${cls}">${ico(icon)}<span class="t">${html}</span></span>`;
     const term = FSX.term.on() ? FSX.term.chip(ico('cal')).replace('class="fs-term-chip"', 'class="gm fs-term-chip"') : m('cal', 'This term');
-    $('grMeta').innerHTML = term + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> <span data-n="${avg}" data-dp="1">${avg.toFixed(1)}</span>% overall`) + m('binder', `<b data-n="${gpa(false)}" data-dp="2">${gpa(false).toFixed(2)}</b> GPA`)
+    $('grMeta').innerHTML = term + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> <span data-n="${avg}" data-dp="${FSX.dp()}">${FSX.pf(avg)}</span>% overall`, ' fsx-g') + m('binder', `<b data-n="${gpa(false)}" data-dp="2">${gpa(false).toFixed(2)}</b> GPA`, ' fsx-g')
       + m('check', `<b data-n="${graded}" data-dp="0">${graded}</b> graded`) + (fresh ? m('bell', `<b data-n="${fresh}" data-dp="0">${fresh}</b> new grades`) : '');
   }
 
@@ -3949,7 +3949,7 @@
   }
   function grSum(enter) {
     const L = OVERALL.length - 1, d = L < 0 ? 0 : OVERALL[L] - OVERALL[Math.max(0, L - 2)];
-    $('grSum').innerHTML = `<div class="gs-big"><div class="gs-gr"><span class="l ${gcls(avg)}">${letter(avg)}</span><span class="p">${avg.toFixed(1)}%<small>overall</small></span></div>${deltaChip(d, true)}
+    $('grSum').innerHTML = `<div class="gs-big"><div class="gs-gr"><span class="l ${gcls(avg)}">${letter(avg)}</span><span class="p">${FSX.pf(avg)}%<small>overall</small></span></div>${deltaChip(d, true)}
         <div class="gs-tiles"><div class="gs-tile"><small>GPA</small><b>${gpa(false).toFixed(2)}</b></div><div class="gs-tile" title="Honors and AP classes count more"><small>Weighted</small><b>${gpa(true).toFixed(2)}</b></div><button class="gs-tile gs-scale" data-gpascale title="How many points each grade is worth">${ico('sliders')}<small>GPA scale</small></button></div></div>
       <div class="gs-chart"><div class="gs-ch"><b>${GR.each ? 'Each class, day by day' : 'Your overall grade, day by day'}</b><button class="gs-each" id="gsEach" aria-pressed="${GR.each}">${ico('chart')}Each class</button></div>
         <div class="gs-box" id="gsBox">${chartSVG(enter)}<div class="gs-tip" id="gsTip" role="status"></div></div>
@@ -4061,7 +4061,7 @@
     const all = (catGroups(c, workOf(c.id, '')).find(x => x.n === g.n) || g).work, k = catKey(c, g.n), done = all.filter(w => !w.missing && !w.pending).length, miss = all.filter(w => w.missing).length, pend = all.length - done - miss;
     const sub = [g.wt == null ? "Doesn't count toward your grade" : `${g.wt}% of your grade`, done ? `${done} graded` : '', miss ? `<span class="bad">${miss} missing</span>` : '', pend ? `${pend} not graded yet` : ''].filter(Boolean).join(' · ');
     return `<div class="gcat${open ? ' open' : ''}" data-gcat="${esc(k)}"><button class="gcat-row" data-gcattoggle="${esc(k)}" aria-expanded="${!!open}"><span class="gcat-chev" aria-hidden="true">${ico('chev-r')}</span>
-        <b>${esc(g.n)}<small>${sub}</small></b><span class="pc ${g.p == null ? 'none' : gcls(g.p)}">${g.p == null ? 'Nothing yet' : g.p.toFixed(1) + '%'}</span><span class="bar"><i style="--c:${c.color};width:${g.p == null ? 0 : Math.min(100, g.p)}%"></i></span></button>
+        <b>${esc(g.n)}<small>${sub}</small></b><span class="pc ${g.p == null ? 'none' : gcls(g.p)}">${g.p == null ? 'Nothing yet' : FSX.pf(g.p) + '%'}</span><span class="bar"><i style="--c:${c.color};width:${g.p == null ? 0 : Math.min(100, g.p)}%"></i></span></button>
       <div class="gcat-body" role="table" aria-label="${esc(g.n)} graded work">${open ? catWork(g) : ''}</div></div>`;
   }
   function classBody(c, q) {
@@ -4097,7 +4097,7 @@
     const fresh = WORK.filter(w => w.c === c.id && isNew(w)).length;
     return `<div class="gcls${open ? ' open' : ''}" data-gc="${c.id}"><button class="gc-row" data-gctoggle="${c.id}" aria-expanded="${!!open}">${badge(c)}
         <span class="gr-ct"><b>${esc(c.name)}${fresh ? `<span class="gc-new">${fresh} new</span>` : ''}</b><small>${esc([c.teacher, c.hasPeriod ? 'Period ' + c.period : ''].filter(Boolean).join(' · ') || c.code || 'Schoology class')}</small></span>
-        <span class="gc-g">${c.none ? '<b class="g-na" title="No grades yet">N/A</b>' : FSX.st('graded', { id: 'class' + c.id, letter: letter(c.pct), text: c.pct.toFixed(1) + '%', title: c.pct.toFixed(1) + '% in ' + c.name })}</span>${deltaChip(change(c), false, stepsOf(c) === c.trend)}${spark(c)}<span class="gc-chev" aria-hidden="true">${ico('chev-r')}</span></button>
+        <span class="gc-g">${c.none ? '<b class="g-na" title="No grades yet">N/A</b>' : FSX.st('graded', { id: 'class' + c.id, letter: letter(c.pct), text: FSX.pf(c.pct) + '%', title: FSX.pf(c.pct) + '% in ' + c.name })}</span>${deltaChip(change(c), false, stepsOf(c) === c.trend)}${spark(c)}<span class="gc-chev" aria-hidden="true">${ico('chev-r')}</span></button>
       <div class="gc-body" role="group" aria-label="${esc(c.name)} grade details">${open ? classBody(c, q) : ''}</div></div>`;
   }
   function grList(anim) {
@@ -4461,7 +4461,7 @@ function wiBadge(c) {
 function wiHTML() {
   const c = WI_CLASSES.find(x => x.id === WI.cls) || WI_CLASSES[0], cats = WI_CATS[c.id];
   return `<div class="wi-top"><div><h2 id="wiT">What-if grades</h2><p>Try a score before you get it back. Nothing here changes your real grade.</p></div><button type="button" class="wi-x" data-wix aria-label="Close">${wiIco('x')}</button></div>
-    <div><div class="wi-l" id="wiCL">Class</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiCL">${WI_CLASSES.map(x => { const b = wiBadge(x); return `<button type="button" class="wi-chip" role="radio" data-wicls="${x.id}" aria-checked="${x.id === c.id}" style="--c:${b.color}">${b.html}<span>${wiEsc(wiName(x))}<small>${wiLetter(x.pct)} · ${x.pct.toFixed(1)}%</small></span></button>`; }).join('')}</div></div>
+    <div><div class="wi-l" id="wiCL">Class</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiCL">${WI_CLASSES.map(x => { const b = wiBadge(x); return `<button type="button" class="wi-chip" role="radio" data-wicls="${x.id}" aria-checked="${x.id === c.id}" style="--c:${b.color}">${b.html}<span>${wiEsc(wiName(x))}<small>${wiLetter(x.pct)} · ${FSX.pf(x.pct)}%</small></span></button>`; }).join('')}</div></div>
     <div><div class="wi-l" id="wiKL">Category</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiKL">${cats.map(([n, w, p], i) => `<button type="button" class="wi-chip wi-cat" role="radio" data-wicat="${i}" aria-checked="${i === WI.cat}" style="--c:${wiBadge(c).color}"><span>${wiEsc(n)}<small>${w}% of grade · ${p == null ? 'nothing graded yet' : 'now ' + p.toFixed(1) + '%'}</small></span></button>`).join('')}</div></div>
     <div class="wi-row"><label>If I score<input id="wiS" type="number" inputmode="decimal" min="0" step="any" value="${wiEsc(WI.score)}"></label><label>Out of<input id="wiO" type="number" inputmode="decimal" min="1" step="any" value="${wiEsc(WI.out)}"></label></div>
     <div class="wi-pre" role="group" aria-label="Quick scores"><span>Try</span>${[100, 90, 80, 70].map(p => `<button type="button" data-wipre="${p}">${p}%</button>`).join('')}</div>

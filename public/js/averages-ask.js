@@ -208,6 +208,7 @@
   function resetLabel() {
     var d = new Date(), at = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)), z = window.averagesManualTimeZone && window.averagesManualTimeZone();
     var o = { hour: 'numeric', minute: '2-digit' }, s;
+    if (window.FSX && window.FSX.h24 && window.FSX.h24()) o.hourCycle = 'h23';   // Settings > Appearance > Time
     if (z) o.timeZone = z;
     try { s = at.toLocaleTimeString(window.AvI18n ? window.AvI18n.locale : 'en-US', o); } catch (e) { s = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
     // on a 12-hour clock a whole hour reads "4 PM", not "4:00 PM"; 24-hour clocks keep "16:00"

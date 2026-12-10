@@ -3398,7 +3398,7 @@
   /* ===== end Notifications ===== */
 
   // ---------- frame: sidebar classes, avatar, pin, menu, toast (same as Home) ----------
-  const renderSide = () => { $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + c.pct.toFixed(1) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${c.pct.toFixed(1)}%</small></span>`}</a>`).join(''); };
+  const renderSide = () => { $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + FSX.pf(c.pct) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${FSX.pf(c.pct)}%</small></span>`}</a>`).join(''); };
   renderSide();
   const inkCv = document.createElement('canvas'), inkC2 = inkCv.getContext('2d', { willReadFrequently: true }), inkMemo = new Map();
   function inkOf(text, cs) {
@@ -3612,7 +3612,7 @@
   const cmark = (s, q) => { const w = cwords(q).sort((a, b) => b.length - a.length)[0], t = String(s); if (!w) return esc(t); const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
   let cmdk = null, cmdkFrom = null;
   const crow = (attrs, lead, th, sub, cls = '') => `<button class="mi${cls}" ${attrs}>${lead}<span class="tx"><b>${th}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${c.pct.toFixed(1)}%`);
+  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${FSX.pf(c.pct)}%`);
   function cmdkRender() {
     const q = cmdk.querySelector('input').value.trim(), res = cmdk.querySelector('.cmdk-res'); let html = '';
     const page = ([p, ic]) => crow(p === HERE ? 'data-cmdkx' : `data-toast="the ${p} page"`, ico(ic), cmark(p, q), p === HERE ? "You're here" : '');
@@ -3695,8 +3695,8 @@
   function crMeta() {
     const due = CLASSES.reduce((t, c) => t + c.due, 0), miss = CLASSES.reduce((t, c) => t + c.missing, 0), up = CLASSES.reduce((t, c) => t + c.updates, 0);
     const m = (icon, html, cls = '') => `<span class="cr-m${cls}">${ico(icon)}<span class="t">${html}</span></span>`;
-    const n = (v, dp = 0) => `<span data-n="${v}" data-dp="${dp}">${dp ? v.toFixed(dp) : v}</span>`;
-    $('crMeta').innerHTML = (FSX.term.on() ? FSX.term.chip(ico('cal')) : m('cal', 'This term')) + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, 1)}% overall`)
+    const n = (v, dp = 0) => `<span data-n="${v}" data-dp="${dp}">${dp ? v.toFixed(dp) : Math.round(v)}</span>`;
+    $('crMeta').innerHTML = (FSX.term.on() ? FSX.term.chip(ico('cal')) : m('cal', 'This term')) + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, FSX.dp())}% overall`, ' fsx-g')
       + m('inbox', `<b>${n(due)}</b> due this week`) + (miss ? m('alert', `<b>${n(miss)}</b> missing`, ' bad') : '') + m('bell', `<b>${n(up)}</b> new updates`);
   }
   // while syncing, each quick number shows its icon with a loading bar in place of the words
@@ -3729,7 +3729,7 @@
   }
   const delta = c => { const t = stepsOf(c), d = t[t.length - 1] - t[Math.max(0, t.length - 3)]; const k = Math.abs(d) < .15 ? 'flat' : d > 0 ? 'up' : 'down'; return `<span class="cr-d ${k}" title="${t === c.trend ? 'Change in the last two weeks' : 'Change over the last 2 grades'}">${k === 'flat' ? 'Steady' : (d > 0 ? '+' : '-') + Math.abs(d).toFixed(1)}</span>`; };
   // nothing graded: N/A on one line (the list's grade column is narrow: "None yet"), and no made-up trend line
-  const grade = (c, narrow) => c.none ? `<span class="cr-g"><b class="g-na">N/A</b><span>${narrow ? 'None yet' : 'No grades yet'}</span></span>` : `<span class="cr-g"><b class="${gcls(c.pct)}">${letter(c.pct)}</b><span>${c.pct.toFixed(1)}%</span></span>`;
+  const grade = (c, narrow) => c.none ? `<span class="cr-g"><b class="g-na">N/A</b><span>${narrow ? 'None yet' : 'No grades yet'}</span></span>` : `<span class="cr-g"><b class="${gcls(c.pct)}">${letter(c.pct)}</b><span>${FSX.pf(c.pct)}%</span></span>`;
   const tag = (c, go, cls, label) => `<button class="cr-chip${cls}" data-crgo="${go}" data-crc="${c.id}" title="${esc(label)} in ${esc(c.name)}">${label}</button>`;
   const dueChips = c => c.due || c.missing ? `<span class="cr-chips">${c.missing ? tag(c, 'missing', ' bad', `${c.missing} missing`) : ''}${c.due ? tag(c, 'todo', '', `${c.due} due`) : ''}</span>` : '<span class="cr-none" aria-label="Nothing due">None due</span>';
   const upChip = c => c.updates ? tag(c, 'updates', ' new', `${c.updates} new`) : '<span class="cr-none" aria-label="No new updates">None</span>';

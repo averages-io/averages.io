@@ -2477,7 +2477,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const gcls = p => p >= 90 ? 'ga' : p >= 80 ? 'gb' : 'gc';
   const grade = p => `<span class="gr ${gcls(p)}">${letter(p)}</span>`;
   // a class with nothing graded yet reads N/A, never F 0.0%
-  const gtxt = c => c.none ? 'No grades yet' : `${letter(c.pct)} · ${c.pct.toFixed(1)}%`;
+  const gtxt = c => c.none ? 'No grades yet' : `${letter(c.pct)} · ${FSX.pf(c.pct)}%`;
   const WITH_GRADES = () => CLASSES.filter(c => !c.none);
   // the day of the month in a short date: "Nov 21", "21 nov.", "21. Nov." and "11月21日" all give 21
   const dayNum = x => { const m = String(x || '').match(/\d+/g); return m ? m[m.length - 1] : ''; };
@@ -2489,7 +2489,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const DAY0 = FSD.fmt.startOfDay(Date.now());
   const longWhen = off => off <= 6 ? new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' }) : off <= 13 ? 'next ' + new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long' }) : new Date(DAY0 + off * 864e5).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'long', month: 'short', day: 'numeric' });
   const toDue = a => ({ id: a.id, c: a.c, t: a.t, k: a.st === 'missing' ? 'late' : a.off === 0 ? 'today' : '', date: a.dueAt ? FSD.fmt.shortDate(a.dueAt) : '', day: a.day || '', time: a.time || '', pts: a.pts,
-    off: a.off == null ? 99 : a.off, kind: a.kind === 'test' ? 'test' : undefined, canTurnIn: FSD.canTurnIn(a) && !a.locked, tag: a.off != null && a.off > 6 ? FSD.fmt.shortDate(a.dueAt) : '', long: a.off != null && a.off > 1 ? longWhen(a.off) : '', desc: '', a });
+    off: a.off == null ? 99 : a.off, kind: a.kind === 'test' ? 'test' : undefined, canTurnIn: FSD.canTurnIn(a) && !a.locked, tag: a.off != null && a.off > 1 && FSX.countdown() ? `In ${a.off} days` : a.off != null && a.off > 6 ? FSD.fmt.shortDate(a.dueAt) : '', long: a.off != null && a.off > 1 ? (FSX.countdown() ? `in ${a.off} days` : longWhen(a.off)) : '', desc: '', a });
   // work with submissions turned off (not locked) has nothing to turn in: Home's Assignments leaves it out
   let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
   const DONE = FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned }));
@@ -2795,7 +2795,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function renderSide() {
     $('sideClasses').innerHTML = sortedClasses().map(c =>
-      `<a href="#" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + c.pct.toFixed(1) + '%'}" data-open="class:${c.id}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${c.pct.toFixed(1)}%</small></span>`}</a>`).join('');
+      `<a href="#" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + FSX.pf(c.pct) + '%'}" data-open="class:${c.id}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${FSX.pf(c.pct)}%</small></span>`}</a>`).join('');
   }
   const RG_MIN = 260, RG_GAP = 16;
   const rgCols = id => { const w = $(id).clientWidth; return w ? Math.max(1, Math.floor((w + RG_GAP) / (RG_MIN + RG_GAP))) : 3; };
@@ -2868,7 +2868,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function renderClasses() {
     $('gradesRows').innerHTML = sortedClasses().map(c => `<a class="gt-row" href="#" role="listitem" data-open="class:${c.id}">
         <span class="gt-c">${badge(c)}<span class="tx"><b>${esc(c.name)}</b><small>${esc([/^Period /.test(c.room || '') ? c.room : '', c.teacher].filter(Boolean).join(' · '))}</small></span></span>
-        <span class="gt-g">${c.none ? '<b class="g-na">N/A</b><small>No grades yet</small>' : `<b class="${gcls(c.pct)}">${letter(c.pct)}</b><small>${c.pct.toFixed(1)}%</small>`}</span>
+        <span class="gt-g">${c.none ? '<b class="g-na">N/A</b><small>No grades yet</small>' : `<b class="${gcls(c.pct)}">${letter(c.pct)}</b><small>${FSX.pf(c.pct)}%</small>`}</span>
         <span class="gt-p">${c.none ? '<span class="g-na">N/A</span>' : `<span class="trend ${c.trend}" data-trend="${c.id}" aria-label="Predicted ${letter(c.predictedPct)}, ${Math.round(c.predictedPct)} percent"><span class="arrow" aria-hidden="true">${TREND_ARROW[c.trend]}</span>${letter(c.predictedPct)}<span class="tp">${Math.round(c.predictedPct)}%</span></span>`}</span>
         <span class="gt-u">${esc(c.updated)}</span></a>`).join('');
     // hovering the predicted grade shows the trend it comes from, as on the live Home page
@@ -3352,7 +3352,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('avgDelta').className = 'delta ' + (dAvg >= 0 ? 'up' : 'down');
     $('avgDelta').innerHTML = `${ico(dAvg >= 0 ? 'up' : 'downr')}${Math.abs(dAvg).toFixed(1)}%`; $('avgDelta').style.display = pts(s.lv) < 2 ? 'none' : '';
     $('avgNote').textContent = pts(s.lv) < 2 ? 'Not enough weeks yet' : firstV(s.lv) === s.lv[0] ? `vs. ${ago} ago` : `since ${since(s.lv)}`;
-    $('avgNow').textContent = AVG_NOW == null ? '—' : AVG_NOW.toFixed(1) + '%';
+    $('avgNow').textContent = AVG_NOW == null ? '—' : FSX.pf(AVG_NOW) + '%';
     $('turnTotal').textContent = s.bv.reduce((a, b) => a + b, 0);
     $('turnNote').textContent = state.range === 8 ? 'last 8 weeks' : 'last 4 weeks';
     $('statAvg').hidden = !state.charts.avg;
@@ -3402,7 +3402,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return `<button class="mi ${o.cls || ''}" ${o.attrs || ''}>${o.lead || ''}<span class="tx"><b>${o.th != null ? o.th : esc(o.t)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.end || ''}</button>`;
   }
   const check = on => ico('ok', 'i ck' + (on ? '' : ' off'));
-  const classRow = c => mi({ attrs: `data-go="class:${c.id}"`, lead: badge(c), t: c.name, sub: `${c.teacher} · ${c.none ? 'No grades yet' : c.pct.toFixed(1) + '%'}`, end: c.none ? '<span class="gr g-na">N/A</span>' : grade(c.pct) });
+  const classRow = c => mi({ attrs: `data-go="class:${c.id}"`, lead: badge(c), t: c.name, sub: `${c.teacher} · ${c.none ? 'No grades yet' : FSX.pf(c.pct) + '%'}`, end: c.none ? '<span class="gr g-na">N/A</span>' : grade(c.pct) });
   const dueRow = d => mi({ attrs: `data-go="due:${d.id}"`, lead: badge(C[d.c]), t: d.t, sub: C[d.c].name, end: dueTag(d) });
   const fileRow = f => mi({ attrs: `data-go="file:${f.id}"`, lead: fileTile(f.name, 28), t: f.name, sub: `${f.from ? f.from + ' · ' : ''}${C[f.c].name} · ${f.when}` });
   const threadRow = (t, dots = true) => mi({ attrs: `data-go="thread:${t.id}"`, lead: `${dots ? `<span class="unread${t.unread ? '' : ' off'}"></span>` : ''}${badge(C[t.c])}`, t: t.subject, sub: [t.who, t.msgs[t.msgs.length - 1].t || (t.c && C[t.c] ? C[t.c].name : '')].filter(Boolean).join(' · '), end: `<span class="end">${esc(t.when)}</span>` });
@@ -3615,7 +3615,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       // a short window of the update's text around the match
       const snip = t => { const i = t.toLowerCase().indexOf(s), a = Math.max(0, i - 24); return (a ? '…' : '') + t.slice(a, a + 72) + (a + 72 < t.length ? '…' : ''); };
       const G = {
-        classes: CLASSES.filter(c => hit(c.name) || hit(c.short) || hit(c.room)).map(c => mi({ attrs: `data-go="class:${c.id}"`, lead: badge(c), th: hl(c.name, s), sub: `${c.teacher} · ${c.room}`, end: c.none ? '<span class="sr-g g-na">N/A</span>' : grade(c.pct, c.pct.toFixed(1) + '%') })),
+        classes: CLASSES.filter(c => hit(c.name) || hit(c.short) || hit(c.room)).map(c => mi({ attrs: `data-go="class:${c.id}"`, lead: badge(c), th: hl(c.name, s), sub: `${c.teacher} · ${c.room}`, end: c.none ? '<span class="sr-g g-na">N/A</span>' : grade(c.pct, FSX.pf(c.pct) + '%') })),
         assignments: DUE.filter(d => hit(d.t)).map(d => mi({ attrs: `data-go="due:${d.id}"`, lead: badge(C[d.c]), th: hl(d.t, s), sub: `${C[d.c].name} · ${dueLong(d)}`, end: dueTag(d) }))
           .concat(GRADED.filter(g => hit(g.t)).map(g => { const p = g.got / g.of * 100; return mi({ attrs: `data-act="openpage" data-arg="graded:${g.id}"`, lead: badge(C[g.c]), th: hl(g.t, s), sub: `${C[g.c].name} · graded ${g.when}`, end: grade(p, `${g.got}/${g.of}`) }); })),
         files: FILES.filter(f => hit(f.name)).map(f => mi({ attrs: `data-go="file:${f.id}"`, lead: fileTile(f.name, 28), th: hl(f.name, s), sub: `${f.from ? f.from + ' · ' : ''}${C[f.c].name} · ${f.when}`, end: `<span class="end">${esc(f.size)}</span>` })),
@@ -3875,9 +3875,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const c = C[id], t = takes(c);
       touchRecent('Course', c.name, 'class:' + id);
       return { label: c.name, html: head(c.name, `${c.teacher} · ${c.room}`, { lead: badge(c) }) +
-        `<div class="kv"><div><small>Current grade</small><b>${c.none ? '<span class="g-na">N/A</span> <small>No grades yet</small>' : `${c.pct.toFixed(1)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span>`}</b></div>${c.rem != null
+        `<div class="kv"><div><small>Current grade</small><b>${c.none ? '<span class="g-na">N/A</span> <small>No grades yet</small>' : `${FSX.pf(c.pct)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span>`}</b></div>${c.rem != null
           ? `<div><small>Points posted, not graded yet</small><b>${c.rem}</b></div>`
-          : `<div><small>Projected grade</small><b><span class="trend ${c.trend}" id="projChip" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Why is ${esc(c.name)} projected ${letter(c.predictedPct)}, ${c.predictedPct} percent? Show the trend."><span class="arrow" aria-hidden="true">${TREND_ARROW[c.trend]}</span>${letter(c.predictedPct)}<span class="tp">${c.predictedPct.toFixed(1)}%</span></span></b></div>`}</div>
+          : `<div><small>Projected grade</small><b><span class="trend ${c.trend}" id="projChip" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Why is ${esc(c.name)} projected ${letter(c.predictedPct)}, ${c.predictedPct} percent? Show the trend."><span class="arrow" aria-hidden="true">${TREND_ARROW[c.trend]}</span>${letter(c.predictedPct)}<span class="tp">${FSX.pf(c.predictedPct)}%</span></span></b></div>`}</div>
         <div class="lbl">Recent scores</div>
         ${c.recent.map(([n, s]) => `<div class="mi" style="cursor:default">${ico('ok')}<span class="tx"><b>${esc(n)}</b></span><span class="end">${esc(s)}</span></div>`).join('')}
         <div class="note">${t.top ? 'Already at the top letter grade.' : t.unknown ? `${esc(c.teacher)} hasn't posted how many points are left, so this shows your projected grade. Hover it to see the trend.` : t.ok ? `Average ${t.need.toFixed(1)}% on the work posted so far to reach ${t.up}.` : `${t.up} would take more than the work posted so far (${t.need.toFixed(1)}%). That can change as ${esc(c.teacher)} posts more.`}</div>
@@ -3945,7 +3945,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
     whatif(cid) {
       const c = C[cid] || CLASSES[0]; if (!c) return { label: 'What-if grades', html: head('What-if grades') + '<div class="note">No classes yet.</div>' };
-      const classItems = CLASSES.map(x => ({ value: x.id, lead: badge(x), label: x.name, sub: `${letter(x.pct)} · ${x.pct.toFixed(1)}%` }));
+      const classItems = CLASSES.map(x => ({ value: x.id, lead: badge(x), label: x.name, sub: `${letter(x.pct)} · ${FSX.pf(x.pct)}%` }));
       const catItems = id => (CATS[id] || []).map(([n, w, p], i) => ({ value: String(i), label: n, sub: `${w}% of grade · ${p == null ? 'nothing graded yet' : 'now ' + p.toFixed(1) + '%'}` }));
       return { label: 'What-if grades', wide: true, html: head('What-if grades', 'Try a score before you get it back') +
         `<div class="fld"><label for="wiClass" id="wiClassL">Class</label><div class="csel" id="wiClassBox"></div></div>
@@ -3976,7 +3976,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         WITH_GRADES().map(c => {
           const t = takes(c);
           const end = t.top ? `<span class="end need no">Top grade</span>` : t.unknown ? `<span class="end">Projected ${letter(c.predictedPct)}</span>` : `<span class="end need ${t.ok ? 'ok' : 'no'}">${t.ok ? t.need.toFixed(1) + '% avg' : 'Not yet'}</span>`;
-          const sub = t.top ? `${letter(c.pct)} · ${c.pct.toFixed(1)}%` : t.unknown ? `No points-left posted · projected ${c.predictedPct.toFixed(1)}%` : `${letter(c.pct)} to ${t.up} needs ${t.cut}% · ${c.rem} points posted`;
+          const sub = t.top ? `${letter(c.pct)} · ${FSX.pf(c.pct)}%` : t.unknown ? `No points-left posted · projected ${FSX.pf(c.predictedPct)}%` : `${letter(c.pct)} to ${t.up} needs ${t.cut}% · ${c.rem} points posted`;
           return mi({ attrs: `data-go="class:${c.id}"`, lead: badge(c), t: c.name, sub, end });
         }).join('') + `<div class="hr"></div><div class="note">The average you'd need on the work posted so far that isn't graded yet, assuming every assignment counts by points. Teachers usually post more, so this changes.</div>` };
     },
@@ -4025,7 +4025,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!gpop) { gpop = document.createElement('div'); gpop.className = 'gpop'; gpop.setAttribute('role', 'tooltip'); gpop.id = 'gpop';
       gpop.addEventListener('mouseenter', () => clearTimeout(gpopT)); gpop.addEventListener('mouseleave', hideTrendSoon); document.body.appendChild(gpop); }
     gpop.innerHTML = `<h3>${esc(c.name)}</h3>
-      <p class="gsub">${TREND_WORD[c.trend]}: from your grade now, <strong>${c.pct.toFixed(1)}%</strong> ${arrowR} projected <strong>${c.predictedPct}%</strong> (${letter(c.predictedPct)}) after your next few assignments.</p>
+      <p class="gsub">${TREND_WORD[c.trend]}: from your grade now, <strong>${FSX.pf(c.pct)}%</strong> ${arrowR} projected <strong>${c.predictedPct}%</strong> (${letter(c.predictedPct)}) after your next few assignments.</p>
       <div class="pbub" style="--c:${c.color}"><div class="pbub-h">${ico('chart')}If your recent scores hold</div>${gradeChart(c)}</div>
       <p class="gfoot">Counts each score by its points and your class's category weights, and expects your next work at the level of your recent work. Your latest scores are below.</p>`;
     chip.setAttribute('aria-expanded', 'true'); chip.setAttribute('aria-describedby', 'gpop');
@@ -4100,8 +4100,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const ladder = (c, t) => {
         const cur = letter(c.pct), list = [];
         if (c.rem == null) {
-          list.push(step({ l: cur, tag: 'Now', sub: `${c.pct.toFixed(1)}%`, st: 'now', bcls: gcls(c.pct) }));
-          list.push(step({ l: letter(c.predictedPct), tag: 'Projected', sub: `${c.predictedPct.toFixed(1)}% on the trend`, st: 'proj', bcls: gcls(c.predictedPct) }));
+          list.push(step({ l: cur, tag: 'Now', sub: `${FSX.pf(c.pct)}%`, st: 'now', bcls: gcls(c.pct) }));
+          list.push(step({ l: letter(c.predictedPct), tag: 'Projected', sub: `${FSX.pf(c.predictedPct)}% on the trend`, st: 'proj', bcls: gcls(c.predictedPct) }));
           return { html: list.join(arw), cap: `No total points posted, so this uses your projected grade from the trend in your recent scores.` };
         }
         const best = (c.pct * c.pts + 100 * c.rem) / (c.pts + c.rem);
@@ -4121,11 +4121,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         let chip, cls, say;
         if (t.top) {
           chip = 'Top grade'; cls = 'ok';
-          say = `You have the top grade, ${an(cur)} (${c.pct.toFixed(1)}%).${keep === null ? '' : keep <= 0 ? ' The work posted so far can\'t take it away.' : ` To keep it, you need ${ptsFor(c, keep)} of the ${c.rem} points posted so far.`}`;
+          say = `You have the top grade, ${an(cur)} (${FSX.pf(c.pct)}%).${keep === null ? '' : keep <= 0 ? ' The work posted so far can\'t take it away.' : ` To keep it, you need ${ptsFor(c, keep)} of the ${c.rem} points posted so far.`}`;
         } else if (t.unknown) {
           const p = letter(c.predictedPct), dir = CUTS.findIndex(([, l]) => l === cur) - CUTS.findIndex(([, l]) => l === p);
           chip = dir > 0 ? 'Projected up' : dir < 0 ? 'Projected down' : 'Projected to hold'; cls = dir > 0 ? 'ok' : dir < 0 ? 'warn' : 'muted';
-          say = `You're projected to finish with ${an(p)} (${c.predictedPct.toFixed(1)}%)${dir > 0 ? `, up from your ${cur} now` : dir < 0 ? `, down from your ${cur} now` : `, so you keep your ${cur}`}. Once ${esc(c.teacher)} posts work with points, this switches to exactly what you'd need on it.`;
+          say = `You're projected to finish with ${an(p)} (${FSX.pf(c.predictedPct)}%)${dir > 0 ? `, up from your ${cur} now` : dir < 0 ? `, down from your ${cur} now` : `, so you keep your ${cur}`}. Once ${esc(c.teacher)} posts work with points, this switches to exactly what you'd need on it.`;
         } else {
           const gap = t.need - c.pct;
           if (!t.ok) { chip = 'Not yet'; cls = 'muted'; }
@@ -4146,7 +4146,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       body = `<section class="dpanel"><h3>With the work posted so far</h3><p class="dnote" style="margin-top:-4px">Only work your teachers have posted counts here. They usually post more, so this changes as they do.</p>
           <div class="tk">${rows.map(tkRow).join('')}</div></section>
         <section class="dpanel"><div class="dt-h"><h3>Data table</h3><button class="hbtn" data-csv>${ico('doc')}Download CSV</button></div><div class="tablewrap"><table class="dt big"><thead><tr><th>Class</th><th>Now</th><th>Next letter</th><th>Points posted</th><th>Points needed</th></tr></thead>
-          <tbody>${rows.map(({ c, t }) => `<tr><td>${cn(c)}</td><td>${c.pct.toFixed(1)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span></td>
+          <tbody>${rows.map(({ c, t }) => `<tr><td>${cn(c)}</td><td>${FSX.pf(c.pct)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span></td>
             <td>${t.top ? 'Top grade' : `${t.up} at ${t.cut}%`}</td><td>${c.rem == null ? 'Not posted' : c.rem}</td>
             <td>${t.top ? '' : t.unknown ? `Projected ${letter(c.predictedPct)}` : (t.ok ? `<b class="ga">${ptsFor(c, t.need)} of ${c.rem}</b>` : `<span class="none" title="Would need ${ptsFor(c, t.need)} of the ${c.rem} points posted so far">Not yet</span>`)}</td></tr>`).join('')}</tbody></table></div>
           <p class="dnote">Only counts work your teachers have posted so far, so it changes as they post more. Assumes it's spread across categories the way your grades are now.</p></section>`;
@@ -4168,7 +4168,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           <div class="legend"><span><i style="background:var(--series)"></i>Overall average <b>${lastV(s.lv).toFixed(1)}%</b></span><span><i style="background:var(--good)"></i>Change <b>${(lastV(s.lv) - firstV(s.lv) >= 0 ? '+' : '')}${(lastV(s.lv) - firstV(s.lv)).toFixed(1)}%</b></span></div>
           <div class="bigchart" id="bigChart"></div><p class="dnote">Rebuilt from your graded assignments by their due dates, so if a teacher changes an old score, the earlier weeks change too.</p></section>
         <section class="dpanel"><h3>Class averages</h3>
-          ${cls.map(c => `<div class="toprow">${badge(c)}<span class="nm">${esc(c.name)}</span><span class="track"><i style="width:${c.pct}%;background:${c.color}"></i></span><b>${c.pct.toFixed(1)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span></b></div>`).join('')}</section>
+          ${cls.map(c => `<div class="toprow">${badge(c)}<span class="nm">${esc(c.name)}</span><span class="track"><i style="width:${c.pct}%;background:${c.color}"></i></span><b>${FSX.pf(c.pct)}% <span class="${gcls(c.pct)}">${letter(c.pct)}</span></b></div>`).join('')}</section>
         <section class="dpanel"><div class="dt-h"><h3>Data table</h3><button class="hbtn" data-csv>${ico('doc')}Download CSV</button></div><div class="tablewrap"><table class="dt big"><thead><tr><th>Week of</th><th>Overall average</th><th>Change</th></tr></thead>
           <tbody>${s.lw.map((w, i) => { if (s.lv[i] == null) return ''; const d = i && s.lv[i - 1] != null ? s.lv[i] - s.lv[i - 1] : null; return `<tr><td>${w}</td><td><b>${s.lv[i].toFixed(1)}%</b></td><td>${chg(d, 1)}</td></tr>`; }).join('')}</tbody></table></div></section>`;
     }
@@ -5225,7 +5225,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         const finish = () => {
           FSX.refresh();
           tiSending = false; if (ti) { ti.classList.remove('busy'); ti.querySelector('.ti-main').classList.remove('sending'); }
-          m.again = false; m.turnedClock = new Date().toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { hour: 'numeric', minute: '2-digit' }); awOpen[id] = new Set([(m.prev || []).length + 1]); delete awOpen[id + ':again']; m.noteDraft = '';
+          m.again = false; m.turnedClock = new Date().toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), FSX.tOpt()); awOpen[id] = new Set([(m.prev || []).length + 1]); delete awOpen[id + ':again']; m.noteDraft = '';
           if (m.writing) { const w = wordCount(m.answer); Object.assign(m, { turned: 'just now', justTurned: true, writing: false, answerSent: m.answer, note, sent: [{ name: 'Written answer', size: `${w} ${w === 1 ? 'word' : 'words'}`, write: true }] }); }
           else { Object.assign(m, { turned: 'just now', justTurned: true, sent: DRAFT[id].map(f => ({ name: shownName(f), size: shownSub(f), link: f.src !== 'local' && f.mode === 'link' })), note }); delete DRAFT[id]; }
           if (!ti) { renderList(); renderComing(); ntBadge(); if (HUB_TAB === 'assignments') agRender(false); agCounts(); return; }
@@ -5937,7 +5937,7 @@ function wiBadge(c) {
 function wiHTML() {
   const c = WI_CLASSES.find(x => x.id === WI.cls) || WI_CLASSES[0], cats = WI_CATS[c.id];
   return `<div class="wi-top"><div><h2 id="wiT">What-if grades</h2><p>Try a score before you get it back. Nothing here changes your real grade.</p></div><button type="button" class="wi-x" data-wix aria-label="Close">${wiIco('x')}</button></div>
-    <div><div class="wi-l" id="wiCL">Class</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiCL">${WI_CLASSES.map(x => { const b = wiBadge(x); return `<button type="button" class="wi-chip" role="radio" data-wicls="${x.id}" aria-checked="${x.id === c.id}" style="--c:${b.color}">${b.html}<span>${wiEsc(wiName(x))}<small>${wiLetter(x.pct)} · ${x.pct.toFixed(1)}%</small></span></button>`; }).join('')}</div></div>
+    <div><div class="wi-l" id="wiCL">Class</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiCL">${WI_CLASSES.map(x => { const b = wiBadge(x); return `<button type="button" class="wi-chip" role="radio" data-wicls="${x.id}" aria-checked="${x.id === c.id}" style="--c:${b.color}">${b.html}<span>${wiEsc(wiName(x))}<small>${wiLetter(x.pct)} · ${FSX.pf(x.pct)}%</small></span></button>`; }).join('')}</div></div>
     <div><div class="wi-l" id="wiKL">Category</div><div class="wi-chips" role="radiogroup" aria-labelledby="wiKL">${cats.map(([n, w, p], i) => `<button type="button" class="wi-chip wi-cat" role="radio" data-wicat="${i}" aria-checked="${i === WI.cat}" style="--c:${wiBadge(c).color}"><span>${wiEsc(n)}<small>${w}% of grade · ${p == null ? 'nothing graded yet' : 'now ' + p.toFixed(1) + '%'}</small></span></button>`).join('')}</div></div>
     <div class="wi-row"><label>If I score<input id="wiS" type="number" inputmode="decimal" min="0" step="any" value="${wiEsc(WI.score)}"></label><label>Out of<input id="wiO" type="number" inputmode="decimal" min="1" step="any" value="${wiEsc(WI.out)}"></label></div>
     <div class="wi-pre" role="group" aria-label="Quick scores"><span>Try</span>${[100, 90, 80, 70].map(p => `<button type="button" data-wipre="${p}">${p}%</button>`).join('')}</div>

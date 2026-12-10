@@ -424,7 +424,7 @@
       return within(get, 4000).then(function () { setTimeout(function () { location.reload(); }, 300); });
     },
     items: items, harvest: harvest, shortDate: shortDate, names: names,
-    timeOf: function (ms) { if (lang === 'en') return null; try { var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined; return new Date(ms).toLocaleTimeString(LOCALE[lang], { hour: 'numeric', minute: '2-digit', timeZone: z }); } catch (e) { return null; } },
+    timeOf: function (ms) { if (lang === 'en') return null; try { var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined; var o = { hour: 'numeric', minute: '2-digit', timeZone: z }; if (window.FSX && window.FSX.h24 && window.FSX.h24()) o.hourCycle = 'h23'; return new Date(ms).toLocaleTimeString(LOCALE[lang], o); } catch (e) { return null; } },
     // Advanced translation
     trOn: function () { return TR_ON; },
     setItems: function (on) {

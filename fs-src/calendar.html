@@ -3844,7 +3844,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   /* ===== end Notifications ===== */
 
   // ---------- frame: sidebar classes, avatar, pin, menu, toast (same as Home) ----------
-  $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + c.pct.toFixed(1) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${c.pct.toFixed(1)}%</small></span>`}</a>`).join('');
+  $('sideClasses').innerHTML = CLASSES.map(c => `<a href="${FSX.hubUrl(c.id)}" title="${esc(c.name)} · ${c.none ? 'No grades yet' : letter(c.pct) + ' ' + FSX.pf(c.pct) + '%'}" data-go="${FSX.hubUrl(c.id)}">${badge(c)}<span class="fade">${esc(c.name)}</span>${c.none ? '<span class="g fade g-na">N/A</span>' : `<span class="g fade ${gcls(c.pct)}">${letter(c.pct)}<small>${FSX.pf(c.pct)}%</small></span>`}</a>`).join('');
   const inkCv = document.createElement('canvas'), inkC2 = inkCv.getContext('2d', { willReadFrequently: true }), inkMemo = new Map();
   function inkOf(text, cs) {
     const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontFamily}|${text}`;
@@ -4057,7 +4057,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const cmark = (s, q) => { const w = cwords(q).sort((a, b) => b.length - a.length)[0], t = String(s); if (!w) return esc(t); const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
   let cmdk = null, cmdkFrom = null;
   const crow = (attrs, lead, th, sub, cls = '') => `<button class="mi${cls}" ${attrs}>${lead}<span class="tx"><b>${th}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${c.pct.toFixed(1)}%`);
+  const cclass = (c, q) => crow(`data-go="${FSX.hubUrl(c.id)}"`, badge(c), cmark(c.name, q), `${c.teacher} · ${letter(c.pct)} · ${FSX.pf(c.pct)}%`);
   function cmdkRender() {
     const q = cmdk.querySelector('input').value.trim(), res = cmdk.querySelector('.cmdk-res'); let html = '';
     const page = ([p, ic]) => crow(p === HERE ? 'data-cmdkx' : `data-toast="the ${p} page"`, ico(ic), cmark(p, q), p === HERE ? "You're here" : '');
@@ -4163,6 +4163,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MON3 = MON.map(m => m.slice(0, 3)), WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // "Week starts on" (Settings > Appearance): WS is the first column; col(d) is a day's column in a week (0 to 6)
+  const WS = FSX.weekStart(), WDS = WD.slice(WS).concat(WD.slice(0, WS)), col = d => (d.getDay() - WS + 7) % 7;
   { const N = window.AvI18n && AvI18n.names(); if (N) { MON.splice(0, 12, ...N.mon); MON3.splice(0, 12, ...N.mon3); WD.splice(0, 7, ...N.wd); WDL.splice(0, 7, ...N.wdl); } }   // the student's language (averages-i18n.js)
   const SCHOOL = { id: 'school', name: FSD.me.school || 'Your school', color: '#6e7088' };
   const OFF_RE = /no school|no classes|holiday|(labor|veterans|memorial|presidents?'?|columbus|indigenous peoples'?|independence|juneteenth|mlk|martin luther king( jr\.?)?|thanksgiving|winter|spring|fall|new year'?s?) (day|break|recess)|\bbreak\b|recess|day off|days off|closed|staff (development|work)|teacher (work|planning|in-?service)|in-?service|professional (development|learning)|vacation|non-?student|non-?attendance|student holiday|furlough/i;
@@ -4175,7 +4177,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const EVS = (FSD.raw.events && Array.isArray(FSD.raw.events.EVENTS)) ? FSD.raw.events.EVENTS : [];
   EVS.forEach(x => {
     if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return;
-    const school = !C[x.source], time = x.allDay ? '' : String(x.time || '');
+    const school = !C[x.source], time = x.allDay ? '' : FSX.clk(String(x.time || ''));
     if (x.assignmentId && C[x.source]) {
       if (EV.some(e => e.aid === String(x.assignmentId))) return;   // already here from your assignments
       if (EV.some(e => e.c === x.source && e.date === x.date && e.t === (x.title || x.assignmentTitle))) return;
@@ -4196,7 +4198,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   IMPORTED.forEach(x => { if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)) E(x.id, 'school', x.t, x.kind === 'off' ? 'off' : 'event', x.date, '', 'upload', { desc: x.desc || (x.kind === 'off' ? 'No school.' : ''), file: x.file || '' }); });
 
   const cls = e => e.c === 'school' ? SCHOOL : C[e.c];
-  const mins = t => { if (!t) return -1; const m = t.match(/(\d+):(\d+)\s*(AM|PM)/); return m ? (+m[1] % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + +m[2] : 0; };
+  const mins = t => { if (!t) return -1; const m = t.match(/(\d+):(\d+)\s*(AM|PM)?/i); return m ? (m[3] ? +m[1] % 12 + (m[3].toUpperCase() === 'PM' ? 12 : 0) : +m[1]) * 60 + +m[2] : 0; };
   const shortT = t => t ? t.replace(':00 ', ' ') : 'All day';
   const tinyT = t => t ? t.replace(':00 ', ' ').replace(/\s?(A|P)M$/, (_, x) => x.toLowerCase()) : '';
   const sortE = (a, b) => a.date.localeCompare(b.date) || mins(a.time) - mins(b.time) || a.t.localeCompare(b.t);
@@ -4242,8 +4244,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // month: six rows at most; each day shows three things, the rest are a tap away
   function monthHTML() {
-    const y = CAL.at.getFullYear(), m = CAL.at.getMonth(), first = new Date(y, m, 1), start = addD(first, -first.getDay());
-    const last = new Date(y, m + 1, 0), weeks = Math.ceil((first.getDay() + last.getDate()) / 7), list = shownE();
+    const y = CAL.at.getFullYear(), m = CAL.at.getMonth(), first = new Date(y, m, 1), start = addD(first, -col(first));
+    const last = new Date(y, m + 1, 0), weeks = Math.ceil((col(first) + last.getDate()) / 7), list = shownE();
     let cells = '';
     for (let i = 0; i < weeks * 7; i++) {
       const d = addD(start, i), k = key(d), evs = onDay(k, list), out = d.getMonth() !== m, we = d.getDay() === 0 || d.getDay() === 6;
@@ -4260,10 +4262,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         ${vis.map(e => chip(e)).join('')}${hid.length ? `<button class="ce-more" data-more="${k}" aria-haspopup="dialog" aria-expanded="false" aria-label="${hid.length} more: ${esc(hid.map(e => e.t).join(', '))}"><span class="mk" aria-hidden="true">${[...new Set(hid.map(e => cls(e).color))].slice(0, 3).map(c => `<i style="--c:${c}"></i>`).join('')}</span>${hid.length} more${hid.some(e => e.st === 'missing') ? ' <em>· missing</em>' : ''}</button>` : ''}
         <span class="cm-dots" aria-hidden="true">${dots}</span></div>`;
     }
-    return `<div class="cm-wd" aria-hidden="true">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cm" role="grid" aria-label="${MON[m]} ${y}">${cells}</div>`;
+    return `<div class="cm-wd" aria-hidden="true">${WDS.map(w => `<span>${w}</span>`).join('')}</div><div class="cm" role="grid" aria-label="${MON[m]} ${y}">${cells}</div>`;
   }
-  // week: Sunday to Saturday, everything listed
-  function weekStart(d) { return addD(d, -d.getDay()); }
+  // week: Sunday to Saturday (or Monday to Sunday), everything listed
+  function weekStart(d) { return addD(d, -col(d)); }
   function weekHTML() {
     const s = weekStart(CAL.at), list = shownE();
     return `<div class="cw">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addD(s, i), k = key(d), evs = onDay(k, list), off = EV.find(e => e.kind === 'off' && e.date === k);
@@ -4278,7 +4280,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const sy = schoolYear(CAL.at), list = shownE();
     return `<div class="cy">${Array.from({ length: 12 }, (_, i) => [(7 + i) % 12, sy + (i >= 5 ? 1 : 0)]).map(([m, y]) => { const mn = MON[m];
       const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), n = list.filter(e => dOf(e.date).getFullYear() === y && dOf(e.date).getMonth() === m && e.kind !== 'off').length;
-      let g = WD.map(w => `<span class="wd" aria-hidden="true">${w[0]}</span>`).join('') + '<span></span>'.repeat(first.getDay());
+      let g = WDS.map(w => `<span class="wd" aria-hidden="true">${w[0]}</span>`).join('') + '<span></span>'.repeat(col(first));
       for (let d = 1; d <= days; d++) { const k = key(new Date(y, m, d)), evs = onDay(k, list), dots = [...new Set(evs.filter(e => e.kind !== 'off').map(e => cls(e).color))].slice(0, 3);
         const off = offOn(k), lab = `${MON[m]} ${d}${evs.length ? `, ${evs.length} ${evs.length === 1 ? 'thing' : 'things'}` : ''}${off ? ', no school' : ''}`;
         g += evs.length || k === TODAY_K ? `<button class="cy-d${k === TODAY_K ? ' today' : ''}${off ? ' off' : ''}" data-yday="${k}" aria-label="${lab}">${d}<span class="dots">${dots.map(c => `<i style="--c:${c}"></i>`).join('')}</span></button>` : `<span class="cy-d${off ? ' off' : ''}">${d}<span class="dots"></span></span>`; }
@@ -4444,7 +4446,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const list = EV.filter(e => ofCls(e) && e.kind !== 'off' && !isDone(e)).sort(sortE);
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => key(addD(TODAY_D, i)));
     $('calUp').innerHTML = days.map((k, i) => { const l = list.filter(e => e.date === k && e.st !== 'missing'), off = EV.find(e => e.kind === 'off' && e.date === k), d = dOf(k); if (!l.length && !off) return '';
-        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}</small>${off ? `<p class="cu-none">${esc(off.t)}: no school</p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
+        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : FSX.countdown() ? `In ${i} days` : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}</small>${off ? `<p class="cu-none">${esc(off.t)}: no school</p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
       || '<p class="cu-none">Nothing in the next week.</p>';
     if (typeof marquee === 'function') marquee(false);
   }
