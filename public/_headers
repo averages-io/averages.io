@@ -33,11 +33,13 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Our own scripts. Every page asks for them by an address with a
-# version in it (/js/averages-bell.js?v=...; see scripts/port-pages.mjs), so a
-# changed file always has a new address and this is as safe as /_next/static.
+# Our own scripts. Every page asks for them by an address with a version in it
+# (/js/averages-bell.js?v=...; see scripts/port-pages.mjs), but the file served is
+# picked by its path only, so during a deploy a browser can get the old file at the
+# new address. Kept for 5 minutes, then re-checked (a 304 when nothing changed), so a
+# mix-up like that fixes itself instead of lasting a year.
 /js/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=300
 
 # A.I. search's model thread. Transformers.js reads ONNX Runtime's loader (/vendor/transformers-*/ort-*.mjs), patches
 # it and imports it from a blob: address, so this one script (and only it) may run blob: scripts. Without it every start
