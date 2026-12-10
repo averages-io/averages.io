@@ -4040,7 +4040,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return !!(t.late || (t.at && m.dueAt && t.at > m.dueAt + 60000));
   }
   const turnedTag = (m, size) => lateOf(m) === true ? FSX.st('turnedlate', { size }) : FSX.st('turned', { id: m.id, size });
-  const status = (m, size) => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, size, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts }) : FSX.st('note', { size, text: m.got + ' points' }))
+  const status = (m, size) => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, size, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts, swap: true }) : FSX.st('note', { size, text: m.got + ' points' }))
     : m.excused ? FSX.st('excused', { size })
     : m.turned ? turnedTag(m, size)
     : m.due != null && m.due < 0 ? FSX.st('missing', { id: m.id, size })
@@ -7413,7 +7413,7 @@ window.AveragesHelp = {
     if (!FSD.canTurnIn(m)) return FSX.st('note', { icon: 'up', text: 'On Schoology' });
     return m.due === 0 ? FSX.st('today', { id: m.id }) : FSX.st('note', { text: 'Not turned in' });
   }
-  const agPts = m => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts }) : `<span class="ag-pts">${m.got} pts</span>`) : `<span class="ag-pts">${m.pts ? m.pts + ' pts' : ''}</span>`;
+  const agPts = m => m.got != null ? (m.pts ? FSX.st('graded', { id: m.id, letter: letter(m.got / m.pts * 100), got: m.got, pts: m.pts, swap: true }) : `<span class="ag-pts">${m.got} pts</span>`) : `<span class="ag-pts">${m.pts ? m.pts + ' pts' : ''}</span>`;
   function agRow(m) {
     const st = agState(m), f = m.unit ? mpFolder(m.unit) : null;
     const turn = FSD.canTurnIn(m) && !m.locked && (st === 'todo' || st === 'missing') ? `<button class="btn sm${st === 'missing' ? ' primary' : ''}" data-turnin="${m.id}">Turn in</button>` : '';
