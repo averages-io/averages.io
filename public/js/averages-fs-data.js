@@ -1,3 +1,5 @@
+// Pages load this file as /js/<name>?v=<first 10 of its sha256> (scripts/build-fs.mjs), cached for a year:
+// Cloudflare's cache key must keep the query string, or a deploy keeps serving the old copy under the new address.
 // The Fullscreen pages' real data.
 (function () {
   'use strict';

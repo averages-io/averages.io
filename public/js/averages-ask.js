@@ -1,3 +1,5 @@
+// Pages load this file as /js/<name>?v=<first 10 of its sha256> (scripts/build-fs.mjs), cached for a year:
+// Cloudflare's cache key must keep the query string, or a deploy keeps serving the old copy under the new address.
 // Ask A.I.: ask anything about your classes, answered by our server (POST /ai/ask, Plus only).
 // Loaded on every Fullscreen page. It adds three things when Ask A.I. is on for this student:
 //   1. a button in the top bar that opens a small chat window,
