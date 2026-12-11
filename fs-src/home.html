@@ -482,6 +482,41 @@
   .stat { background: var(--panel); border-radius: 20px; padding: 20px 20px 12px; min-width: 0; }
   .stat-h { display: flex; align-items: center; justify-content: space-between; color: var(--ink-2); font-weight: 800; font-size: 14px; }
   .stat-v { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 8px; }
+  /* On-time streak: its card in Grade trends and its button in the top bar */
+  .sk-fire { width: 26px; height: 26px; flex: none; align-self: center; display: block; }
+  .sk-off .sk-fire { filter: grayscale(1); opacity: .45; }
+  .sk-off .sk-strip i { background: var(--inner); }
+  .sk-strip { display: flex; gap: 4px; margin: 10px 0 6px; }
+  .sk-strip i { flex: 1; height: 10px; border-radius: 5px; background: color-mix(in srgb, #e9a400 22%, var(--inner)); }
+  .sk-strip i.run { background: #e9a400; }
+  .sk-strip i.sk-fill { background: linear-gradient(90deg, #e9a400 var(--f), color-mix(in srgb, #e9a400 22%, var(--inner)) var(--f)); }
+  /* the streak banner under the greeting: the class header's look (a color, a big faint picture, the numbers in a darker box).
+     Its colors are the same in dark (--keep-dark). */
+  .sk-hero { --keep-dark: 1; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 0; padding: 18px 20px; border-radius: 20px; color: #fff; background: linear-gradient(115deg, #f0a01c, #e4602a); }
+  .sk-hero.build { --keep-dark: 1; background: linear-gradient(115deg, #f2b33e, #ec8638); }
+  .sk-hero.sk-off { --keep-dark: 1; background: linear-gradient(115deg, #6c7182, #4b4f5d); }
+  .sk-hero .sk-wm { position: absolute; left: 52%; top: 50%; width: 190px; height: 190px; transform: translate(-50%, -50%) rotate(-14deg); opacity: .16; pointer-events: none; }
+  .sk-hero .sk-wm svg { width: 100%; height: 100%; display: block; }
+  .sk-hero .sk-tile { --keep-dark: 1; position: relative; width: 56px; height: 56px; border-radius: 16px; background: rgba(255,255,255,.2); display: grid; place-items: center; flex: none; }
+  .sk-hero .sk-tile .sk-fire { width: 34px; height: 34px; }
+  .sk-hero .sk-t { position: relative; flex: 1; min-width: 180px; }
+  .sk-hero h2 { margin: 0; font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: -.01em; line-height: 1.1; }
+  .sk-hero p { margin: 4px 0 0; font-size: 14px; font-weight: 700; opacity: .92; }
+  .sk-hero .sk-stats { --keep-dark: 1; position: relative; display: flex; align-items: center; gap: 26px; padding: 12px 20px; border-radius: 16px; background: rgba(0,0,0,.17); }
+  .sk-hero .sk-stats small { display: block; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; opacity: .92; }
+  .sk-hero .sk-stats b { display: block; font-size: 30px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .sk-hero .sk-go { --keep-dark: 1; font: inherit; font-size: 14px; font-weight: 800; color: #2e313b; background: #fff; border: 0; border-radius: 10px; padding: 9px 13px; cursor: pointer; }
+  /* the card's bars: each week, on time (amber) under late (orange, like the Late sticker) under missing (red) */
+  .sk-bars { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin: 10px 0 6px; }
+  .sk-bars span { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; transition: opacity .15s ease; }
+  .sk-bars.hov span:not(.on) { opacity: .3; }
+  .sk-bars i { display: block; border-radius: 4px; min-height: 4px; background: #e9a400; }
+  .sk-bars i.miss { background: color-mix(in srgb, var(--bad) 60%, var(--inner)); }
+  .sk-bars i.late { background: color-mix(in srgb, #f2774b 70%, var(--inner)); }
+  .sk-bars i.none { background: var(--inner); }
+  .sk-off .sk-bars i:not(.late):not(.miss):not(.none) { background: color-mix(in srgb, #e9a400 45%, var(--inner)); }
+  .sk-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 800; padding-bottom: 8px; }
+  .sk-cap .see { font-size: 12px; }
   .stat-v b { font-size: 36px; font-weight: 900; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
   .delta { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; padding: 0 8px; line-height: 24px; border-radius: 12px; }
   .delta.up { color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
@@ -1973,6 +2008,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
           <div class="tx"><h1 id="greet">Hello!</h1><p class="date" id="todayDate"></p></div>
           <button class="pill sync" id="refresh" aria-label="Refresh everything on Home." title="Refresh everything on Home"><svg class="i"><use href="#i-refresh"/></svg><span id="syncLabel">Synced</span></button>
         </div>
+        <section class="sk-hero" id="streakHero" hidden></section>
 
         <div class="bigsearch">
           <label id="bigLabel"><svg class="i"><use href="#i-search"/></svg><input id="bigInput" autocomplete="off" spellcheck="false" placeholder="search anything" aria-label="Search" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K /"><button class="sclear" id="bigClear" type="button" aria-label="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button><span class="keys" id="searchKeys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span></label><script data-now>(function () { var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || ''; if (/mac|iphone|ipad|ipod/i.test(p)) document.getElementById('searchKeys').innerHTML = '<kbd title="Command">⌘</kbd><kbd>K</kbd>'; })();</script>
@@ -2024,6 +2060,12 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
               <div class="stat-h"><span>On-time turn-in rate</span><button class="more" data-pop="menu-stat" data-arg="rate" aria-haspopup="dialog" aria-expanded="false" aria-label="On-time turn-in rate options"><svg class="i"><use href="#i-dots"/></svg></button></div>
               <div class="stat-v"><b id="rateNow"></b><span class="delta-note" id="rateNote"></span></div>
               <div class="chart" id="chartRate"></div>
+            </div>
+            <div class="stat" id="statStreak" hidden>
+              <div class="stat-h"><span>On-time streak</span><button class="more" data-pop="menu-stat" data-arg="streak" aria-haspopup="dialog" aria-expanded="false" aria-label="On-time streak options"><svg class="i"><use href="#i-dots"/></svg></button></div>
+              <div class="stat-v" id="streakV"></div>
+              <div class="sk-bars" id="streakBars"></div>
+              <div class="sk-cap" id="streakCap"></div>
             </div>
           </div>
           <div class="stats-empty" id="statsEmpty" hidden>All charts are hidden. Use the + button to show them again.</div>
@@ -2697,29 +2739,30 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const tot = (f, from) => WEEKS.slice(from).reduce((a, _, j) => a + f(from + j), 0);
 
   // Home's default layout: what shows, and in what order
-  const CHART_DEFAULT = { avg: true, turn: false, gpa: true, rate: false };
-  const ORDER_DEFAULT = { main: ['classes', 'graded', 'materials', 'grades'], rail: ['due', 'messages', 'drafts', 'quarter', 'updates'] };
+  const CHART_DEFAULT = { avg: true, turn: false, gpa: true, rate: false, streak: true };
+  const ORDER_DEFAULT = { main: ['streak', 'classes', 'graded', 'materials', 'grades'], rail: ['due', 'messages', 'drafts', 'quarter', 'updates'] };
   // a calm start: grades, recent grades, assignments and messages. The rest is one switch away in Customize Home.
   const HIDDEN_DEFAULT = ['materials', 'grades', 'drafts', 'quarter', 'updates'];
   const isHiddenDefault = h => h.size === HIDDEN_DEFAULT.length && HIDDEN_DEFAULT.every(k => h.has(k));
   function loadOrder() {
     const saved = store.get('fsmock_order') || {};
-    // keep the saved order for cards that still exist, and add any new card at the end of its column
+    // keep the saved order for cards that still exist; a new card goes where it is by default (the streak banner on top)
     return Object.fromEntries(Object.entries(ORDER_DEFAULT).map(([col, def]) => {
       const keep = Array.isArray(saved[col]) ? saved[col].filter(k => def.includes(k)) : [];
-      return [col, keep.concat(def.filter(k => !keep.includes(k)))];
+      def.forEach((k, i) => { if (!keep.includes(k)) keep.splice(Math.min(i, keep.length), 0, k); });
+      return [col, keep];
     }));
   }
   const state = {
     feedOpen: false, range: 8, classSort: 'order', dueSort: 'date', expand: { classes: false, due: false },
-    charts: { ...CHART_DEFAULT }, tables: { avg: false, turn: false },
+    charts: { ...CHART_DEFAULT, ...(store.get('fsmock_charts') || {}) }, tables: { avg: false, turn: false },
     hidden: new Set(store.get('fsmock_hidden2') || HIDDEN_DEFAULT),
     scRows: null,
     order: loadOrder(),
   };
   state.scRows = loadRows();
   const SECTIONS = [
-    ['classes', 'Grades', 'secClasses'], ['graded', 'Recently graded', 'secGraded'], ['materials', 'New materials', 'secMaterials'], ['grades', 'Grade trends', 'secGrades'],
+    ['streak', 'On-time streak', 'streakHero'], ['classes', 'Grades', 'secClasses'], ['graded', 'Recently graded', 'secGraded'], ['materials', 'New materials', 'secMaterials'], ['grades', 'Grade trends', 'secGrades'],
     ['due', 'Assignments', 'secDue'], ['messages', 'Messages', 'secMessages'], ['drafts', 'Drafts', 'secDrafts'], ['quarter', 'This term card', 'promo'], ['updates', 'Course updates', 'feedCard'],
   ];
 
@@ -2857,7 +2900,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if ((ch.asg || []).length) loadDrafts(true);   // new or changed assignments: their drafts too
     put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
     build_FEED();
-    renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts();
+    renderClasses(); renderGraded(); renderDue(); renderFeed(); renderSide(); renderCounts(); renderStreak();
   });
   // looked at on another device (or tab): its New goes here too
   addEventListener('fs:seen', e => {
@@ -3343,6 +3386,60 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     });
   }
   const table = (W, V, unit) => `<table class="dt"><thead><tr><th>Week of</th><th>${unit}</th></tr></thead><tbody>${W.map((wk, i) => `<tr><td>${wk}</td><td>${V[i]}${unit === 'Average' ? '%' : ''}</td></tr>`).join('')}</tbody></table>`;
+  // On-time streak: the count the summary after turning in saves (GET /streak, one number: course-hub.html works it out
+  // from Schoology). 3 in a row lights it; anything missing in any class pauses it. Classic mode only, and off with
+  // Settings > Summary after turning in. Home has no history of what was turned in, so there's no "best" here.
+  const SK_FIRE = '<svg class="sk-fire" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><path fill="#F4900C" d="M35 19c0-2.062-.367-4.039-1.04-5.868-.46 5.389-3.333 8.157-6.335 6.868-2.812-1.208-.917-5.917-.777-8.164.236-3.809-.012-8.169-6.931-11.794 2.875 5.5.333 8.917-2.333 9.125-2.958.231-5.667-2.542-4.667-7.042-3.238 2.386-3.332 6.402-2.333 9 1.042 2.708-.042 4.958-2.583 5.208-2.84.28-4.418-3.041-2.963-8.333C2.52 10.965 1 14.805 1 19c0 9.389 7.611 17 17 17s17-7.611 17-17z"/><path fill="#FFCC4D" d="M28.394 23.999c.148 3.084-2.561 4.293-4.019 3.709-2.106-.843-1.541-2.291-2.083-5.291s-2.625-5.083-5.708-6c2.25 6.333-1.247 8.667-3.08 9.084-1.872.426-3.753-.001-3.968-4.007C7.352 23.668 6 26.676 6 30c0 .368.023.73.055 1.09C9.125 34.124 13.342 36 18 36s8.875-1.876 11.945-4.91c.032-.36.055-.722.055-1.09 0-2.187-.584-4.236-1.606-6.001z"/></svg>', SK_MONO = '<svg viewBox="0 0 36 36" focusable="false"><path fill="#fff" d="M35 19c0-2.062-.367-4.039-1.04-5.868-.46 5.389-3.333 8.157-6.335 6.868-2.812-1.208-.917-5.917-.777-8.164.236-3.809-.012-8.169-6.931-11.794 2.875 5.5.333 8.917-2.333 9.125-2.958.231-5.667-2.542-4.667-7.042-3.238 2.386-3.332 6.402-2.333 9 1.042 2.708-.042 4.958-2.583 5.208-2.84.28-4.418-3.041-2.963-8.333C2.52 10.965 1 14.805 1 19c0 9.389 7.611 17 17 17s17-7.611 17-17z"/></svg>', SK_NEED = 3, SK_GOALS = [3, 5, 10, 25, 50, 100, 150, 200];
+  const skOn = () => { if (FSD.me && FSD.me.incognito) return false; try { return localStorage.getItem('averages_account_mode') !== 'incognito' && (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).turnInSummary !== false; } catch (_) { return false; } };
+  // the saved count; until it's back only a paused streak (missing work) can show, so a count never flashes 0 first
+  let SK_N = null, SK_IN = false;
+  if (skOn()) FSX.api('/streak').then(r => { SK_N = r && typeof r.streak === 'number' ? r.streak : null; }, () => {}).then(() => { SK_IN = true; renderStreak(); });
+  function streak() {
+    const missing = FSD.ASG.filter(a => a.st === 'missing').length, n = SK_N || 0;
+    return { on: skOn() && (SK_IN || missing > 0), n, missing, next: SK_GOALS.find(g => g > n) || n + 50 };
+  }
+  function streakSay(k) {
+    const m = k.missing, s = m === 1 ? '' : 's';
+    if (m) return { sub: `Paused: ${m} missing`, big: 'Paused', say: `Turn in your ${m} missing assignment${s} to start a streak again.`, note: `paused · ${m} missing`, cap: 'Turn in missing work to start again' };
+    if (k.n < SK_NEED) return { sub: `${k.n} of ${SK_NEED} to start`, big: `of ${SK_NEED} on time`, say: `Turn in ${SK_NEED - k.n} more on time in a row to start a streak.`, note: `of ${SK_NEED} to start`, cap: `${SK_NEED - k.n} more on time to start` };
+    return { sub: `${k.n} on time in a row`, big: 'on time in a row', say: `And nothing missing in any class. Turn in the next one on time to make it ${k.n + 1}.`, note: 'on time in a row', cap: `${k.next - k.n} more to ${k.next}` };
+  }
+  // pointing at a week: the others dim and a tip says what was turned in
+  const skBarsHover = (() => { let done = false; return () => { if (done) return; done = true; const box = $('streakBars');
+    box.addEventListener('pointerover', e => { const b = e.target.closest('span'); if (!b || !box.contains(b)) return;
+      box.classList.add('hov'); box.querySelectorAll('span.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+      const on = +b.dataset.on, late = +b.dataset.late, miss = +b.dataset.miss, more = [late ? `${late} late` : '', miss ? `${miss} missing` : ''].filter(Boolean).join(' · ');
+      const t = b.lastElementChild || b;   // the top of that week's bar (the pieces stack bottom-up)
+      tipAt(t, t.offsetWidth, `Week of ${b.dataset.w} · <b>${on + late + miss ? `${on} turned in on time` : 'Nothing due'}</b>${more ? `<br>${more}` : ''}`, t.offsetWidth / 2, 0); });
+    box.addEventListener('pointerleave', () => { box.classList.remove('hov'); box.querySelectorAll('span.on').forEach(x => x.classList.remove('on')); tipHide(); }); }; })();
+  // a turn-in from Home moves the saved count too, by the summary's rule: on time adds one, late starts over.
+  // A new version of work that was already turned in doesn't count.
+  function skTurnedIn(id, first) {
+    if (!first || !skOn()) return;
+    const a = FSD.ASG.find(x => String(x.id) === String(id)), late = !!(a && a.dueAt != null && Date.now() > a.dueAt + 60000);
+    SK_N = late ? 0 : (SK_N || 0) + 1; renderStreak();
+    FSX.api('/streak', { method: 'PUT', json: { streak: SK_N } }).catch(() => {});
+  }
+  function renderStreak() {
+    const k = streak(), st = streakSay(k), card = $('statStreak'), hero = $('streakHero');
+    card.hidden = !k.on || !state.charts.streak;
+    hero.hidden = !k.on || state.hidden.has('streak');
+    if (!k.on) return;
+    card.classList.toggle('sk-off', !!k.missing);
+    hero.className = 'sk-hero' + (k.missing ? ' sk-off' : k.n < SK_NEED ? ' build' : '');
+    const stat = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+    hero.innerHTML = `<span class="sk-wm" aria-hidden="true">${SK_MONO}</span><span class="sk-tile" aria-hidden="true">${SK_FIRE}</span>`
+      + `<div class="sk-t"><h2>${k.missing ? 'Streak paused' : k.n < SK_NEED ? `${k.n} of ${SK_NEED} on time` : `${k.n} on time in a row`}</h2><p>${k.missing ? st.say : k.n < SK_NEED ? `${SK_NEED - k.n} more on time in a row starts a streak` : `Nothing missing in any class · next goal ${k.next}`}</p></div>`
+      + `<div class="sk-stats">${k.missing ? stat('Missing', k.missing) + '<button class="sk-go" data-open="page:Assignments">See missing</button>' : stat('Streak', k.n < SK_NEED ? `${k.n}/${SK_NEED}` : k.n) + stat('Next goal', k.n < SK_NEED ? SK_NEED : k.next)}</div>`;
+    $('streakV').innerHTML = `${SK_FIRE}<b>${k.missing ? 0 : k.n}</b><span class="delta-note">${st.note}</span>`;
+    // each week of the chart range: what was due, turned in on time, late, or still missing (the same counts as On-time turn-in rate)
+    const from = WEEKS.length - state.range, wk = WEEKS.slice(from).map((w, j) => { const i = from + j; return { w, on: ONTIME_W(i), late: LATE_W[i], miss: MISS_W[i] }; });
+    const top = Math.max(1, ...wk.map(x => x.on + x.late + x.miss)), h = v => (v / top * 100).toFixed(1) + '%';
+    $('streakBars').innerHTML = wk.map(x => `<span data-w="${x.w}" data-on="${x.on}" data-late="${x.late}" data-miss="${x.miss}">`
+      + (x.on + x.late + x.miss ? (x.on ? `<i style="height:${h(x.on)}"></i>` : '') + (x.late ? `<i class="late" style="height:${h(x.late)}"></i>` : '') + (x.miss ? `<i class="miss" style="height:${h(x.miss)}"></i>` : '') : '<i class="none"></i>') + '</span>').join('');
+    $('streakBars').setAttribute('aria-label', `Turned in by week, last ${state.range} weeks`); skBarsHover();
+    $('streakCap').innerHTML = `<span>By week, last ${state.range} weeks</span>${k.missing ? '<a class="see" href="#" data-open="page:Assignments">See missing</a>' : '<span>This week</span>'}`;
+  }
   function drawCharts() {
     const s = series();
     const ago = state.range === 8 ? '8 weeks' : '4 weeks';
@@ -3367,7 +3464,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const ri = WEEKS.length - state.range, rOn = tot(ONTIME_W, ri), rDue = tot(DUE_W, ri), rMiss = tot(i => MISS_W[i], ri);
     $('rateNow').textContent = Math.round(rOn / rDue * 100) + '%';
     $('rateNote').textContent = `${rOn} of ${rDue} turned in on time`;
-    const n = ['avg', 'turn', 'gpa', 'rate'].filter(k => state.charts[k]).length;
+    renderStreak(); store.set('fsmock_charts', state.charts);
+    const n = ['avg', 'turn', 'gpa', 'rate'].filter(k => state.charts[k]).length + ($('statStreak').hidden ? 0 : 1);
     $('stats').dataset.n = n; $('stats').hidden = !n; $('statsEmpty').hidden = !!n;
     $('tableAvg').hidden = !state.tables.avg; $('tableAvg').innerHTML = table(s.lw, s.lv, 'Average');
     $('tableTurn').hidden = !state.tables.turn; $('tableTurn').innerHTML = table(s.bw, s.bv, 'Turned in');
@@ -3782,27 +3880,30 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
     customize() {
       const name = Object.fromEntries(SECTIONS.map(([k, n]) => [k, n]));
-      const icon = { classes: 'table', graded: 'ok', materials: 'folder', grades: 'chart', due: 'inbox', drafts: 'doc', quarter: 'cal', updates: 'bell', messages: 'msg' };
+      const icon = { streak: 'bolt', classes: 'table', graded: 'ok', materials: 'folder', grades: 'chart', due: 'inbox', drafts: 'doc', quarter: 'cal', updates: 'bell', messages: 'msg' };
       const row = k => { const on = !state.hidden.has(k);
         return `<div class="sc-row cz-row${on ? '' : ' off'}" data-id="${k}"><button class="grip" aria-label="Move ${esc(name[k])}. Use the up and down arrow keys." title="Drag to reorder">${ico('grip')}</button>` +
           `<button class="cz-tog" data-act="section" data-arg="${k}" role="switch" aria-checked="${on}">${ico(icon[k])}<b>${esc(name[k])}</b><span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button></div>`; };
-      const CH = [['avg', 'Average'], ['turn', 'Turned in'], ['gpa', 'GPA'], ['rate', 'On-time rate']];
+      const CH = [['avg', 'Average'], ['turn', 'Turned in'], ['gpa', 'GPA'], ['rate', 'On-time rate']].concat(skOn() ? [['streak', 'Streak']] : []);
       const charts = state.hidden.has('grades') ? '' : `<div class="cz-charts" role="group" aria-label="Charts in Grade trends">${CH.map(([k, n]) =>
         `<button class="cz-pill${state.charts[k] ? ' on' : ''}" data-act="czchart" data-arg="${k}" aria-pressed="${state.charts[k]}">${ico(state.charts[k] ? 'ok' : 'plus')}${esc(n)}</button>`).join('')}</div>`;
       const isDefault = isHiddenDefault(state.hidden) && JSON.stringify(state.charts) === JSON.stringify(CHART_DEFAULT) && JSON.stringify(state.order) === JSON.stringify(ORDER_DEFAULT) && JSON.stringify(state.scRows) === JSON.stringify([SC_DEFAULT]);
       const scNames = scFlat().map(id => scOf(id).label);
       return { label: 'Customize Home', xwide: true, html: head('Customize Home', 'Drag to reorder, switch to show or hide. Changes save right away.', { back: 'me' }) +
         `<div class="cz">
-          <div class="cz-col" data-col="main"><div class="lbl">Main column</div><div class="sc-on cz-list">${state.order.main.map(row).join('')}</div></div>
+          <div class="cz-col" data-col="main"><div class="lbl">Main column</div><div class="sc-on cz-list">${state.order.main.filter(k => k !== 'streak' || skOn()).map(row).join('')}</div></div>
           <div class="cz-col" data-col="rail"><div class="lbl">Right side</div><div class="sc-on cz-list">${state.order.rail.map(row).join('')}</div></div>
         </div>
         ${charts ? `<div class="lbl">Charts in Grade trends</div>${charts}` : ''}
         <div class="hr"></div>
         ${mi({ attrs: 'data-go="shortcuts:customize"', lead: ico('bolt'), t: 'Shortcuts under search', sub: scNames.length ? scNames.join(', ') : 'None yet', end: `<span class="end" aria-hidden="true">${ico('fwd')}</span>` })}
-        <div class="pop-foot cz-foot"><span class="note">${state.hidden.size ? `${state.hidden.size} of ${SECTIONS.length} sections hidden` : 'All sections are on'}</span><button class="btn" data-act="resethome"${isDefault ? ' disabled' : ''}>Reset to default</button></div>`,
+        <div class="pop-foot cz-foot"><span class="note">${(() => { const all = SECTIONS.filter(([k]) => k !== 'streak' || skOn()), off = all.filter(([k]) => state.hidden.has(k)).length; return off ? `${off} of ${all.length} sections hidden` : 'All sections are on'; })()}</span><button class="btn" data-act="resethome"${isDefault ? ' disabled' : ''}>Reset to default</button></div>`,
         wire(el) {
           // each column sorts on its own; the page follows as you drop
           el.querySelectorAll('.cz-col').forEach(col => wireSort(col, { gripOnly: true, commit: ([list]) => {
+            // the streak banner isn't listed while there's no streak: it keeps its place
+            const was = state.order[col.dataset.col], si = was.indexOf('streak');
+            if (si >= 0 && !list.includes('streak')) list.splice(Math.min(si, list.length), 0, 'streak');
             state.order[col.dataset.col] = list; applyOrder();
             const r = el.querySelector('[data-act="resethome"]'); if (r) r.disabled = false;
           } }));
@@ -3922,6 +4023,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         mi({ attrs: 'data-act="hide" data-arg="recent"', lead: ico('eyeoff'), t: 'Hide this list' }), narrow: true };
     },
     'menu-stat'(k) {
+      if (k === 'streak') return { label: 'Chart options', html: mi({ attrs: 'data-act="chart" data-arg="streak"', lead: ico('trash'), t: 'Remove', cls: 'danger' }), narrow: true };
       const rl = state.range === 8 ? 'Last 8 weeks' : 'Last 4 weeks';
       return { label: 'Chart options', html: mi({ attrs: `data-act="details" data-arg="${k}"`, lead: ico('chart'), t: 'View details' }) +
         mi({ attrs: `data-act="cardrefresh" data-arg="${k}"`, lead: ico('refresh'), t: 'Refresh' }) +
@@ -3933,7 +4035,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
     charts() {
       // only the charts that aren't on Home yet
-      const left = [['avg', 'Overall average', '', 'chart'], ['turn', 'Assignments turned in', '', 'check'], ['gpa', 'GPA', '', 'chart'], ['rate', 'On-time turn-in rate', '', 'inbox']].filter(([k]) => !state.charts[k]);
+      const left = [['avg', 'Overall average', '', 'chart'], ['turn', 'Assignments turned in', '', 'check'], ['gpa', 'GPA', '', 'chart'], ['rate', 'On-time turn-in rate', '', 'inbox']].concat(skOn() ? [['streak', 'On-time streak', '', 'bolt']] : []).filter(([k]) => !state.charts[k]);
       return { label: 'Add a chart', html: `<div class="lbl">Add a chart</div>` +
         (left.length ? left.map(([k, n, , icon]) => mi({ attrs: `data-act="addchart" data-arg="${k}"`, lead: ico(icon), t: n, end: `<span class="end" aria-hidden="true">${ico('plus')}</span>` })).join('')
           : `<div class="note">Every chart is already on Home. Remove one from its ··· menu and it shows up here again.</div>`), narrow: !left.length ? false : true };
@@ -4593,7 +4695,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
     addchart(k) {
       state.charts[k] = true; drawCharts(); closePop();
-      toast(`Added ${{ avg: 'Overall average', turn: 'Assignments turned in', gpa: 'GPA', rate: 'On-time turn-in rate' }[k]}`);
+      toast(`Added ${{ avg: 'Overall average', turn: 'Assignments turned in', gpa: 'GPA', rate: 'On-time turn-in rate', streak: 'On-time streak' }[k]}`);
     },
     details(k) { closePop(); openDetails(k); },
     cardrefresh(k) {
@@ -5223,7 +5325,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           toast(m.sendErr);
         };
         const finish = () => {
-          FSX.refresh();
+          FSX.refresh(); skTurnedIn(id, !was.turned);
           tiSending = false; if (ti) { ti.classList.remove('busy'); ti.querySelector('.ti-main').classList.remove('sending'); }
           m.again = false; m.turnedClock = new Date().toLocaleTimeString((window.AvI18n ? window.AvI18n.locale : 'en-US'), FSX.tOpt()); awOpen[id] = new Set([(m.prev || []).length + 1]); delete awOpen[id + ':again']; m.noteDraft = '';
           if (m.writing) { const w = wordCount(m.answer); Object.assign(m, { turned: 'just now', justTurned: true, writing: false, answerSent: m.answer, note, sent: [{ name: 'Written answer', size: `${w} ${w === 1 ? 'word' : 'words'}`, write: true }] }); }
