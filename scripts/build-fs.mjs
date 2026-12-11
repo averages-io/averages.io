@@ -399,6 +399,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     s = s.replace(/<title>([^<]*?)\s*Mock<\/title>/, "<title>$1</title>");
     s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
     s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
+    s = charsetFirst(s, file);
     fs.writeFileSync(path.join(OUT, file), s);
     // the old address moves here
     const page = file.replace(/\.html$/, "");
@@ -431,6 +432,15 @@ const HEAD_META = [
   '<meta name="twitter:image" content="https://app.averages.io/og.png">',
 ].join("\n");
 
+// <meta charset> first in <head>: a browser only looks for it in a page's first 1024 bytes, and the scripts put
+// before it pushed it about 11 KB in. The server doesn't name the encoding either, so a browser could read the page
+// (and its scripts) as Windows-1252: "·" and "–" garbled, and averages-i18n.js's Chinese-character pattern failing.
+function charsetFirst(s, file) {
+  const out = s.replace(/<meta charset="utf-8">\s*/i, "").replace(/<head>/, '<head>\n<meta charset="utf-8">');
+  if (out.toLowerCase().indexOf('<meta charset="utf-8">') > 1024) throw new Error(`${file}: <meta charset> isn't first`);
+  return out;
+}
+
 // Browser storage that still has the old names (schoolagy_*) moves to averages_* first, once, before any page script reads it
 // (the rename away from the old name). Put first in every page's <head>, the sign-in page too.
 const STORAGE_RENAME = "(function(){try{[localStorage,sessionStorage].forEach(function(st){var ks=[];for(var i=0;i<st.length;i++){var k=st.key(i);if(k&&k.indexOf('schoolagy_')===0)ks.push(k)}ks.forEach(function(k){var n='averages_'+k.slice(10);if(st.getItem(n)===null)st.setItem(n,st.getItem(k));st.removeItem(k)})})}catch(e){}})();";
@@ -450,6 +460,7 @@ function buildSignin() {
   if (/__AVERAGES_|__SIGNIN_ERRORS__|__SCHOOLOGY_ERRORS__/.test(s)) throw new Error("signin.html: a placeholder was left");
   s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
   s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
+  s = charsetFirst(s, "signin.html");
   fs.writeFileSync(path.join(OUT, "signin.html"), s);
 }
 

@@ -1418,7 +1418,7 @@
     pop: pop,
     /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
     freshClasses: function (map) {
-      var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'dir', 'updated', 'points', 'dates', 'titles'];
+      var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'odds', 'dir', 'updated', 'points', 'dates', 'titles'];
       ((window.FSD && window.FSD.CLASSES) || []).forEach(function (f) { var c = map && map[f.id]; if (c && c !== f) KEYS.forEach(function (k) { if (k in f) c[k] = f[k]; }); });
     },
     turninKnown: function (k) { return tiLoad()[k]; },
@@ -2161,7 +2161,7 @@
       var t = c && c.terms && c.terms[id];
       if (!t) return c;
       if (t.history) H[String(c.id)] = t.history;
-      return Object.assign({}, c, { grade: t.grade, pct: t.pct, predicted: t.predicted, predictedPct: t.predictedPct, trend: t.trend });
+      return Object.assign({}, c, { grade: t.grade, pct: t.pct, predicted: t.predicted, predictedPct: t.predictedPct, trend: t.trend, odds: t.odds });   // odds: the term that's on now only
     });
     Object.keys(hist).forEach(function (k) { if (!H[k]) H[k] = hist[k]; });
     Object.keys(gb).forEach(function (k) {
@@ -2224,6 +2224,8 @@
         none: !(typeof c.pct === 'number' && c.pct > 0) && !cats.some(function (k) { return arr(k.assignments).some(function (a) { return a.graded; }); }),
         trend: trend, trendHas: wk.has, trendPosted: wk.posted, steps: gradeSteps(cats, typeof c.pct === 'number' ? c.pct : null), due: due.length, missing: miss.length, updates: ups.length, next: next, code: c.code || '', section: c.section || '',
         predicted: c.predicted || '', predictedPct: typeof c.predictedPct === 'number' ? c.predictedPct : c.pct, dir: c.trend || 'flat', updated: c.updated || '',
+        // grade odds (Averages Plus): { low, high, letters: [[letter, percent], ...] }, from the API
+        odds: c.odds && typeof c.odds.low === 'number' && Array.isArray(c.odds.letters) && c.odds.letters.length ? c.odds : null,
         points: points, dates: arr(hist.dates), titles: arr(hist.titles), emoji: s[1], color: s[2], lmsColor: c.color || '', order: i,
       };
     });
@@ -2387,6 +2389,7 @@
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
       gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
       people: people, NT: NT, NT_SEEN_IDS: NT_SEEN_IDS, generatedAt: b.generatedAt || '',
+      oddsPlus: bAll.ODDS === 'plus',   // grade odds held back: they come with Averages Plus
       TERMS: TERMS, TERM: TERM, term: term, termAuto: TERMS.length > 1 ? termIsAuto(TERMS, TERM, me.uid) : true,
       fmt: { dayLabel: dayLabel, shortDate: shortDate, timeOf: timeOf, initials: initials, pts: pts, agoMin: agoMin, subject: subject, startOfDay: startOfDay },
     };

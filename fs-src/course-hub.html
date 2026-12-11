@@ -1883,6 +1883,17 @@
   .gd-tile small { display: block; color: var(--muted); font-size: 12px; font-weight: 800; }
   .gd-tile b { display: block; margin-top: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .gd-tile b span { font-size: 14px; color: var(--muted); font-weight: 800; }
+  /* grade odds (Averages Plus): the Projected tile opens the chance of each letter */
+  .gd-tile.gd-odds { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; background: var(--field); }
+  .gd-tile.gd-odds:hover { background: color-mix(in srgb, var(--inner) 45%, var(--field)); }
+  .gd-tile em { display: block; margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .gd-tile .gd-plus { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 800; color: var(--accent); text-decoration: none; }
+  .gd-oddsbox { width: 100%; background: var(--field); border-radius: 14px; padding: 12px 14px; margin-top: 8px; }
+  .gd-oddsbox p { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .gd-orow { display: grid; grid-template-columns: 34px 1fr 42px; align-items: center; gap: 10px; padding: 3px 0; font-weight: 800; font-size: 14px; }
+  .gd-orow i { height: 8px; border-radius: 4px; background: var(--inner); overflow: hidden; display: block; }
+  .gd-orow i b { display: block; height: 100%; border-radius: 4px; background: var(--fill, var(--good)); }
+  .gd-orow span:last-child { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .gd-ch { display: flex; flex-direction: column; gap: 12px; }
   .gd-cht { display: flex; align-items: center; gap: 8px; min-height: 34px; }
   .gd-cht b { flex: 1; font-size: 14px; font-weight: 800; color: var(--ink-2); }
@@ -7253,10 +7264,25 @@ window.AveragesHelp = {
       ${t.map((v, i) => `<rect class="gd-hit" data-gdwk="${i}" x="${X(i) - colW / 2}" y="0" width="${colW}" height="${GCH.h - GCH.b}"/>`).join('')}<rect class="gd-hit" data-gdwk="p" x="${px - colW / 2}" y="0" width="${colW / 2 + GCH.r}" height="${GCH.h - GCH.b}"/></svg>`;
   }
   function gdFit(enter) { const box = $('gdBox'); if (!box || !box.querySelector('svg')) return; const w = Math.round(box.clientWidth); if (w > 0 && Math.abs(w - GCH.w) > 1) { GCH.w = w; box.querySelector('svg').outerHTML = gdChartSVG(enter); } }
+  // the Projected tile: with grade odds (Averages Plus) it shows the likely range and opens the chance of each letter
+  let ODDS_OPEN = false;
+  const gdProjTile = () => {
+    if (ME.none) return '<div class="gd-tile" title="If your recent scores hold"><small>Projected</small><b class="g-na">N/A</b></div>';
+    const v = `<small>Projected</small><b>${letter(PROJ.predictedPct)} <span>${PROJ.predictedPct}%</span></b>`, o = ME.odds;
+    if (o) return `<button class="gd-tile gd-odds" data-odds aria-expanded="${ODDS_OPEN}" aria-controls="gdOdds" title="See the chance of each grade">${v}<em>Likely ${o.low === o.high ? o.low : `${o.low}–${o.high}`}%</em></button>`;
+    return `<div class="gd-tile" title="If your recent scores hold">${v}${FSD.oddsPlus ? '<a class="gd-plus" href="#" data-go="/IS/settings?plan">See your odds with Plus</a>' : ''}</div>`;
+  };
+  const gdOddsBox = () => {
+    const o = ME.odds; if (!o || !ODDS_OPEN) return '';
+    const fill = L => ({ A: 'var(--good)', B: '#1f6f8f', C: 'var(--warn)' })[L[0]] || 'var(--bad)';
+    return `<div class="gd-oddsbox" id="gdOdds"><p>If the rest of the term goes like your work so far, this class most likely ends between ${o.low}% and ${o.high}%.</p>`
+      + o.letters.slice(0, 4).map(([L, v]) => `<div class="gd-orow"><span>${L}</span><i><b style="width:${v}%;--fill:${fill(L)}"></b></i><span>${v}%</span></div>`).join('') + '</div>';
+  };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-odds]'); if (!b) return; ODDS_OPEN = !ODDS_OPEN; gdTop(false); const n = document.querySelector('[data-odds]'); if (n) n.focus(); });
   function gdTop(enter) {
     const it = gdItems().filter(x => typeof x.got === 'number' && x.pts), got = it.reduce((a, x) => a + x.got, 0), of = it.reduce((a, x) => a + x.pts, 0);
     $('grdTop').innerHTML = `<div class="gd-card"><div class="gd-gr">${ME.none ? '<span class="l g-na">N/A</span><span class="p"><small>No grades yet</small></span>' : `<span class="l ${gcls(ME.pct)}">${letter(ME.pct)}</span><span class="p">${FSX.pf(ME.pct)}%<small>right now</small></span>`}</div>${gdDelta()}
-        <div class="gd-tiles"><div class="gd-tile" title="If your recent scores hold"><small>Projected</small>${ME.none ? '<b class="g-na">N/A</b>' : `<b>${letter(PROJ.predictedPct)} <span>${PROJ.predictedPct}%</span></b>`}</div><div class="gd-tile"><small>Points</small><b>${Math.round(got * 10) / 10}<span> / ${Math.round(of * 10) / 10}</span></b></div></div></div>
+        <div class="gd-tiles">${gdProjTile()}<div class="gd-tile"><small>Points</small><b>${Math.round(got * 10) / 10}<span> / ${Math.round(of * 10) / 10}</span></b></div></div>${gdOddsBox()}</div>
       <div class="gd-ch"><div class="gd-cht"><b>Your grade, after each assignment</b><button class="btn" data-whatif="${ME.id}">${ico('calc')}What-if</button></div><div class="gd-chartbox" id="gdBox">${gdChartSVG(enter)}<div class="gs-tip gd-tip" id="gdTip"></div></div></div>`;
     gdFit(enter);
   }
