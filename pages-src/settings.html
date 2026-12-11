@@ -1873,6 +1873,20 @@
     </div>
   </div>
 
+  <div class="editor-overlay" id="calConsentOverlay">
+    <div class="editor-modal" role="dialog" aria-modal="true" aria-labelledby="calConsentTitle" style="max-width: 380px;">
+      <div class="editor-head">
+        <h2 id="calConsentTitle"></h2>
+        <button class="editor-close" id="calConsentClose" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="editor-body" id="calConsentBody" style="padding-bottom: 16px;"></div>
+      <div class="editor-actions">
+        <button class="editor-reset" id="calConsentCancel" type="button">Not now</button>
+        <button class="editor-done" id="calConsentConfirm" type="button"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- Verify your email: enter the 6-digit code we email (public/js/averages-email.js). -->
   <div class="editor-overlay" id="emailVerifyOverlay">
     <div class="editor-modal" role="dialog" aria-modal="true" aria-labelledby="emailVerifyTitle" style="max-width: 380px;">
@@ -5402,7 +5416,13 @@
       }
       btn.addEventListener('click', () => {
         say('');
-        if (action === 'make') make(false);
+        if (action === 'make') {
+          pushKept().then(kept => calDialog('What turning this on means', [
+            'Your calendar app checks your private link regularly. Each time, Averages reads your due dates from Schoology and doesn\u2019t save them.',
+            kept ? 'We already keep your sign-in key encrypted for browser notifications. Your calendar link gets its own encrypted copy, and turning calendar sync off deletes only that one.'
+              : 'We keep your sign-in key encrypted so we can do this. Turning calendar sync off deletes it.',
+            'Anyone with the link can see your due dates, so keep it to yourself.'], 'Turn It On', () => make(false)));
+        }
         else if (action === 'new') {
           if (window.confirm('Make a new link? The old one will stop working.')) make(true);
         } else if (action === 'plus') {
@@ -5410,22 +5430,50 @@
           document.getElementById('plusGetBtn').click();
         }
       });
+      // Browser notifications keep a stored sign-in too: is it there (any browser)? Falls back to this browser's note.
+      async function pushKept() {
+        try {
+          const P = window.AveragesPush || (typeof loadPushScript === 'function' ? await loadPushScript() : null);
+          if (P) { const st = await P.status(); return !!(st && st.on); }
+        } catch (e) {}
+        try { return !!localStorage.getItem('averages_push_endpoint'); } catch (e) { return false; }
+      }
+      const calConsentOverlay = document.getElementById('calConsentOverlay');
+      let calConsentRun = null;
+      function calDialog(title, paras, ok, run) {
+        document.getElementById('calConsentTitle').textContent = title;
+        const body = document.getElementById('calConsentBody'); body.textContent = '';
+        paras.forEach((t, i) => { const el = document.createElement('p'); el.className = 'settings-row-desc'; el.style.fontSize = '0.86rem'; if (i) el.style.marginTop = '10px'; el.textContent = t; body.appendChild(el); });
+        document.getElementById('calConsentConfirm').textContent = ok;
+        calConsentRun = run; calConsentOverlay.classList.add('show');
+      }
+      const closeCalConsent = () => { calConsentOverlay.classList.remove('show'); calConsentRun = null; };
+      document.getElementById('calConsentClose').addEventListener('click', closeCalConsent);
+      document.getElementById('calConsentCancel').addEventListener('click', closeCalConsent);
+      calConsentOverlay.addEventListener('click', e => { if (e.target === calConsentOverlay) closeCalConsent(); });
+      document.getElementById('calConsentConfirm').addEventListener('click', () => { const run = calConsentRun; closeCalConsent(); if (run) run(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && calConsentOverlay.classList.contains('show')) closeCalConsent(); });
       document.getElementById('calCopy').addEventListener('click', async () => {
         try { await navigator.clipboard.writeText(link.value); say('Link copied.'); }
         catch (e) { link.focus(); link.select(); say('Press Ctrl+C (or Command+C) to copy it.'); }
       });
       document.getElementById('calOff').addEventListener('click', async () => {
         say('');
+        const kept = await pushKept();
+        if (kept) calDialog('Turn off calendar sync?', ['Your calendar link stops working. Your sign-in key stays saved, encrypted, because browser notifications still use it. Turning notifications off deletes it.'], 'Turn Off', () => calTurnOff(true));
+        else calTurnOff(false);
+      });
+      async function calTurnOff(kept) {
         try {
           const res = await fetch(averagesApiBase() + '/calendar', { method: 'DELETE', credentials: 'include' });
           if (!res.ok) throw new Error(String(res.status));
           state = { ...state, on: false, url: null };
           render();
-          say('Calendar sync is off. You can remove it from your calendar app.');
+          say(kept ? 'Calendar sync is off. You can remove it from your calendar app.' : 'Calendar sync is off, and we deleted your saved sign-in. You can remove it from your calendar app.');
         } catch (e) {
           say('Couldn’t turn it off. Try again.', true);
         }
-      });
+      }
       load();
     })();
 

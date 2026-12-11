@@ -5505,6 +5505,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <li>${ico('sliders')}<span>Next, your browser asks if Averages can send notifications. You can turn them off here anytime.</span></li></ul>`,
       onOk: () => notifOn() });
   }
+  // the stored sign-in: browser notifications keep one too, so the wording says which copy goes when
+  const pushKept = () => !!(LIVE.push && LIVE.push.on);
+  function calConsent() {
+    dlgOpen({ title: 'What turning this on means', ok: 'Turn on', body: `<ul>
+      <li>${ico('cal')}<span>Your due dates show up in Google Calendar or Apple Calendar through a private link.</span></li>
+      <li>${ico('refresh')}<span>Your calendar app checks the link regularly. Each time, Averages reads your due dates from Schoology and doesn't save them.</span></li>
+      <li>${ico('cloud')}<span>${pushKept() ? 'We already keep your Schoology sign-in, encrypted, for browser notifications. Your calendar link gets its own encrypted copy, and turning calendar sync off deletes only that one.' : 'We keep your Schoology sign-in, encrypted, so we can read them for your calendar. Turning calendar sync off deletes it.'}</span></li>
+      <li>${ico('link')}<span>Anyone with the link can see your due dates, so keep it to yourself.</span></li></ul>`,
+      onOk: () => calSet(true) });
+  }
   function notifOn() {
         // the browser's own question has to be asked inside this click
         const ask = 'Notification' in window ? Notification.requestPermission() : Promise.resolve('denied');
@@ -5828,7 +5838,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         LIVE.busy = ''; redraw();
         const link = on && !fresh && $('sgPane').querySelector('[data-set="calLink"]');
         if (link && !calm() && link.animate) link.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-        toast(on ? (fresh ? 'Made a new link. The old one stopped working.' : 'Calendar sync is on. Add the link to your calendar app.') : 'Calendar sync is off. Your calendar link stopped working.');
+        toast(on ? (fresh ? 'Made a new link. The old one stopped working.' : 'Calendar sync is on. Add the link to your calendar app.') : (pushKept() ? 'Calendar sync is off. Your calendar link stopped working.' : 'Calendar sync is off. Your calendar link stopped working, and we deleted your saved sign-in.'));
       };
       on ? finish() : drop(was, finish);
     }, e => {
@@ -5906,8 +5916,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       }
       if (k === 'trServer') { const L = window.AvI18n, on = !L.serverOn(); L.setServer(on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); toast(on ? 'Our server translates when this browser can\'t' : 'Only this device translates now'); return; }
       if (k === 'notif' && !SG.notif) { notifConsent(); return; }
-      if (k === 'notif') { window.AveragesPush.disable().then(() => { SG.notif = false; SGV.flip = 'notif'; redraw(); toast('Browser notifications are off. We deleted your saved sign-in.'); }); return; }
-      if (k === 'cal') { calSet(!(LIVE.cal && LIVE.cal.on)); return; }
+      if (k === 'notif') { window.AveragesPush.disable().then(() => { SG.notif = false; SGV.flip = 'notif'; redraw(); toast(LIVE.cal && LIVE.cal.on ? 'Browser notifications are off. Your sign-in stays saved for calendar sync.' : 'Browser notifications are off. We deleted your saved sign-in.'); }); return; }
+      if (k === 'cal') {
+        if (!(LIVE.cal && LIVE.cal.on)) { calConsent(); return; }
+        if (!pushKept()) { calSet(false); return; }
+        dlgOpen({ title: 'Turn off calendar sync?', ok: 'Turn off', body: '<p>Your calendar link stops working. Your Schoology sign-in stays saved, encrypted, because browser notifications still use it. Turning notifications off deletes it.</p>', onOk: () => calSet(false) });
+        return;
+      }
       if (k === 'mateShare') {
         if (!LIVE.share || LIVE.share.available === false || incog() || LIVE.busy) return;
         const on = !LIVE.share.on; LIVE.busy = 'share';
