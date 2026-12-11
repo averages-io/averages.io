@@ -397,6 +397,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     s = s.replace(/<\/head>/, `<style id="fsLight">${LIGHT_CSS}</style>\n</head>`);
     s = s.replace(/<\/head>/, `<style id="fsSide">${SIDE_CSS}</style>\n</head>`);
     s = s.replace(/<title>([^<]*?)\s*Mock<\/title>/, "<title>$1</title>");
+    s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
     s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
     fs.writeFileSync(path.join(OUT, file), s);
     // the old address moves here
@@ -407,6 +408,28 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
   console.log(`  ok  ${n} Fullscreen pages -> public/IS/ (old /fs/ addresses move there)`);
 }
 
+
+// The tab icon, the home-screen icon and the link preview (what a shared link to the app, or to averages.app, shows),
+// on every Fullscreen page and on the sign-in page at "/". The same words and picture as the Next pages (app/layout.tsx).
+const DESCRIPTION = "Because schoolwork should be simple. Grades, assignments and class files in one place.";
+const HEAD_META = [
+  '<link rel="icon" href="/favicon.ico" sizes="48x48">',
+  '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+  '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+  `<meta name="description" content="${DESCRIPTION}">`,
+  '<meta property="og:type" content="website">',
+  '<meta property="og:site_name" content="Averages.io">',
+  '<meta property="og:title" content="Averages.io">',
+  `<meta property="og:description" content="${DESCRIPTION}">`,
+  '<meta property="og:image" content="https://app.averages.io/og.png">',
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="Averages.io: Do school, your way. The Averages.io home page with grades and assignments.">',
+  '<meta name="twitter:card" content="summary_large_image">',
+  '<meta name="twitter:title" content="Averages.io">',
+  `<meta name="twitter:description" content="${DESCRIPTION}">`,
+  '<meta name="twitter:image" content="https://app.averages.io/og.png">',
+].join("\n");
 
 // Browser storage that still has the old names (schoolagy_*) moves to averages_* first, once, before any page script reads it
 // (the rename away from the old name). Put first in every page's <head>, the sign-in page too.
@@ -425,6 +448,7 @@ function buildSignin() {
   s = s.replace(/<head>/, `<head>\n<script>${theme}</script>\n<style>${SHARED.CHECKING_CSS}</style>\n<script>${SHARED.CHECKING_JS}</script>`);
   s = s.replace(/<\/head>/, `<style id="fsDark">\n${darkCss(styles)}</style>\n</head>`);
   if (/__AVERAGES_|__SIGNIN_ERRORS__|__SCHOOLOGY_ERRORS__/.test(s)) throw new Error("signin.html: a placeholder was left");
+  s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
   s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
   fs.writeFileSync(path.join(OUT, "signin.html"), s);
 }
