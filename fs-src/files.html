@@ -4414,6 +4414,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const isNew = f => f.isNew && !FL.seen.has(f.id);
   // a preview link that has run out (Google's and Canva's expire): drop it, the drawn preview under it shows
   document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('fl-own')) t.classList.add('ld'); }, true);
+  // a picture drawn again from one already loaded shows at once (its load may come before anything is listening)
+  const flShown = box => { if (box) box.querySelectorAll('img.fl-own:not(.ld)').forEach(i => { if (i.complete && i.naturalWidth) i.classList.add('ld'); }); };
   document.addEventListener('error', e => { const t = e.target; if (!t || t.tagName !== 'IMG' || !t.hasAttribute('data-thumb-fallback')) return;
     if (t.classList.contains('fl-bigimg') && lb) { t.outerHTML = drawn(lbList[lbAt]); lbFit(); } else t.remove(); }, true);
   const filtering = () => !!(FL.q || FL.place !== 'all' || FL.type || FL.when);
@@ -4440,7 +4442,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function thumb(f) {
     if (PREVIEWS && (classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" data-pthumb="${esc(classPdf(f) ? viewHref(f) : pdfCopyHref(f))}"></span>`; }
     // class and turned-in pictures: the drawn tile stays under the picture while it loads, and shows if it can't
-    if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg fl-own" src="${esc(viewHref(f))}" alt="" loading="lazy" data-thumb-fallback>`; }
+    if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg fl-own" src="${esc(viewHref(f))}" alt="" loading="lazy" onload="this.classList.add('ld')" data-thumb-fallback>`; }
     // Google Drive and Canva send their own preview picture; the drawn one stays under it in case the link has run out
     if (PREVIEWS && f.item && f.item.thumb && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg" src="${esc(thumbAt(f.item.thumb, 480))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-thumb-fallback>`; }
     const c = C[f.c].color, h = hashOf(f.name), w = i => 34 + ((h >> (i * 3)) % 5) * 7, line = (x, y, l, o = .14) => `<rect x="${x}" y="${y}" width="${l}" height="4" rx="2" fill="#1f2230" opacity="${o}"/>`;
@@ -4471,8 +4473,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const PAGE_BOX = { doc: '40 14 80 106', slides: '16 22 128 76', sheet: '18 16 124 100', image: '0 0 160 120', design: '46 8 68 104' };
   const drawn = f => { thumb.plain = true; try { return thumb(f); } finally { thumb.plain = false; } };
   function thumbAt(u, px) { return /googleusercontent\.com\//i.test(u) ? u.replace(/=[sw]\d+[^/=]*$/i, '') + '=s' + px : u; }
-  const bigPage = f => classPdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(FSX.fileUrl(f.raw, true))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : officePdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(pdfCopyHref(f))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : bigPage0(f);
-  const bigPage0 = f => f.item && f.item.thumb ? `<img class="fl-bigimg" src="${esc(thumbAt(f.item.thumb, 1600))}" alt="${esc(f.name)}" referrerpolicy="no-referrer" data-thumb-fallback>` : f.kind === 'image' && f.raw && f.src === 'class' ? `<img class="fl-bigimg" src="${esc(FSX.fileUrl(f.raw, true))}" alt="${esc(f.name)}">` : drawn(f).replace('viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"', `viewBox="${PAGE_BOX[f.kind]}" preserveAspectRatio="xMidYMid meet"`).replace('height="120" rx="4" fill="#ffffff"', 'height="106" rx="0" fill="#ffffff"').replace(/filter="drop-shadow[^"]*"/, '');
+  const bigPage = f => classPdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(viewHref(f))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : officePdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(pdfCopyHref(f))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : bigPage0(f);
+  const bigPage0 = f => f.item && f.item.thumb ? `<img class="fl-bigimg" src="${esc(thumbAt(f.item.thumb, 1600))}" alt="${esc(f.name)}" referrerpolicy="no-referrer" data-thumb-fallback>` : f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') ? `<img class="fl-bigimg" src="${esc(viewHref(f))}" alt="${esc(f.name)}" data-thumb-fallback>` : drawn(f).replace('viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"', `viewBox="${PAGE_BOX[f.kind]}" preserveAspectRatio="xMidYMid meet"`).replace('height="120" rx="4" fill="#ffffff"', 'height="106" rx="0" fill="#ffffff"').replace(/filter="drop-shadow[^"]*"/, '');
   const srcTag = f => f.src === 'turned' ? `<span class="fl-src turned">${ico('ok')}Turned in</span>` : SOURCES[f.src] ? `<span class="fl-src">${srcMark(f.src)}${esc(SOURCES[f.src].name)}</span>` : '';
   const whoLine = f => `${f.c === APP_CLASS ? '' : badge(C[f.c])}<span>${[f.src === 'class' ? f.who : '', f.when].filter(Boolean).map(esc).join(' · ')}</span>`;
   const nameHTML = f => `<b><span>${esc(f.name)}</span>${isNew(f) ? '<span class="newtag">New</span>' : ''}</b>`;
@@ -4498,6 +4500,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function flRecent() {
     $('flRecent').innerHTML = sorted(FILES).slice(0, 10).map(cardHTML).join('');
+    flShown($('flRecent'));
     requestAnimationFrame(flNavSync);
   }
   function flNavSync() { const s = $('flRecent'), max = s.scrollWidth - s.clientWidth - 2; document.querySelector('[data-flscroll="-1"]').disabled = s.scrollLeft <= 2; document.querySelector('[data-flscroll="1"]').disabled = s.scrollLeft >= max; }
@@ -4580,7 +4583,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       : !list.length ? `<div class="fl-none"><b>${FL.q ? `Nothing matches "${esc(FL.q)}"` : 'No files here'}</b>${FL.q ? `Try a different word.<br><button class="btn sm" data-flclear>Clear search</button>` : FL.place.startsWith('f:') ? 'Open a file and pick this folder to put it here.' : cvfInside() ? (CVF.st === 'loading' ? 'Getting this folder from Canva…' : 'No designs in this folder.') : 'Files show up here as they\'re posted.'}</div>`
       : FL.view === 'list' ? `<div class="fl-list"><div class="fl-lh"><span>Name</span><span>Class</span><span>From</span><span>Size</span></div>${list.map(rowHTML).join('')}</div>` : `<div class="fl-grid">${list.map(cardHTML).join('')}</div>`;
     // drawn in an inert template first, so a kept preview's picture isn't asked for again before the old one goes back in
-    const tpl = document.createElement('template'); tpl.innerHTML = html; reuseThumbs(tpl.content); box.replaceChildren(tpl.content); putKept(box);
+    const tpl = document.createElement('template'); tpl.innerHTML = html; reuseThumbs(tpl.content); box.replaceChildren(tpl.content); putKept(box); flShown(box);
     if (anim && !calm()) [...box.querySelectorAll('.fl-card, .fl-row, .fl-none')].filter(el => !(el.dataset.flgo && was.has(el.dataset.flgo))).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i * 22, 300), easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
   }
   const starBtn = (p, name) => `<button class="fl-star" data-flstar="${p}" aria-pressed="${STARS.has(p)}" aria-label="${STARS.has(p) ? 'Unstar' : 'Star'} ${esc(name)}" title="${STARS.has(p) ? 'Unstar' : 'Star'}">${ico('star')}</button>`;

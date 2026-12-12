@@ -4525,8 +4525,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       pages += `<span class="pf-page">${body}${img ? '' : `<span class="pf-num">${n}/${total}</span>`}</span>`;
     }
     const kind = img ? 'Image' : total === 1 ? '1 page' : total + (shape === 'landscape' && /\.(xlsx?|csv|numbers)$/i.test(a.name) ? ' sheets' : shape === 'landscape' ? ' slides' : ' pages');
-    const known = img && a.real && a.url && FIT[a.url] ? fitSize(FIT[a.url]) : null;
-    const fitStyle = known ? ` fit" style="--pw:${known[0]}px;--ph:${known[1]}px;--peel:${Math.round(known[0] * .48)}px` : '';
+    const known = a.real && a.url && FIT[a.url] ? fitSize(FIT[a.url]) : null;
+    const fitStyle = known ? `${img ? ' fit' : ''}" style="--pw:${known[0]}px;--ph:${known[1]}px;--peel:${Math.round(known[0] * .48)}px` : '';   // a picture drops the page look; a PDF keeps it
     return `<button class="ms-fc pf-host avfi-host" style="--c:${c}" data-msfile="${mid || ''}" aria-haspopup="dialog" aria-label="Open ${esc(a.name)}, ${kind}, ${esc(a.size)}"><span class="art" aria-hidden="true"><span class="pf-stage"><span class="pf-doc ${shape}${total <= 1 ? ' one' : ''}${fitStyle}">${pages}</span>${total > 1 ? `<span class="pf-count">${kind}</span>` : ''}</span></span><span class="ft">${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 28 }) : ico('doc')}<span class="tx"><b>${markQ(a.name)}</b><small>${esc(a.size)} · ${kind}</small></span></span></button>`;
   }
   // A real picture's card takes the picture's shape: as big as fits in the card (160 x 118), wide or tall, never cut off.
@@ -4847,7 +4847,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (a.pages !== doc.numPages) { a.pages = doc.numPages; el.outerHTML = fileCard(a, card.dataset.msfile); el = document.querySelector(`#msThread .ms-fc[data-msfile="${card.dataset.msfile}"]`); if (!el) return; el.setAttribute('data-real', ''); }
         el.querySelectorAll('.pf-page').forEach((pg, i) => {
           const c = document.createElement('canvas');
-          FSX.prev.page(a.url, i, c, 140).then(() => { if (!pg.isConnected) return; c.className = 'pf-real'; pg.textContent = ''; pg.appendChild(c); pg.classList.add('real'); }, () => {});
+          FSX.prev.page(a.url, i, c, 140).then(r => {
+            if (!pg.isConnected) return;
+            if (i === 0 && r && r.ratio) { FIT[a.url] = r.ratio; const doc = pg.closest('.pf-doc'); if (doc) { fitDoc(doc, r.ratio); doc.classList.remove('fit'); } }   // the card takes the first page's shape, still looking like pages
+            c.className = 'pf-real'; pg.textContent = ''; pg.appendChild(c); pg.classList.add('real');
+          }, () => {});
         });
       }, () => {});
     });

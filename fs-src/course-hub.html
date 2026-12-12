@@ -3967,7 +3967,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const FILES = ((FSD.raw.files && FSD.raw.files.files) || []).filter(f => f && f.course === ME.id);
   const filesOf = (kind, id) => FILES.filter(f => f.kind === kind && f.parent === id);
   const fileMat = (f, unit, desc) => ({ id: 'x' + f.id, kind: 'file', f, c: ME.id, name: withExt(f.name, f.ext), size: sizeOf(f.size), unit, desc: desc || '', when: whenOf(f.at), at: f.at || 0, ago: f.at ? (NOW - f.at) / 6e4 : 1e9,
-    isNew: !!f.at && NOW - f.at < 3 * DAYMS && !SEEN_FILES.has(f.id), pages: 1, shape: /\.(xlsx?|csv|pptx?|key|numbers)$/i.test(f.name + '.' + f.ext) ? 'landscape' : 'portrait' });
+    isNew: !!f.at && NOW - f.at < 3 * DAYMS && !SEEN_FILES.has(f.id), pages: 1, shape: /\.(xlsx?|csv|pptx?|key|numbers)$/i.test(f.name + '.' + f.ext) ? 'landscape' : FSX.prev.kind(f.name + '.' + f.ext) === 'image' ? 'square' : 'portrait' });   // until the real shape is known (pfReal)
   // every assignment: the gradebook's (with its category), what's due, turned in or graded (FSD.ASG)
   // the class's work for Materials and Assignments: every grading term's (the Grades tab shows the picked term's, from WORK)
   const GB = (((FSD.gradebookAll || FSD.gradebook)[ME.id] || {}).categories || []);
@@ -4196,12 +4196,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     for (let i = 0; i < lines; i++) body += `<div class="pf-ln${i === lines - 1 ? ' s' : ''}"></div>`;
     return body + `<span class="pf-num">${n}/${total}</span>`;
   }
+  // the fan takes the file's real shape once it's known (a picture's, a PDF's first page), as big as fits in 130 x 88
+  const pfFit = r => { let w = 130, h = w / r; if (h > 88) { h = 88; w = h * r; } w = Math.max(34, Math.round(w)); h = Math.max(28, Math.round(h)); return `--pw:${w}px;--ph:${h}px;--peel:${Math.round(w * .5)}px;--spread:${Math.round(w * .18)}px`; };
   function pageFan(m) {
     const total = m.pages || 1, shown = Math.min(total, 5);
     let pages = '';
     for (let n = 1; n <= shown; n++) pages += `<div class="pf-page">${pfPage(m, n, total)}</div>`;
     const label = m.shape === 'landscape' && /\.(xlsx?|csv|numbers)$/i.test(m.name) ? (total > 1 ? total + ' sheets' : '') : total > 1 ? total + ' pages' : '';
-    return `<div class="mdet-stage pf-host" role="img" aria-label="${esc(m.name)}${label ? ', ' + label : ''}"><div class="pf-stage"><div class="pf-doc ${m.shape || 'portrait'}${total <= 1 ? ' one' : ''}">${pages}</div>${label ? `<span class="pf-count">${label}</span>` : ''}</div></div>`;
+    return `<div class="mdet-stage pf-host" role="img" aria-label="${esc(m.name)}${label ? ', ' + label : ''}"><div class="pf-stage"><div class="pf-doc ${m.shape || 'portrait'}${total <= 1 ? ' one' : ''}"${m.ratio ? ` style="${pfFit(m.ratio)}"` : ''}>${pages}</div>${label ? `<span class="pf-count">${label}</span>` : ''}</div></div>`;
   }
   let pfT = 0;
   function renderDet() {
@@ -4227,16 +4229,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const k = FSX.prev.kind(m.name), url = FSX.fileUrl(m.f, true), id = m.id;
     const fan = () => (DET && SEL === id ? $('mDet').querySelector('.pf-doc') : null);
     const put = (p, el) => { if (!p.isConnected) return; el.className = 'pf-real'; p.textContent = ''; p.appendChild(el); p.classList.add('real'); };
+    const shapeTo = r => { if (!r || !isFinite(r)) return; m.ratio = r; const d = fan(); if (d) d.style.cssText = pfFit(r); };
     if (k === 'image') {
       const img = new Image(); img.alt = '';
-      img.onload = () => { const d = fan(), p = d && d.querySelector('.pf-page'); if (p) put(p, img); };
+      img.onload = () => { shapeTo(img.naturalWidth / img.naturalHeight); const d = fan(), p = d && d.querySelector('.pf-page'); if (p) put(p, img); };
       img.src = url; return;
     }
     if (k !== 'pdf') return;
     FSX.prev.pdf(url).then(doc => {
       if (m.pages !== doc.numPages) { m.pages = doc.numPages; if (fan()) renderDet(); return; } // redrawn with the real count; that draws them
       const d = fan(); if (!d) return;
-      [...d.querySelectorAll('.pf-page')].forEach((p, i) => { const c = document.createElement('canvas'); FSX.prev.page(url, i, c, 120).then(() => put(p, c), () => {}); });
+      [...d.querySelectorAll('.pf-page')].forEach((p, i) => { const c = document.createElement('canvas'); FSX.prev.page(url, i, c, 260).then(r => { if (i === 0) shapeTo(r && r.ratio); put(p, c); }, () => {}); });
     }, () => {});
   }
   function openMat(m) {
