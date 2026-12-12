@@ -7418,7 +7418,7 @@ window.AveragesHelp = {
   function agDue(m) {
     if (!m.dueTxt) return `<span class="ag-due"><b>No due date</b></span>`;
     const st = agState(m), d = m.due;
-    const rel = d == null ? '' : st === 'missing' ? (d === -1 ? '1 day late' : `${-d} days late`) : st !== 'todo' ? '' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`;
+    const rel = d == null ? '' : st === 'missing' ? (d === -1 ? '1 day late' : `${-d} days late`) : st !== 'todo' ? '' : d < 0 ? (d === -1 ? 'Yesterday' : `${-d} days ago`) : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`;
     return `<span class="ag-due${st === 'missing' ? ' late' : ''}"><b>${esc(agShort(m.dueTxt))}</b>${rel ? `<small>${rel}</small>` : ''}</span>`;
   }
   function agStatus(m) {
@@ -7429,7 +7429,8 @@ window.AveragesHelp = {
       if (!FSD.canTurnIn(m) || !m.dueAt) return FSX.st('turned', { text: 'Graded' });
       const l = m.turned ? lateOf(m) : FSX.turninKnown(m.c + ':' + m.id) ? lateOf(m) : null;
       if (l === null) return `<span class="ag-when" data-agwhen="${m.c}:${m.id}" aria-hidden="true"><span class="skel-bar" style="width:72px;height:12px"></span></span>`;
-      return l === 'none' ? FSX.st('note', { text: 'Not turned in' }) : l ? FSX.st('turnedlate') : FSX.st('turned', { text: 'On time' });
+      // graded without anything turned in (a locked assignment, or work handed in on paper): just Graded
+      return l === 'none' ? FSX.st('turned', { text: 'Graded' }) : l ? FSX.st('turnedlate') : FSX.st('turned', { text: 'On time' });
     }
     if (st === 'turned') return lateOf(m) === true ? FSX.st('turnedlate', { title: 'Turned in ' + m.turned }) : FSX.st('turned', { id: m.id, text: 'Turned in ' + m.turned });
     if (st === 'missing') return FSX.st('missing', { id: m.id });
@@ -7456,8 +7457,9 @@ window.AveragesHelp = {
     if (AG.q) { const list = agList('all').filter(match); return list.length ? `<div class="ag-grp"><div class="ag-gh"><h3>Results</h3></div>${agTable(list)}</div>` : `<div class="ag-box"><div class="ag-none"><b>No matches for "${esc(AG.q)}"</b>Try a shorter word, or clear the search.</div></div>`; }
     if (AG.tab !== 'overview') { const list = agList(AG.tab); if (!list.length) { const [t, s] = AG_EMPTY[AG.tab]; return `<div class="ag-box"><div class="ag-none"><b>${t}</b>${s}</div></div>`; } return agTable(list); }
     // Overview: what needs you first, then what's waiting, then what came back
-    const todo = agList('todo'), soon = todo.filter(m => m.due != null && m.due <= 7), later = todo.filter(m => m.due == null || m.due > 7), graded = agList('graded');
-    const groups = [['Missing', agList('missing'), 'missing', true], ['Due this week', soon, 'todo'], ['Later', later, 'todo'], ['Waiting for a grade', agList('turned'), 'turned'], ['Recently graded', graded.slice(0, 3), 'graded', false, graded.length > 3]];
+    // past due but not turned in here (on Schoology, a test, an outside tool): its own group, not "Due this week"
+    const todo = agList('todo'), past = todo.filter(m => m.due != null && m.due < 0), soon = todo.filter(m => m.due != null && m.due >= 0 && m.due <= 7), later = todo.filter(m => m.due == null || m.due > 7), graded = agList('graded');
+    const groups = [['Missing', agList('missing'), 'missing', true], ['Past due', past, 'todo'], ['Due this week', soon, 'todo'], ['Later', later, 'todo'], ['Waiting for a grade', agList('turned'), 'turned'], ['Recently graded', graded.slice(0, 3), 'graded', false, graded.length > 3]];
     return groups.filter(([, l]) => l.length).map(([h, l, tab, bad, more]) => `<div class="ag-grp"><div class="ag-gh"><h3${bad ? ' class="bad"' : ''}>${h}</h3>${more || (tab === 'graded' && graded.length > 3) ? `<button data-agtab="${tab}">See all ${agList(tab).length}</button>` : ''}</div>${agTable(l)}</div>`).join('');
   }
   function agHash() { return AG.tab === 'overview' ? '#assignments' : `#assignments/${AG.tab}`; }
