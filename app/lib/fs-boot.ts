@@ -6,7 +6,13 @@ export const FS_BOOT_JS = `(function () {
   });
   // The first page app.averages.io opens to (the app worker reads this cookie at "/"), so a new visit goes straight
   // there instead of through /home and a second redirect: Fullscreen or Windowed, and Settings > Open to.
-  try { document.cookie = "averages_start=" + avStart() + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) { /* cookies off */ }
+  function saveStart() {
+    try { document.cookie = "averages_start=" + avStart() + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) { /* cookies off */ }
+  }
+  saveStart();
+  // Open to or the look can change while a page is open (synced from another device): saved again when the page is left or hidden
+  window.addEventListener("pagehide", saveStart);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveStart(); });
   if (openTo()) return;
   go();
   function avStart() {

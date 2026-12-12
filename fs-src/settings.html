@@ -4769,7 +4769,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const STARTS = [['home', 'Home', 'home'], ['courses', 'Courses', 'binder'], ['calendar', 'Calendar', 'cal'], ['grades', 'Grades', 'chart'], ['messages', 'Messages', 'msg'], ['assignments', 'Assignments', 'inbox'], ['files', 'Files', 'folder'], ['contacts', 'Contacts', 'users']];
   // settings that sync (averages_settings_options, like Windowed's): where the app opens, the time zone
   const optGet = () => store.get('averages_settings_options') || {};
-  const optSet = (k, v) => { const o = optGet(); if (v == null) delete o[k]; else o[k] = v; store.set('averages_settings_options', o); FSX.syncPush(); };
+  const optSet = (k, v) => { const o = optGet(); if (v == null) delete o[k]; else o[k] = v; store.set('averages_settings_options', o); if (window.AvStart) AvStart.save(); FSX.syncPush(); };
   const ZONES = (() => { let z = []; try { z = Intl.supportedValuesOf('timeZone'); } catch (e) { /* older browser */ } return z.length ? z : ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Tokyo', 'Australia/Sydney', 'UTC']; })();
   const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
   const zoneName = z => z.replace(/_/g, ' ').replace(/\//g, ' / ');

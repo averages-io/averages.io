@@ -33,14 +33,23 @@
       return (fs ? "/IS/" : "/") + to;
     } catch (e) { return "/home"; }
   }
-  try { document.cookie = "averages_start=" + avStart() + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) { /* cookies off */ }
+  function saveStart(path) {
+    try { document.cookie = "averages_start=" + (path || avStart()) + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) { /* cookies off */ }
+  }
+  saveStart();
+  // Open to or the look can change while a page is open (Settings, or synced from another device): Settings saves it
+  // right away (AvStart.save), and every page saves it again when it's left or hidden, so averages.app and a new tab follow it
+  window.AvStart = { save: function () { saveStart(); } };
+  window.addEventListener('pagehide', function () { saveStart(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveStart(); });
   function goWindowed(save) {
     if (save) {
       var o = json('averages_settings_options') || {};
       o.windowType = 'windowed';
       put('averages_settings_options', JSON.stringify(o));
     }
-    try { document.cookie = 'averages_start=/home; Path=/; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookies off */ }
+    var to = (json('averages_settings_options') || {}).openTo;
+    saveStart('/' + (/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '') ? to : 'home'));
     window.location.replace(page === 'settings' && save ? '/settings?section=general' : windowedPath());
   }
   var opts = json('averages_settings_options') || {};
@@ -51,6 +60,21 @@
     if (window.__averagesSplash && window.__averagesSplash.hide) window.__averagesSplash.hide();
   });
   if (opts.windowType !== 'fullscreen') { goWindowed(false); return; }
+
+  // Settings > Account > Open to: the first page of a new visit (a new tab or window) is the one picked, not Home,
+  // like Windowed's (app/lib/fs-boot.ts). The app's "/" already goes there; this covers an address saved before a change.
+  var opened = (function () {
+    try {
+      if (sessionStorage.getItem('averages_opened') === '1') return false;
+      sessionStorage.setItem('averages_opened', '1');
+      if (page !== 'home' || window.location.search || window.location.hash) return false;
+      var to = opts.openTo;
+      if (!/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '')) return false;
+      window.location.replace('/IS/' + to);
+      return true;
+    } catch (e) { return false; }
+  })();
+  if (opened) return;
 
   // ---------- theme ----------
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;

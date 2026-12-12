@@ -420,6 +420,21 @@
   }
   function refreshEvery() { return saving() ? 2 * NOTIS_EVERY : NOTIS_EVERY; }
   function notifAllowed() { try { return 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; } }
+  // What's news in a list of notifications next to the one before: the background check's, and Sync's after its reload.
+  // Only what's really new: not already in the list, and not already seen (read in Schoology, seen on this device or
+  // another one, or over 15 days old: fresh.NT_SEEN_IDS), the same rule as the late lists (mergeLater). Seen ones
+  // used to come in as new, so the bell said 10 until a manual sync rebuilt the list.
+  // Something already in the list is new again when a grade comes back at another score (a regrade), or a
+  // conversation has a new reply (newer than before, or unread again in Schoology). It replaces the old entry,
+  // and its rev gives it a popup of its own (notePop's key).
+  function newsIn(fresh, oldNT) {
+    var have = {}; (oldNT || []).forEach(function (it, i) { have[it.id] = i + 1; });
+    var seenIds = {}; (fresh.NT_SEEN_IDS || []).forEach(function (id) { seenIds[id] = true; });
+    var score = function (it) { return it.got + '/' + it.of; };
+    var again = function (o, it) { return it.kind === 'g' ? !seenIds[it.id] && score(o) !== score(it) : it.kind === 'm' ? it.ago + 1 < o.ago || (it.unread && !o.unread) : false; };
+    var added = (fresh.NT || []).filter(function (it) { var o = have[it.id] && oldNT[have[it.id] - 1]; return o ? again(o, it) : !seenIds[it.id]; });
+    return { added: added, have: have };
+  }
   function notisCheck() {
     if (notisBusy || !window.FSD || !window.FSA || (document.visibilityState !== 'visible' && !notifAllowed())) return;
     var me = window.FSD.me || {}; if (!me.uid) return;
@@ -443,23 +458,13 @@
       // the bundle changed: what's been turned in is asked again too (statuses come from it), on pages that use it
       var sq = got[0] && ('submissions' in window.FSD.raw) && page !== 'files' ? subsQuery(b) : '';
       return (sq ? getJSON('/data/submissions?' + sq).then(function (d) { raw.submissions = d; }, function () {}) : Promise.resolve()).then(function () {
-      var fresh = window.FSA.adapt(raw), have = {};
+      var fresh = window.FSA.adapt(raw);
       // grades, work or posts changed: the page updates in place (freshApply, below) so statuses and scores aren't stale
       if (got[0] || u || sq || ms) freshApply(fresh, raw);
       try { gradesMoved(window.FSD, fresh); } catch (e) { /* the numbers stay as they were */ }
       window.FSD.generatedAt = (got[0] && got[0].generatedAt) || new Date().toISOString(); syncShow();
       window.dispatchEvent(new CustomEvent('fs:synced'));
-      window.FSD.NT.forEach(function (it, i) { have[it.id] = i + 1; });
-      // Only what's really new: not already in the list, and not already seen (read in Schoology, seen on this device or
-      // another one, or over 15 days old: fresh.NT_SEEN_IDS), the same rule as the late lists (mergeLater). Seen ones
-      // used to come in as new, so the bell said 10 until a manual sync rebuilt the list.
-      var seenIds = {}; (fresh.NT_SEEN_IDS || []).forEach(function (id) { seenIds[id] = true; });
-      // Something already in the list is new again when a grade comes back at another score (a regrade), or a
-      // conversation has a new reply (newer than before, or unread again in Schoology). It replaces the old entry,
-      // and its rev gives it a popup of its own (notePop's key).
-      var score = function (it) { return it.got + '/' + it.of; };
-      var again = function (o, it) { return it.kind === 'g' ? !seenIds[it.id] && score(o) !== score(it) : it.kind === 'm' ? it.ago + 1 < o.ago || (it.unread && !o.unread) : false; };
-      var added = fresh.NT.filter(function (it) { var o = have[it.id] && window.FSD.NT[have[it.id] - 1]; return o ? again(o, it) : !seenIds[it.id]; });
+      var news = newsIn(fresh, window.FSD.NT), added = news.added, have = news.have;
       if (!added.length) return;
       added.forEach(function (it) { if (!have[it.id]) return; it.rev = Date.now(); if (it.kind === 'm') window.FSX.seen.unmark('m', it.raw); });
       window.FSX.seen.ages(added); added.forEach(function (it) { if (have[it.id]) window.FSD.NT[have[it.id] - 1] = it; else window.FSD.NT.push(it); });
@@ -750,6 +755,26 @@
     setTimeout(function () { FSX.syncPull(); }, 1500);
     setInterval(function () { if (document.visibilityState === 'visible') FSX.syncPull(); }, 60 * 1000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') FSX.syncPull(); });
+  });
+  // Sync brought news: Sync (the Refresh button) reloads the page when something changed, and the reloaded page's
+  // list already has it, so a regrade or a new reply wouldn't pop up (only brand-new ones did). Next to the list from
+  // before the reload, it pops up just what the background check would have. Runs before the popups below, so
+  // nothing pops up twice.
+  window.addEventListener('fs:ready', function () {
+    var snap = null; try { snap = JSON.parse(sget('averages_fs_sync_nt') || 'null'); } catch (e) { snap = null; }
+    sdel('averages_fs_sync_nt');
+    var D = window.FSD; if (!snap || !Array.isArray(snap.nt) || !(Date.now() - snap.at < 60000) || !D || !Array.isArray(D.NT) || !window.FSX) return;
+    var news = newsIn(D, snap.nt), now = Date.now();
+    if (!news.added.length) return;
+    var pop = news.added.map(function (it) {
+      if (!news.have[it.id]) return it;
+      if (it.kind === 'm') FSX.seen.unmark('m', it.raw);
+      return Object.assign({}, it, { rev: now });   // a copy: the list's own entry keeps no rev, so it doesn't pop up again
+    });
+    FSX.seen.ages(news.added);
+    notePop(pop);
+    var look = FSX.looking;
+    if (look && document.visibilityState === 'visible') news.added.forEach(function (it) { try { if (look(it)) FSX.seen.mark(it.kind, it.raw); } catch (e) { /* stays unread */ } });
   });
   window.addEventListener('fs:ready', function () { setTimeout(function () { if (window.FSD) notePop(window.FSD.NT || []); }, 600); });
   window.addEventListener('fs:ready', function () {
@@ -1770,6 +1795,8 @@
       S.done = Promise.all(Object.keys(P).map(function (k) { return P[k]; })).then(function () {
         if (!S.changed) return;
         sset('averages_fs_toast', 'Up to date. New things came in.');
+        // the notifications as they were, so the reloaded page can pop up what's news (see 'Sync brought news')
+        try { sset('averages_fs_sync_nt', JSON.stringify({ at: Date.now(), nt: (window.FSD && window.FSD.NT) || [] })); } catch (e) { /* no popups this time */ }
         window.location.reload();
       });
       return S;
