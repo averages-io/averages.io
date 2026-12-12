@@ -4792,7 +4792,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const PICKS = {
     score: { k: 'stickerScores', t: 'Scores on status stickers', list: [['points', 'Points'], ['percent', 'Percent']], done: v => v === 'percent' ? 'Graded stickers now show the percent.' : 'Graded stickers now show the points.' },
     dec: { k: 'gradeDecimals', t: 'Decimals on grades', list: [['one', '97.3%'], ['none', '97%']], done: v => v === 'none' ? 'Grades now show whole percents.' : 'Grades now show one decimal.' },
-    week: { k: 'weekStart', t: 'Week starts on', list: [['sun', 'Sunday'], ['mon', 'Monday']], done: v => `The calendar's weeks now start on ${v === 'mon' ? 'Monday' : 'Sunday'}.` },
+    week: { k: 'weekStart', t: 'Week starts on', list: [['sun', 'Sunday'], ['mon', 'Monday']], done: v => `Weeks now start on ${v === 'mon' ? 'Monday' : 'Sunday'}.` },
     clock: { k: 'clock', t: 'Clock', list: [['12', '12-hour'], ['24', '24-hour']], done: v => v === '24' ? 'Times now show as 15:30.' : 'Times now show as 3:30 PM.' },
     due: { k: 'dueStyle', t: 'Due dates', list: [['date', 'Dates'], ['count', 'Countdown']], done: v => v === 'count' ? 'Due dates now count down the days.' : 'Due dates now show the date.' },
   };
@@ -4819,7 +4819,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['account', 'avemail', 'Averages email', 'email address verify change add code'], ['account', 'start', 'Open to', 'start page open first home default landing'], ['account', 'tz', 'Time zone', 'timezone zone clock time due dates'], ['account', 'bgrefresh', 'Background refresh', 'background refresh auto update sync check new battery data'], ['account', 'signin', 'Signed in with Schoology', 'sign in password login account'], ['account', 'signout', 'Sign out', 'log out leave'], ['account', 'signoutall', 'Sign out everywhere', 'sign out all devices everywhere log out lost phone stolen other computer'],
     ['plan', 'current', 'Your plan', 'averages plus subscription renew billing'], ['plan', 'other', 'Other plans', 'free classic switch cancel downgrade get plus upgrade'], ['plan', 'payment', 'Payment and receipts', 'card billing cancel receipt'], ['plan', 'early', 'New features early', 'beta preview try'], ['plan', 'experiments', 'Experiments', 'beta labs try new features study planner grade goals focus timer weekly recap'],
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'],
-    ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'],
+    ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'], ['appearance', 'hideLocked', 'Hide locked assignments', 'locked closed submissions upcoming home assignments streak hide'],
     ['appearance', 'decimals', 'Decimals on grades', 'decimal decimals percent round whole number grade'], ['appearance', 'week', 'Week starts on', 'week start sunday monday calendar first day'],
     ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
@@ -4990,7 +4990,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         tog('hideGrades', 'Hide grades until tapped', 'Grades and scores stay blurred until you tap one. Handy in class or when sharing your screen.', !!optGet().hideGrades) +
         pick('score', 'scores', scoreNow() === 'percent' ? 'Graded stickers show the percent, like A 90%. On Grades, points stay, with the percent beside them.' : 'Graded stickers show the points, like A 18/20.') +
         tog('letters', 'Letter grades on stickers', optGet().stickerLetters === false ? 'Graded stickers show just the score.' : 'Graded stickers show the letter, like A 18/20.', optGet().stickerLetters !== false) +
-        pick('dec', 'decimals', pickNow('dec') === 'none' ? 'Your grades show whole percents, like 97%.' : 'Your grades show one decimal, like 97.3%.'))}
+        pick('dec', 'decimals', pickNow('dec') === 'none' ? 'Your grades show whole percents, like 97%.' : 'Your grades show one decimal, like 97.3%.') +
+        tog('hideLocked', 'Hide locked assignments', 'Hides work the teacher locked from Home and Assignments. Missed ones don\'t pause your on-time streak.', !!optGet().hideLockedHome))}
       ${grp('Dates and times',
         pick('week', 'week', '') +
         pick('clock', 'clock', '') +
@@ -5943,6 +5944,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); toast(SG.previews ? 'File previews on.' : 'File previews off.'); return; }
       if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (!r.ok) toast('Couldn\'t save that. Try again in a moment.'); }); return; }
       if (k === 'hideGrades') { const on = !optGet().hideGrades; optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); toast(on ? 'Grades stay blurred until you tap them.' : 'Grades show right away.'); return; }
+      if (k === 'hideLocked') { const on = !optGet().hideLockedHome; optSet('hideLockedHome', on || null); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); toast(on ? 'Locked assignments are hidden.' : 'Locked assignments show again.'); return; }
       if (k === 'letters') { const on = optGet().stickerLetters === false; optSet('stickerLetters', on ? null : false); sgPane(); toast(on ? 'Graded stickers show the letter.' : 'Graded stickers show just the score.'); return; }
       SG[k] = !SG[k];
       // switches that change what else shows redraw the section; the rest just flip

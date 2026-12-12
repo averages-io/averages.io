@@ -1975,6 +1975,9 @@
   // a time the API sent as text ("3:15 PM"), in 24-hour time when that's picked
   FSX.clk = function (s) { return !s || !FSX.h24() ? s : String(s).replace(/\b(\d{1,2}):(\d{2})\s*([ap])\.?m\b\.?/gi, function (m, h, mm, ap) { return ('0' + (+h % 12 + (ap.toLowerCase() === 'p' ? 12 : 0))).slice(-2) + ':' + mm; }); };
   FSX.countdown = function () { return fsOpt().dueStyle === 'count'; };
+  // Settings > Appearance > Hide locked assignments: work still to do whose submissions the teacher locked stays off
+  // Home and Assignments, and missing work like that doesn't pause the on-time streak
+  FSX.lockedHidden = function (a) { return !!(a && a.locked && (a.st === 'missing' || a.st === 'due') && fsOpt().hideLockedHome); };
   // Anything with data-go="<address>" moves there (the pages use it for real links built from data).
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('[data-go]');
@@ -2059,7 +2062,9 @@
   }
   /** Monday of this week and the 7 before it, oldest first: [ms, "Aug 24"]. */
   function weekStarts(now) {
-    var d = W(now), back = (d.getDay() + 6) % 7, mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), out = [];
+    // weeks start on the day picked in Settings > Appearance > Week starts on (Sunday or Monday)
+    var ws = 0; try { ws = (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).weekStart === 'mon' ? 1 : 0; } catch (e) { /* storage off: Sunday */ }
+    var d = W(now), back = (d.getDay() - ws + 7) % 7, mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), out = [];
     for (var i = 7; i >= 0; i--) { var w = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7); out.push([w.getTime(), MON[w.getMonth()] + ' ' + w.getDate()]); }
     return out;
   }
@@ -2322,6 +2327,15 @@
     // or 'graded'. Discussions, tests and outside-tool work are done on Schoology (canTurnIn false).
     var subs = {};
     var posted = {}; arr(raw.submissions && raw.submissions.posted).forEach(function (k) { posted[String(k)] = true; });
+    // past-due discussions: whether the student replied comes a moment after the bundle (GET /data/submissions). Until
+    // it does, ones this device has seen replied to count as done, and the rest wait, so a discussion isn't shown
+    // missing and then taken away. Kept on this device only: class and discussion ids, at most 200.
+    var subsKnown = !!raw.submissions, DISC_KEY = 'averages_disc_posted', discMem = {};
+    try { (JSON.parse(localStorage.getItem(DISC_KEY) || '[]') || []).forEach(function (k) { discMem[String(k)] = true; }); } catch (e) { /* storage off */ }
+    if (subsKnown) {
+      var memNew = Object.keys(posted).filter(function (k) { return !discMem[k] && /^\d+:\d+$/.test(k); });
+      if (memNew.length) { memNew.forEach(function (k) { discMem[k] = true; }); try { localStorage.setItem(DISC_KEY, JSON.stringify(Object.keys(discMem).slice(-200))); } catch (e) { /* storage off */ } }
+    }
     arr(raw.submissions && raw.submissions.files).forEach(function (f) {
       var k = f.course + ':' + f.assignment, s = subs[k] || (subs[k] = { at: 0, files: [] });
       // late: Schoology's own mark on the newest turned-in revision (for "what did I turn in late")
@@ -2348,6 +2362,10 @@
       // Schoology's own To Do counts it. A teacher's "missing" in the gradebook still wins.
       var tin = turnins[key];
       var done = !sub && (!!posted[key] || !!tin);
+      if (type === 'discussion' && !sub && !done && !graded && !g.missing && dueMs != null && dueMs < now) {
+        if (!subsKnown && discMem[key]) done = true;
+        else if (!subsKnown) return;
+      }
       // an assignment with no dropbox has nothing to turn in: Schoology's To Do never lists it as overdue, even with
       // the teacher's Missing mark, so neither do we (it shows once it has a grade)
       var noDrop = noDropbox && type !== 'discussion';

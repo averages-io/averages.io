@@ -493,7 +493,13 @@
   /* the streak banner under the greeting: the class header's look (a color, a big faint picture, the numbers in a darker box).
      Its colors are the same in dark (--keep-dark). */
   .sk-hero { --keep-dark: 1; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 0; padding: 18px 20px; border-radius: 20px; color: #fff; background: linear-gradient(115deg, #f0a01c, #e4602a); }
-  .sk-hero.build { --keep-dark: 1; background: linear-gradient(115deg, #f2b33e, #ec8638); }
+  /* building a streak (under 3 on time): grey, with orange filling in a third for each one turned in on time */
+  .sk-hero.build { --keep-dark: 1; background: linear-gradient(115deg, #6c7182, #4b4f5d); }
+  .sk-hero.build::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--fill, 0%); background: linear-gradient(115deg, #f2b33e, #ec8638); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+  .potato-mode .sk-hero.build::before { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .sk-hero.build::before { transition: none; } }
+  /* the flame stays grey until there's a streak (3 on time in a row), and while one is paused */
+  .sk-hero.build .sk-fire, .sk-hero.sk-off .sk-fire, .sk-cold .sk-fire { filter: grayscale(1) brightness(1.15); }
   .sk-hero.sk-off { --keep-dark: 1; background: linear-gradient(115deg, #6c7182, #4b4f5d); }
   .sk-hero .sk-wm { position: absolute; left: 52%; top: 50%; width: 190px; height: 190px; transform: translate(-50%, -50%) rotate(-14deg); opacity: .16; pointer-events: none; }
   .sk-hero .sk-wm svg { width: 100%; height: 100%; display: block; }
@@ -2533,7 +2539,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const toDue = a => ({ id: a.id, c: a.c, t: a.t, k: a.st === 'missing' ? 'late' : a.off === 0 ? 'today' : '', date: a.dueAt ? FSD.fmt.shortDate(a.dueAt) : '', day: a.day || '', time: a.time || '', pts: a.pts,
     off: a.off == null ? 99 : a.off, kind: a.kind === 'test' ? 'test' : undefined, canTurnIn: FSD.canTurnIn(a) && !a.locked, tag: a.off != null && a.off > 1 && FSX.countdown() ? `In ${a.off} days` : a.off != null && a.off > 6 ? FSD.fmt.shortDate(a.dueAt) : '', long: a.off != null && a.off > 1 ? (FSX.countdown() ? `in ${a.off} days` : longWhen(a.off)) : '', desc: '', a });
   // work with submissions turned off (not locked) has nothing to turn in: Home's Assignments leaves it out
-  let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
+  let DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !FSX.lockedHidden(a) && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
   const DONE = FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned }));
   // Newest graded work first (the gradebook), with the teacher's comment when there is one
   // a New sticker taken away here (resting on the row) stays away on this device, at that score; the bell keeps the grade
@@ -2543,8 +2549,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const dueTag = d => d.k === 'late' ? FSX.st('missing', { id: d.id }) : d.k === 'today' ? FSX.st('today', { id: d.id, text: 'Due ' + d.time }) : d.off === 1 ? FSX.st('tomorrow') : FSX.st('soon', { text: d.tag || d.day });
   const dueLong = d => d.k === 'late' ? `was due ${d.off === -1 ? 'yesterday' : d.date} at ${d.time}` : d.k === 'today' ? `due today at ${d.time}` : d.long ? `due ${d.long}, ${d.time}` : `due ${d.day} at ${d.time}`;
 
-  const DOW = (new Date().getDay() + 6) % 7;   // 0 is Monday
-  const WEEK = (window.AvI18n && AvI18n.names() ? AvI18n.names().wd.slice(1, 6) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).map((d, i) => [d, FSD.fmt.shortDate(DAY0 + (i - DOW) * 864e5)]);
+  // this week's seven days, starting on the day picked in Settings > Appearance > Week starts on
+  const WS = FSX.weekStart(), DOW = (new Date().getDay() - WS + 7) % 7;   // 0 is the week's first day
+  const WD7 = window.AvI18n && AvI18n.names() ? AvI18n.names().wd : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WEEK = [0, 1, 2, 3, 4, 5, 6].map(i => [WD7[(WS + i) % 7], FSD.fmt.shortDate(DAY0 + (i - DOW) * 864e5)]);
   const TODAY = FSD.fmt.shortDate(DAY0);
 
   // Schoology's inbox (teachers only in the app): each conversation with its newest message. The whole conversation
@@ -2585,9 +2593,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // while the Drafts card is showing, again on each refresh, and when a background check brings new assignments.
   const DRAFTS = [];
   let draftsAsked = false, draftsN = 0;
-  // the work a draft can belong to: everything not turned in or graded yet in this term, dated or not
-  const openWork = () => FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && FSX.term.has(a.c, a.id, a.st === 'missing') && FSD.canTurnIn(a) && !a.locked);
-  const draftFor = id => DUE.find(x => x.id === id) || (() => { const a = openWork().find(x => x.id === id); return a ? toDue(a) : null; })();
+  // the work a draft can belong to: everything in this term that can still be turned in, dated or not. That includes
+  // work already turned in but not graded yet: a draft started on it is a new version (the class page offers Turn in)
+  const openWork = () => FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due' || a.st === 'turned') && FSX.term.has(a.c, a.id, a.st === 'missing') && FSD.canTurnIn(a) && !a.locked);
+  const draftFor = id => DUE.find(x => x.id === id) || (() => { const a = openWork().find(x => x.id === id); return a ? Object.assign(toDue(a), a.st === 'turned' ? { turned: a.turned || 'earlier' } : {}) : null; })();
   const DRIVE_KIND = { doc: 'gdoc', docx: 'gdoc', ppt: 'gslides', pptx: 'gslides', xls: 'gsheet', xlsx: 'gsheet' }, DRIVE_APP = { gdoc: 'Google Docs', gsheet: 'Google Sheets', gslides: 'Google Slides' },
     DRIVE_OPEN = { gdoc: 'https://docs.google.com/document/d/', gsheet: 'https://docs.google.com/spreadsheets/d/', gslides: 'https://docs.google.com/presentation/d/' };
   function loadDrafts(again) {
@@ -2677,7 +2686,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const sub = FSD.subs[a.c + ':' + a.id];
     const at = sub && sub.at ? sub.at : a.st === 'graded' ? (a.dueAt || a.gradedAt) : 0, k = wkOf(at);
     if (k >= 0 && (sub || a.st === 'graded')) { TURNED_BY[a.c][k]++; if (sub && a.dueAt && sub.at > a.dueAt) LATE_BY[a.c][k]++; }
-    if (a.st === 'missing') { const m = wkOf(a.dueAt); if (m >= 0) MISS_BY[a.c][m]++; }
+    if (a.st === 'missing' && !FSX.lockedHidden(a)) { const m = wkOf(a.dueAt); if (m >= 0) MISS_BY[a.c][m]++; }
   });
   const TURNED = WEEKS.map((_, i) => Object.values(TURNED_BY).reduce((t, v) => t + v[i], 0));
 
@@ -2875,7 +2884,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function renderDrafts() {
     const list = DRAFTS.map(r => [r, draftFor(r.due)]).filter(([, d]) => d);
     $('draftRows').innerHTML = list.length ? list.map(([r, d]) => {
-      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.icon, { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · ${r.t ? 'edited ' + esc(FSD.fmt.dayLabel(r.t, Date.now())) : esc(d.t)}</small></span>${d.date ? dueTag(d) : ''}</a>`; }).join('')
+      return `<a class="arow" href="#" data-open="draft:${r.id}" title="Draft for ${esc(d.t)}">${window.AveragesFileIcons ? window.AveragesFileIcons.html(r.icon, { size: 34 }) : `<span class="apptile ${r.app === 'Canva' ? 'canva' : 'docs'}" aria-hidden="true">${r.app === 'Canva' ? 'Ca' : 'Doc'}</span>`}<span class="tx"><b>${esc(r.name)}</b><small>${esc(r.app)} · ${r.t ? 'edited ' + esc(FSD.fmt.dayLabel(r.t, Date.now())) : esc(d.t)}</small></span>${d.turned ? FSX.st('turned', { id: d.id }) : d.date ? dueTag(d) : ''}</a>`; }).join('')
       : `<div class="list-empty">No drafts in progress. Open an assignment and pick Edit in Canva or Google Drive on one of its files to start one.</div>`;
   }
   function renderRecent() {}
@@ -2895,7 +2904,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     FSD.CLASSES.forEach((x, i) => { const c = C[x.id]; if (!c) return; const look = { emoji: c.emoji, color: c.color }; Object.assign(c, homeClass(x, i), look); homeTrend(c); });
     const put = (a, b) => { const v = [...b]; a.length = 0; a.push(...v); };   // b may be a itself (the bundle's own list)
-    DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
+    DUE = FSD.ASG.filter(a => (a.st === 'missing' || a.st === 'due') && a.dueAt && !FSX.lockedHidden(a) && !(a.noDrop && a.type === 'assignment') && FSX.term.has(a.c, a.id, a.st === 'missing')).sort((x, y) => (x.st === 'missing' ? 0 : 1) - (y.st === 'missing' ? 0 : 1) || x.dueAt - y.dueAt).map(toDue);
     put(DONE, FSD.ASG.filter(a => a.st === 'turned' && FSX.term.has(a.c, a.id)).map(a => Object.assign(toDue(a), { turned: a.turned })));
     if ((ch.asg || []).length) loadDrafts(true);   // new or changed assignments: their drafts too
     put(GRADED, FSD.WORK.filter(w => !w.missing).slice(0, 12).map(w => ({ id: w.id, c: w.c, t: w.n, got: w.got, of: w.of, when: w.on || 'Earlier', isNew: !!w.fresh && !HOME_SEEN.has(homeKey(w)), comment: w.note || undefined, commentNew: !!(w.note && w.fresh) })));
@@ -3395,7 +3404,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let SK_N = null, SK_IN = false;
   if (skOn()) FSX.api('/streak').then(r => { SK_N = r && typeof r.streak === 'number' ? r.streak : null; }, () => {}).then(() => { SK_IN = true; renderStreak(); });
   function streak() {
-    const missing = FSD.ASG.filter(a => a.st === 'missing').length, n = SK_N || 0;
+    const missing = FSD.ASG.filter(a => a.st === 'missing' && !FSX.lockedHidden(a)).length, n = SK_N || 0;
     return { on: skOn() && (SK_IN || missing > 0), n, missing, next: SK_GOALS.find(g => g > n) || n + 50 };
   }
   function streakSay(k) {
@@ -3426,7 +3435,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     hero.hidden = !k.on || state.hidden.has('streak');
     if (!k.on) return;
     card.classList.toggle('sk-off', !!k.missing);
+    card.classList.toggle('sk-cold', !!k.missing || k.n < SK_NEED);
     hero.className = 'sk-hero' + (k.missing ? ' sk-off' : k.n < SK_NEED ? ' build' : '');
+    hero.style.setProperty('--fill', k.missing ? '0%' : Math.min(100, k.n / SK_NEED * 100).toFixed(1) + '%');
     const stat = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
     hero.innerHTML = `<span class="sk-wm" aria-hidden="true">${SK_MONO}</span><span class="sk-tile" aria-hidden="true">${SK_FIRE}</span>`
       + `<div class="sk-t"><h2>${k.missing ? 'Streak paused' : k.n < SK_NEED ? `${k.n} of ${SK_NEED} on time` : `${k.n} on time in a row`}</h2><p>${k.missing ? st.say : k.n < SK_NEED ? `${SK_NEED - k.n} more on time in a row starts a streak` : `Nothing missing in any class · next goal ${k.next}`}</p></div>`
@@ -3751,7 +3762,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
 
     week() {
-      return { label: 'This week', wide: true, html: head('This week', `${WEEK[0][1]} to ${WEEK[4][1]}`, { page: 'Calendar', pageLabel: 'Open Calendar' }) + `<div class="week">${WEEK.map(([dn, date]) => {
+      return { label: 'This week', wide: true, html: head('This week', `${WEEK[0][1]} to ${WEEK[6][1]}`, { page: 'Calendar', pageLabel: 'Open Calendar' }) + `<div class="week">${WEEK.map(([dn, date]) => {
         const items = DUE.filter(d => d.date === date);
         const done = DONE.filter(d => d.date === date);
         return `<div class="day"><span class="dtile${date === TODAY ? ' today' : ''}"><small>${date === TODAY ? 'Today' : dn}</small><b>${dayNum(date)}</b></span><div class="items">${
@@ -4031,7 +4042,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         `<div class="hr"></div>` + mi({ attrs: `data-act="chart" data-arg="${k}"`, lead: ico('trash'), t: 'Remove', cls: 'danger' }), narrow: true };
     },
     range(from) {
-      return { label: 'Date range', html: (from ? head('Date range', 'Applies to every chart', { back: 'menu-stat:' + from }) : '') + [[4, 'Last 4 weeks'], [8, 'Last 8 weeks']].map(([n, l]) => mi({ attrs: `data-act="range" data-arg="${n}"`, lead: check(state.range === n), t: l, sub: n === 8 ? 'All of Quarter 1 so far' : 'Sep 14 to Oct 12' })).join(''), narrow: true };
+      return { label: 'Date range', html: (from ? head('Date range', 'Applies to every chart', { back: 'menu-stat:' + from }) : '') + [[4, 'Last 4 weeks'], [8, 'Last 8 weeks']].map(([n, l]) => mi({ attrs: `data-act="range" data-arg="${n}"`, lead: check(state.range === n), t: l })).join(''), narrow: true };
     },
     charts() {
       // only the charts that aren't on Home yet

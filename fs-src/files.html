@@ -2926,6 +2926,9 @@
   .fl-si.toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
   .fl-si > span:not(.badge):not(.ti-mark):not(.fl-sic) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fl-si em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* a count still waiting on your apps */
+  .fl-skn { width: 26px; height: 12px; vertical-align: -1px; margin-right: 2px; }
+  .fl-si em .fl-skn { width: 20px; height: 10px; margin: 0; }
   .fl-si .badge, .fl-sic { width: 26px; height: 26px; border-radius: 8px; flex: none; }
   .fl-si .badge svg { width: 16px; height: 16px; }
   .fl-sic { display: grid; place-items: center; background: var(--inner); color: var(--ink-2); }
@@ -4370,9 +4373,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     FST.list(k, { quiet }).then(list => {
       for (let i = FILES.length - 1; i >= 0; i--) if (FILES[i].src === k) FILES.splice(i, 1);
       list.forEach(it => FILES.push(FF(k + ':' + it.id, it.name, APP_CLASS, GKIND[it.kind] || kindOf(it.name), k, 'You', it.sub || '', it.at ? (NOW - it.at) / 6e4 : 1e9, it.bytes ? sizeOf(it.bytes) : (k === 'canva' ? 'Design' : ''), { app: APP_NAME[it.kind], item: it })));
-      APPLOAD[k] = 'ok'; LINKED.add(k); flMeta(); flRender(true);
-    }, e => { if (quiet && !(e && e.code === 'not_connected')) { APPLOAD[k] = ''; flRender(false); return; }
-      APPLOAD[k] = e && e.code === 'not_connected' ? 'connect' : 'failed'; if (APPLOAD[k] === 'connect') LINKED.delete(k); flRender(false); if (APPLOAD[k] === 'failed') toast(FST.message(e)); });
+      APPLOAD[k] = 'ok'; LINKED.add(k); flMeta(); flSide(); flRender(true);
+    }, e => { if (quiet && !(e && e.code === 'not_connected')) { APPLOAD[k] = ''; flMeta(); flSide(); flRender(false); return; }
+      APPLOAD[k] = e && e.code === 'not_connected' ? 'connect' : 'failed'; if (APPLOAD[k] === 'connect') LINKED.delete(k); flMeta(); flSide(); flRender(false); if (APPLOAD[k] === 'failed') toast(FST.message(e)); });
   }
   // folders you starred (a teacher's or yours), and the sidebar's sections: their order and which are hidden
   const STARS = new Set((store.get('fsfiles_stars') || []).filter(x => x.startsWith('f:')));
@@ -4478,10 +4481,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     <span class="fl-rc">${f.c === APP_CLASS ? '' : badge(C[f.c])}<span>${esc(f.c === APP_CLASS ? (f.from || '') : C[f.c].name)}</span></span><span class="fl-rc">${SOURCES[f.src] ? srcMark(f.src) : ''}<span>${f.src === 'class' ? esc(f.who) : f.src === 'turned' ? 'You turned in' : esc(SOURCES[f.src].name)}</span></span><small>${esc(f.size)}</small></div>`;
 
   // ---------- sections ----------
+  // Counts that include your apps wait for them: until Canva, Google Drive and OneDrive have answered (connected or not,
+  // and their files listed), they show a loading bar instead of a number that would change a moment later
+  const KNOWN = { canva: false, cloud: false };
+  const appsPending = () => !KNOWN.canva || !KNOWN.cloud || APPS.some(k => LINKED.has(k) && APPLOAD[k] === 'loading');
+  const skelN = () => '<span class="skel-bar fl-skn" aria-hidden="true"></span>';
   function flMeta() {
-    const shown = FILES.filter(f => !SOURCES[f.src] || LINKED.has(f.src)), fresh = FILES.filter(isNew).length, apps = FILES.filter(f => SOURCES[f.src] && LINKED.has(f.src)).length, classes = new Set(FILES.map(f => f.c)).size;
-    const m = (icon, n, txt) => `<span class="gm">${ico(icon)}<span class="t"><b data-n="${n}" data-dp="0">${n}</b> ${txt}</span></span>`;
-    $('flMeta').innerHTML = m('doc', shown.length, 'files') + m('binder', classes, 'classes') + m('cloud', apps, 'from your apps') + (fresh ? m('bell', fresh, 'new from teachers') : '');
+    // classes: the real ones only (files from your apps sit under their own pseudo-class)
+    const shown = FILES.filter(f => !SOURCES[f.src] || LINKED.has(f.src)), fresh = FILES.filter(isNew).length, apps = FILES.filter(f => SOURCES[f.src] && LINKED.has(f.src)).length, classes = new Set(FILES.filter(f => f.c !== APP_CLASS).map(f => f.c)).size;
+    const wait = appsPending();
+    const m = (icon, n, txt, later) => `<span class="gm">${ico(icon)}<span class="t">${later && wait ? skelN() + `<span class="sr">Loading</span>` : `<b data-n="${n}" data-dp="0">${n}</b>`} ${txt}</span></span>`;
+    $('flMeta').innerHTML = m('doc', shown.length, 'files', true) + m('binder', classes, 'classes') + m('cloud', apps, 'from your apps', true) + (fresh ? m('bell', fresh, 'new from teachers') : '');
   }
   function flRecent() {
     $('flRecent').innerHTML = sorted(FILES).slice(0, 10).map(cardHTML).join('');
@@ -4491,7 +4501,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function flSide() {
     const n = p => FILES.filter(f => matches(f, 'place') && inPlace(f, p)).length;
     const nt = v => FILES.filter(f => matches(f, 'type') && f.kind === v).length, nw = v => FILES.filter(f => matches(f, 'when') && f.ago <= WHENS.find(w => w[0] === v)[2]).length;
-    const place = (p, lead, label, count) => `<button class="fl-si" data-flplace="${p}" aria-current="${FL.place === p || (FL.place.startsWith('t:') && p === 'c:' + tFolder(FL.place.slice(2))[1])}">${lead}<span>${esc(label)}</span>${count ? `<em>${n(p)}</em>` : ''}</button>`;
+    const place = (p, lead, label, count) => `<button class="fl-si" data-flplace="${p}" aria-current="${FL.place === p || (FL.place.startsWith('t:') && p === 'c:' + tFolder(FL.place.slice(2))[1])}">${lead}<span>${esc(label)}</span>${count ? (p === 'all' && appsPending() ? `<em>${skelN()}</em>` : `<em>${n(p)}</em>`) : ''}</button>`;
     const ic = (name, cls = '') => `<span class="fl-sic${cls}" aria-hidden="true">${name.startsWith('<') ? name : ico(name)}</span>`;
     const starIco = '<svg class="i fl-on" aria-label="Starred"><use href="#i-star"/></svg>';
     const folderRow = (p, name, cls) => place(p, ic(EMOJI_SVG['📁'] || 'folder', ' fold'), name).replace(/<\/button>$/, `${STARS.has(p) ? starIco : ''}</button>`).replace('class="fl-sic fold"', `class="fl-sic fold${cls ? ' tcls' : ''}"${cls ? ` style="--c:${C[cls].color}"` : ''}`);
@@ -4528,7 +4538,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (my !== CVF.n) return;
       // designs in a folder that aren't in the designs list yet go in, like the rest of your Canva designs
       items.filter(x => x.type === 'design' && !FILES.some(f => f.id === 'canva:' + x.id)).forEach(x => FILES.push(FF('canva:' + x.id, String(x.name || 'Untitled design').slice(0, 200), APP_CLASS, 'design', 'canva', 'You', '', x.updatedAt ? (NOW - x.updatedAt) / 6e4 : 1e9, 'Design', { app: APP_NAME.design, item: { id: x.id, designId: x.id, name: x.name, kind: 'design', at: x.updatedAt || 0, thumb: '' } })));
-      CVF.items = items; CVF.st = 'ok'; if (here.id === 'root') { CVF.root = items.filter(x => x.type === 'folder'); CVF.rootSt = 'ok'; } flRender(true);
+      CVF.items = items; CVF.st = 'ok'; if (here.id === 'root') { CVF.root = items.filter(x => x.type === 'folder'); CVF.rootSt = 'ok'; } flMeta(); flSide(); flRender(true);
     }, e => { if (my !== CVF.n) return; CVF.st = 'failed'; if (e && /reconnect/.test(String(e.code || e.error || ''))) CVF.on = false; flRender(false); });
   }
   const cvfOn = () => FL.place === 'canva' && CVF.on && LINKED.has('canva');
@@ -5280,7 +5290,7 @@ window.AveragesHelp = {
   function metaLand() {
     flMeta(); if (calm()) return;
     $('flMeta').querySelectorAll('.gm').forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 40 + i * 60, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
-    $('flMeta').querySelectorAll('[data-n]').forEach((el, k) => { const to = +el.dataset.n, t0 = performance.now() + 40 + k * 60; el.textContent = '0'; const step = now => { const p = Math.min(1, Math.max(0, (now - t0) / 560)), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+    $('flMeta').querySelectorAll('b[data-n]').forEach((el, k) => { const to = +el.dataset.n, t0 = performance.now() + 40 + k * 60; el.textContent = '0'; const step = now => { const p = Math.min(1, Math.max(0, (now - t0) / 560)), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(to * e); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
   }
   let loading = false, spin = null;
   $('syncLabel').textContent = FSX.synced(); $('refresh').setAttribute('aria-label', 'Refresh your files. ' + FSX.synced() + '.');
@@ -5416,8 +5426,8 @@ window.AveragesHelp = {
   $('flLogo').style.setProperty('--c', '#3d8fe0'); document.querySelector('.hub-h').style.setProperty('--class-c', '#3d8fe0'); $('flLogo').innerHTML = EMOJI_SVG['📁'] || '';
   flMeta(); flRecent(); flViewSync(); flRender(false); ntInit();
   // which apps are connected: Google Drive and OneDrive from this browser's sign-ins, Canva from our API
-  FST.ready().then(() => { ['drive', 'onedrive'].forEach(k => { if (FST.connected(k)) { LINKED.add(k); appLoad(k, true); } }); flMeta(); flSide(); }).catch(() => {});
-  FSX.api('/canva/status').then(j => { if (j && j.connected) { CVF.on = j.folders === 'ready'; LINKED.add('canva'); appLoad('canva', true); flMeta(); flSide(); if (FL.place === 'canva') flRender(false); } }).catch(() => {});
+  FST.ready().then(() => { ['drive', 'onedrive'].forEach(k => { if (FST.connected(k)) { LINKED.add(k); appLoad(k, true); } }); }).catch(() => {}).then(() => { KNOWN.cloud = true; flMeta(); flSide(); });
+  FSX.api('/canva/status').then(j => { if (j && j.connected) { CVF.on = j.folders === 'ready'; LINKED.add('canva'); appLoad('canva', true); if (FL.place === 'canva') flRender(false); } }).catch(() => {}).then(() => { KNOWN.canva = true; flMeta(); flSide(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { inkMemo.clear(); shCenter(); });
 
   // search anything: this page's files

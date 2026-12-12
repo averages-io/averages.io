@@ -129,9 +129,17 @@
     list: function (src, opts) {
       var quiet = !!(opts && opts.quiet);
       if (src === 'canva') {
-        var flat = get('/canva/designs').then(function (j) {
-          if (j.connected === false) throw { code: 'canva_not_connected' };
-          return (Array.isArray(j.items) ? j.items : []).filter(function (d) { return d && /^[A-Za-z0-9_-]{1,64}$/.test(String(d.id || '')); })
+        // every page of designs (Canva sends them a page at a time), up to 20 pages
+        var pages = function (cont, got, n) {
+          return get('/canva/designs' + (cont ? '?continuation=' + encodeURIComponent(cont) : '')).then(function (j) {
+            if (j.connected === false) throw { code: 'canva_not_connected' };
+            var all = got.concat(Array.isArray(j.items) ? j.items : []);
+            return typeof j.continuation === 'string' && j.continuation && n < 20 ? pages(j.continuation, all, n + 1) : all;
+          });
+        };
+        var flat = pages('', [], 1).then(function (items) {
+          var seen = {};
+          return items.filter(function (d) { var ok = d && /^[A-Za-z0-9_-]{1,64}$/.test(String(d.id || '')) && !seen[d.id]; if (ok) seen[d.id] = 1; return ok; })
             .map(function (d) { return canvaDesign(d.id, d.title, d.updatedAt, d.thumbnailUrl); });
         }).catch(function (e) { if (e && (e.code === 'canva_not_connected' || e.code === 'canva_reconnect_needed')) throw { code: 'not_connected' }; throw e; });
         if (!(opts && opts.folders)) return flat;

@@ -1884,16 +1884,16 @@
   .gd-tile b { display: block; margin-top: 2px; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .gd-tile b span { font-size: 14px; color: var(--muted); font-weight: 800; }
   /* grade odds (Averages Plus): the Projected tile opens the chance of each letter */
-  .gd-tile.gd-odds { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; background: var(--field); }
-  .gd-tile.gd-odds:hover { background: color-mix(in srgb, var(--inner) 45%, var(--field)); }
+  /* Projected with grade odds: how sure it is shows in a bubble under the tile on hover, focus or tap */
+  .gd-tile.gd-conf { position: relative; outline: none; }
+  .gd-tile.gd-conf:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .gd-tile.gd-conf::after { content: attr(data-conf); position: absolute; left: 50%; top: calc(100% + 8px); z-index: 5; transform: translate(-50%, -4px); white-space: nowrap; padding: 6px 10px; border-radius: 8px;
+    background: var(--ink); color: var(--panel); font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+  .gd-tile.gd-conf:hover::after, .gd-tile.gd-conf:focus-visible::after, .gd-tile.gd-conf.show::after { opacity: 1; transform: translate(-50%, 0); }
+  .potato-mode .gd-tile.gd-conf::after { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .gd-tile.gd-conf::after { transition: none; } }
   .gd-tile em { display: block; margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
   .gd-tile .gd-plus { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 800; color: var(--accent); text-decoration: none; }
-  .gd-oddsbox { width: 100%; background: var(--field); border-radius: 14px; padding: 12px 14px; margin-top: 8px; }
-  .gd-oddsbox p { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
-  .gd-orow { display: grid; grid-template-columns: 34px 1fr 42px; align-items: center; gap: 10px; padding: 3px 0; font-weight: 800; font-size: 14px; }
-  .gd-orow i { height: 8px; border-radius: 4px; background: var(--inner); overflow: hidden; display: block; }
-  .gd-orow i b { display: block; height: 100%; border-radius: 4px; background: var(--fill, var(--good)); }
-  .gd-orow span:last-child { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .gd-ch { display: flex; flex-direction: column; gap: 12px; }
   .gd-cht { display: flex; align-items: center; gap: 8px; min-height: 34px; }
   .gd-cht b { flex: 1; font-size: 14px; font-weight: 800; color: var(--ink-2); }
@@ -5878,7 +5878,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     miss = miss.map(x => { const from = other ? C[x.c].pct : base, to = tnProject(x.c, (other ? [] : me).concat([[x, 1]])); return { x, gain: to == null || from == null ? 0 : to - from }; }).sort((u, v) => v.gain - u.gain).slice(0, 3);
     const streak = tnStreak(a.id);
     // the streak (Classic only), first in the body so it's seen without scrolling: grey while anything is missing in any class, filling up until 3 on time in a row, then lit
-    const missAll = FSD.ASG.filter(x => x.st === 'missing' && x.id !== a.id), NEED = 3, showStreak = tnClassic();
+    const missAll = FSD.ASG.filter(x => x.st === 'missing' && x.id !== a.id && !FSX.lockedHidden(x)), NEED = 3, showStreak = tnClassic();
     const fire = `<svg class="tn-fire" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><path fill="#F4900C" d="M35 19c0-2.062-.367-4.039-1.04-5.868-.46 5.389-3.333 8.157-6.335 6.868-2.812-1.208-.917-5.917-.777-8.164.236-3.809-.012-8.169-6.931-11.794 2.875 5.5.333 8.917-2.333 9.125-2.958.231-5.667-2.542-4.667-7.042-3.238 2.386-3.332 6.402-2.333 9 1.042 2.708-.042 4.958-2.583 5.208-2.84.28-4.418-3.041-2.963-8.333C2.52 10.965 1 14.805 1 19c0 9.389 7.611 17 17 17s17-7.611 17-17z"/><path fill="#FFCC4D" d="M28.394 23.999c.148 3.084-2.561 4.293-4.019 3.709-2.106-.843-1.541-2.291-2.083-5.291s-2.625-5.083-5.708-6c2.25 6.333-1.247 8.667-3.08 9.084-1.872.426-3.753-.001-3.968-4.007C7.352 23.668 6 26.676 6 30c0 .368.023.73.055 1.09C9.125 34.124 13.342 36 18 36s8.875-1.876 11.945-4.91c.032-.36.055-.722.055-1.09 0-2.187-.584-4.236-1.606-6.001z"/></svg>`;
     let sk = '';
     if (!showStreak) {}
@@ -7264,25 +7264,23 @@ window.AveragesHelp = {
       ${t.map((v, i) => `<rect class="gd-hit" data-gdwk="${i}" x="${X(i) - colW / 2}" y="0" width="${colW}" height="${GCH.h - GCH.b}"/>`).join('')}<rect class="gd-hit" data-gdwk="p" x="${px - colW / 2}" y="0" width="${colW / 2 + GCH.r}" height="${GCH.h - GCH.b}"/></svg>`;
   }
   function gdFit(enter) { const box = $('gdBox'); if (!box || !box.querySelector('svg')) return; const w = Math.round(box.clientWidth); if (w > 0 && Math.abs(w - GCH.w) > 1) { GCH.w = w; box.querySelector('svg').outerHTML = gdChartSVG(enter); } }
-  // the Projected tile: with grade odds (Averages Plus) it shows the likely range and opens the chance of each letter
-  let ODDS_OPEN = false;
+  // the Projected tile: with grade odds (Averages Plus), how sure the projection is shows in a bubble on hover, focus or tap
+  const gdConf = o => {
+    const L = letter(PROJ.predictedPct), mine = o.letters.find(([x]) => x === L), top = o.letters[0];
+    return mine ? `${mine[1]}% confident` : top ? `Most likely ${top[0]}, ${top[1]}%` : '';
+  };
   const gdProjTile = () => {
     if (ME.none) return '<div class="gd-tile" title="If your recent scores hold"><small>Projected</small><b class="g-na">N/A</b></div>';
-    const v = `<small>Projected</small><b>${letter(PROJ.predictedPct)} <span>${PROJ.predictedPct}%</span></b>`, o = ME.odds;
-    if (o) return `<button class="gd-tile gd-odds" data-odds aria-expanded="${ODDS_OPEN}" aria-controls="gdOdds" title="See the chance of each grade">${v}<em>Likely ${o.low === o.high ? o.low : `${o.low}–${o.high}`}%</em></button>`;
+    const v = `<small>Projected</small><b>${letter(PROJ.predictedPct)} <span>${PROJ.predictedPct}%</span></b>`, conf = ME.odds ? gdConf(ME.odds) : '';
+    if (conf) return `<div class="gd-tile gd-conf" tabindex="0" data-conf="${esc(conf)}">${v}<span class="sr">, ${esc(conf)}</span></div>`;
     return `<div class="gd-tile" title="If your recent scores hold">${v}${FSD.oddsPlus ? '<a class="gd-plus" href="#" data-go="/IS/settings?plan">See your odds with Plus</a>' : ''}</div>`;
   };
-  const gdOddsBox = () => {
-    const o = ME.odds; if (!o || !ODDS_OPEN) return '';
-    const fill = L => ({ A: 'var(--good)', B: '#1f6f8f', C: 'var(--warn)' })[L[0]] || 'var(--bad)';
-    return `<div class="gd-oddsbox" id="gdOdds"><p>If the rest of the term goes like your work so far, this class most likely ends between ${o.low}% and ${o.high}%.</p>`
-      + o.letters.slice(0, 4).map(([L, v]) => `<div class="gd-orow"><span>${L}</span><i><b style="width:${v}%;--fill:${fill(L)}"></b></i><span>${v}%</span></div>`).join('') + '</div>';
-  };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-odds]'); if (!b) return; ODDS_OPEN = !ODDS_OPEN; gdTop(false); const n = document.querySelector('[data-odds]'); if (n) n.focus(); });
+  // phones have no hover: a tap shows the bubble, a tap anywhere else hides it
+  document.addEventListener('click', e => { const t = e.target.closest('.gd-conf'); document.querySelectorAll('.gd-conf.show').forEach(x => { if (x !== t) x.classList.remove('show'); }); if (t) t.classList.toggle('show'); });
   function gdTop(enter) {
     const it = gdItems().filter(x => typeof x.got === 'number' && x.pts), got = it.reduce((a, x) => a + x.got, 0), of = it.reduce((a, x) => a + x.pts, 0);
     $('grdTop').innerHTML = `<div class="gd-card"><div class="gd-gr">${ME.none ? '<span class="l g-na">N/A</span><span class="p"><small>No grades yet</small></span>' : `<span class="l ${gcls(ME.pct)}">${letter(ME.pct)}</span><span class="p">${FSX.pf(ME.pct)}%<small>right now</small></span>`}</div>${gdDelta()}
-        <div class="gd-tiles">${gdProjTile()}<div class="gd-tile"><small>Points</small><b>${Math.round(got * 10) / 10}<span> / ${Math.round(of * 10) / 10}</span></b></div></div>${gdOddsBox()}</div>
+        <div class="gd-tiles">${gdProjTile()}<div class="gd-tile"><small>Points</small><b>${Math.round(got * 10) / 10}<span> / ${Math.round(of * 10) / 10}</span></b></div></div></div>
       <div class="gd-ch"><div class="gd-cht"><b>Your grade, after each assignment</b><button class="btn" data-whatif="${ME.id}">${ico('calc')}What-if</button></div><div class="gd-chartbox" id="gdBox">${gdChartSVG(enter)}<div class="gs-tip gd-tip" id="gdTip"></div></div></div>`;
     gdFit(enter);
   }
@@ -8134,8 +8132,9 @@ window.AveragesHelp = {
   renderFilters(); renderList();
   // links from other pages: ?a= (an assignment), ?update= (a course update), ?turnin=1
   { const qa = FSX.q.get('a'), qu = FSX.q.get('update');
-    if (qa && MATERIALS.some(m => m.id === qa) && !location.hash.startsWith('#grades')) agOpen(qa);
-    else if (qa && (location.hash.startsWith('#grades') || !MATERIALS.some(m => m.id === qa))) {
+    // a grade's link (the bell, a notification) asks for Grades: the assignment's own page opens when it has one
+    if (qa && MATERIALS.some(m => m.id === qa)) agOpen(qa);
+    else if (qa) {
       // graded work that has no page of its own here (a grade column, say): its row in Grades instead
       if (!location.hash.startsWith('#grades')) setHubTab('grades');
       setTimeout(() => { const r = $('grdWork').querySelector(`[data-gdopen="${CSS.escape(qa)}"]`); if (r) { r.scrollIntoView({ block: 'center' }); r.focus({ preventScroll: true }); } }, 200);

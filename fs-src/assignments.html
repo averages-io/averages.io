@@ -3029,12 +3029,16 @@
   @keyframes asLeave { to { opacity: 0; transform: translateX(12px); } }
 
   /* rail: the week at a glance, and each class */
-  .wk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0 4px 8px; }
+  .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0 4px 8px; }
   .wk-d { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; border-radius: 14px; background: var(--field); min-width: 0; }
   .wk-d small { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .wk-d b { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
   .wk-d.today { background: var(--ink); color: #ffffff; } .wk-d.today small { color: rgba(255, 255, 255, .7); }
-  .wk-d.past { opacity: .55; }
+  /* past days are dimmed piece by piece, not as a whole: fading the whole day also faded a dot's tip and let the days
+     after it paint over the tip */
+  .wk-d.past { background: color-mix(in srgb, var(--field) 55%, transparent); }
+  .wk-d.past > small, .wk-d.past > b, .wk-d.past > .wk-n, .wk-d.past .wk-dot > i { opacity: .55; }
+  .wk-d:has(.wk-dot:hover, .wk-dot:focus-visible) { position: relative; z-index: 31; }
   .wk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 8px; }
   .wk-dots i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
   /* each dot opens its assignment: a bigger target than it looks, and it grows when pointed at */
@@ -3055,7 +3059,7 @@
   .wk-dot i { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
   .wk-dot:hover i, .wk-dot:focus-visible i { transform: scale(1.6); }
   .wk-dot:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 1px; }
-  .wk-n { font-size: 11px; font-weight: 800; color: var(--muted); } .wk-d.today .wk-n { color: rgba(255, 255, 255, .7); }
+  .wk-n { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .wk-d.today .wk-n { color: rgba(255, 255, 255, .7); }
   .wk-note { margin: 0; padding: 0 8px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .ac-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 12px; text-align: left; color: var(--ink); transition: background-color .15s ease; }
   .ac-row:hover { background: var(--field); }
@@ -4219,12 +4223,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // ---------- Assignments ----------
   // Every class's assignments (averages-fs-data.js): what's due, what's missing, what's turned in and waiting, and
-  // what was graded in the last three weeks. Dates are days from today (0 is today); WEEK is this week, Monday to Friday.
-  const TODAY = 0, DAY0 = FSD.fmt.startOfDay(Date.now()), DOW = (new Date().getDay() + 6) % 7;   // DOW: 0 is Monday
-  const WEEK = (window.AvI18n && AvI18n.names() ? AvI18n.names().wd.slice(1, 6) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).map((d, i) => [d, i - DOW, new Date(DAY0 + (i - DOW) * 864e5).getDate()]);
-  const WEEK_END = Math.max(0, 4 - DOW), NEXT_END = 4 - DOW + 7;   // this Friday and next, as days from today
+  // what was graded in the last three weeks. Dates are days from today (0 is today); WEEK is this week's seven days,
+  // starting on the day picked in Settings > Appearance > Week starts on (Sunday or Monday)
+  const WS = FSX.weekStart(), TODAY = 0, DAY0 = FSD.fmt.startOfDay(Date.now()), DOW = (new Date().getDay() - WS + 7) % 7;   // DOW: 0 is the week's first day
+  const WD7 = window.AvI18n && AvI18n.names() ? AvI18n.names().wd : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WEEK = [0, 1, 2, 3, 4, 5, 6].map(i => [WD7[(WS + i) % 7], i - DOW, new Date(DAY0 + (i - DOW) * 864e5).getDate()]);
+  const WEEK_END = 6 - DOW, NEXT_END = WEEK_END + 7;   // the last day of this week and of next week, as days from today
   const inTerm = a => FSX.term.has(a.c, a.id, a.st === 'missing');   // the picked term's work (missing work from any term stays)
-  const ASG = FSD.ASG.filter(inTerm).map(a => Object.assign({}, a, { date: a.off, desc: '' }));
+  // Settings > Appearance > Hide locked assignments: locked work still to do stays off this page
+  const ASG = FSD.ASG.filter(a => inTerm(a) && !FSX.lockedHidden(a)).map(a => Object.assign({}, a, { date: a.off, desc: '' }));
   const KIND_L = { assignment: 'Assignment', test: 'Test' };
   const kindL = a => a.disc ? 'Discussion' : KIND_L[a.kind];
   const monthDay = d => FSD.fmt.shortDate(DAY0 + d * 864e5);
@@ -4327,7 +4334,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       $('asList').innerHTML = `<div class="as-none"><b>${what}</b>${AS.c ? `in ${esc(C[AS.c].name)}.` : AS.type === 'todo' || AS.type === 'missing' ? 'New assignments from your classes show up here.' : 'Try another filter.'}</div>`;
     } else {
       $('asList').innerHTML = GROUPS.map(([k, label]) => { const l = list.filter(a => bucket(a) === k).sort(k === 'graded' || k === 'turned' ? (x, y) => y.date - x.date : dueSort); if (!l.length) return '';
-        const sub = k === 'missing' ? 'Turn these in as soon as you can' : k === 'today' ? longDay(0) : k === 'week' ? 'Through ' + longDay(WEEK_END) : k === 'next' ? `${monthDay(NEXT_END - 4)} to ${monthDay(NEXT_END)}` : '';
+        const sub = k === 'missing' ? 'Turn these in as soon as you can' : k === 'today' ? longDay(0) : k === 'week' ? 'Through ' + longDay(WEEK_END) : k === 'next' ? `${monthDay(NEXT_END - 6)} to ${monthDay(NEXT_END)}` : '';
         return `<div class="as-grp"><div class="as-gh"><h3${k === 'missing' ? ' class="bad"' : ''}>${label}</h3><span>${l.length}${sub ? ' · ' + sub : ''}</span></div><div class="as-box">${l.map(rowHTML).join('')}</div></div>`; }).join('');
     }
     if (anim && !calm()) $('asList').querySelectorAll('.as-gh, .as-row, .as-none').forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i * 25, 300), easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
@@ -4370,13 +4377,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const miss = ASG.filter(a => a.st === 'missing').length, today = ASG.filter(a => a.st === 'due' && a.date === TODAY).length, week = ASG.filter(a => a.st === 'due' && a.date != null && a.date >= TODAY && a.date <= WEEK_END).length;
     const turned = ASG.filter(a => a.st === 'turned').length;
     const m = (icon, n, txt, cls = '') => `<span class="gm${cls}">${icon.startsWith('<') ? icon : ico(icon)}<span class="t"><b data-n="${n}" data-dp="0">${n}</b> ${txt}</span></span>`;
-    $('asMeta').innerHTML = (miss ? m('alert', miss, 'missing', ' bad') : '') + m('clock', today, 'due today') + m('cal', week, 'due by Friday') + m(OK_RING, turned, 'turned in');
+    $('asMeta').innerHTML = (miss ? m('alert', miss, 'missing', ' bad') : '') + m('clock', today, 'due today') + m('cal', week, 'due this week') + m(OK_RING, turned, 'turned in');
   }
   function asWeek() {
-    const due = ASG.filter(a => a.date != null && a.date >= WEEK[0][1] && a.date <= WEEK[4][1]);
+    const due = ASG.filter(a => a.date != null && a.date >= WEEK[0][1] && a.date <= WEEK[6][1]);
     $('asWeek').innerHTML = `<div class="wk">${WEEK.map(([d, n, dom]) => { const l = due.filter(a => a.date === n), open = l.filter(isTodo).length;
-      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}"><small>${n === TODAY ? 'Today' : d}</small><b>${dom}</b><span class="wk-dots">${l.map(a => `<button class="wk-dot" data-wkgo="${a.id}" style="--c:${C[a.c].color}" aria-label="Open ${esc(a.t)}, ${esc(C[a.c].name)}"><i></i><span class="wk-tip" aria-hidden="true"><span class="wk-tn">${esc(a.t)}</span><span class="wk-tc">${esc(C[a.c].name)}</span></span></button>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
-      + `<p class="wk-note">${ASG.filter(a => isTodo(a) && a.date != null && a.date <= WEEK_END).length} left to do by Friday.</p>`;
+      return `<div class="wk-d${n === TODAY ? ' today' : n < TODAY ? ' past' : ''}"><small>${d}</small><b>${dom}</b><span class="wk-dots">${l.map(a => `<button class="wk-dot" data-wkgo="${a.id}" style="--c:${C[a.c].color}" aria-label="Open ${esc(a.t)}, ${esc(C[a.c].name)}"><i></i><span class="wk-tip" aria-hidden="true"><span class="wk-tn">${esc(a.t)}</span><span class="wk-tc">${esc(C[a.c].name)}</span></span></button>`).join('')}</span><span class="wk-n">${l.length ? (open ? `${open} to do` : 'Done') : 'Free'}</span></div>`; }).join('')}</div>`
+      + `<p class="wk-note">${ASG.filter(a => isTodo(a) && a.date != null && a.date <= WEEK_END).length} left to do this week.</p>`;
   }
   function asByCls() {
     $('asByCls').innerHTML = CLASSES.map(c => { const l = ASG.filter(a => a.c === c.id), todo = l.filter(isTodo).length, miss = l.filter(a => a.st === 'missing').length, next = l.filter(a => a.st === 'due').sort(dueSort)[0];
@@ -4390,7 +4397,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   addEventListener('fs:fresh', () => {
     FSX.freshClasses(C);
     const had = Object.fromEntries(ASG.map(a => [a.id, a]));
-    ASG.length = 0; FSD.ASG.filter(inTerm).forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
+    ASG.length = 0; FSD.ASG.filter(a => inTerm(a) && !FSX.lockedHidden(a)).forEach(a => ASG.push(Object.assign({}, a, { date: a.off, desc: (had[a.id] && had[a.id].desc) || '' })));
     asRender(false);
   });
   // looked at on another device (or tab): its New goes here too

@@ -197,7 +197,8 @@
             mark: String(r.letter || '').slice(0, 2) || initial(c ? c.name : 'G'), color: (c && c.color) || '#6b6d82',
             title: r.title || 'Assignment', sub: c ? c.name : '', when: r.when, label: 'Grade',
             score: pct || r.letter || '',
-            href: '/gradebook?' + courseQ(r.courseId),
+            // the graded assignment itself (its page finds the class from the id); the class gradebook if there's no id
+            href: /^\d{1,24}$/.test(raw) ? '/assignment?id=' + raw : '/gradebook?' + courseQ(r.courseId),
           };
         }),
       });
