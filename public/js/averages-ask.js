@@ -6,6 +6,14 @@
 //   2. an "Ask A.I." page (the sidebar link, or the window's expand button),
 //   3. the "Ask A.I." row in search anything (public/js/averages-ai.js draws it, this opens it).
 // Nothing is kept: closing the window or leaving the page clears the chat. Free students see none of it.
+// Except with "Chat history and on-device prep" on (Settings > A.I. Models > Ask A.I.), which only works in the Averages app
+// installed on a computer (window.AVI, averages-install.js):
+//   - chat history: each chat is saved in this browser only (IndexedDB "averages_ask_history"), filed by student, until
+//     it's deleted. Nothing about it goes to our servers. Signing out deletes it (fs-src/signin.html), and so does
+//     another student signing in on this computer, turning the setting off, or Incognito.
+//   - on-device prep: when A.I. search is already running on this device (averages-ai.js), it looks a question up
+//     the way search anything does, and the items it finds go with the question (`rows`). The API checks each one
+//     against the student's Schoology data and writes the answer from them, skipping its own lookup: fewer neurons.
 // On when: the `ai-ask` switch is on, the account has Plus, it isn't Incognito, and it was authorized in Settings > A.I. Models.
 // Incognito (under 13, or picked in Settings): never on, and its choice is deleted from our servers, since Incognito stores nothing.
 // Kept by the API (GET/PUT /ai/perms: each question's pass is for only these), with a copy on this device and in the account's
@@ -54,6 +62,9 @@
   var I_X = ic('<path d="M6 6l12 12M18 6 6 18"/>', 2);
   var I_SEND = ic('<path d="M12 19V5M5 12l7-7 7 7"/>', 2.2);
   var I_OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4);
+  var I_HIST = ic('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/>');
+  var I_EDIT = ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>');
+  var I_DEL = ic('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>');
   var I_COPY = ic('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/>', 2);
 
   var CSS = [
@@ -190,6 +201,33 @@
     '.ask-pg .ask-f,.ask-pg .ask-note{width:min(760px,calc(100% - 32px));margin-left:auto;margin-right:auto;box-sizing:border-box}',
     '.ask-pg .ask-bar{padding:10px 16px 0}',
     '#side .nav a#sideAsk[hidden]{display:none}',
+    // chat history: the list takes the chat's place in the window and the page
+    '.ask-ib[hidden]{display:none}.ask-ib[aria-pressed=true]{background:var(--inner);color:var(--ink)}',
+    '.hist-open > .ask-log,.hist-open > .ask-f,.hist-open > .ask-note{display:none}',
+    '.ask-hist{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:4px 12px 10px}',
+    '.ask-pg .ask-hist{width:min(760px,calc(100% - 32px));margin:0 auto;box-sizing:border-box;padding-top:16px}',
+    '.ask-hist[hidden]{display:none}',
+    '.ask-hs{display:flex;gap:8px;align-items:center;flex:none}',
+    '.ask-hs input{flex:1;min-width:0;height:34px;border:0;border-radius:10px;background:var(--inner);color:var(--ink);padding:0 12px;font:inherit;font-size:13.5px;font-weight:600}',
+    '.ask-hs input:focus-visible{outline:2px solid var(--accent);outline-offset:0}',
+    '.ask-hb{flex:none;height:34px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
+    '.ask-hb:hover{background:var(--inner);color:var(--ink)}.ask-hb.dng{color:#d33a3f}.ask-hb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
+    '.ask-hl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;overscroll-behavior:contain}',
+    '.ask-hg{font-size:12px;font-weight:800;color:var(--muted);margin:10px 6px 2px}.ask-hg:first-child{margin-top:2px}',
+    '.ask-hr{display:flex;align-items:center;gap:2px;border-radius:10px;padding-right:4px}',
+    '.ask-hr:hover,.ask-hr:focus-within{background:var(--inner)}',
+    '.ask-ho{flex:1;min-width:0;display:grid;gap:1px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;cursor:pointer;border-radius:10px}',
+    '.ask-ho:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}',
+    '.ask-ho b{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ask-ho small{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ask-hr.cur .ask-ho b{color:var(--accent)}',
+    '.ask-hr .ask-ib{width:28px;height:28px;opacity:0}.ask-hr:hover .ask-ib,.ask-hr:focus-within .ask-ib{opacity:1}',
+    '@media (hover:none){.ask-hr .ask-ib{opacity:1}}',
+    '.ask-hr input{flex:1;min-width:0;height:32px;margin:4px;border:0;border-radius:8px;background:var(--sheet);color:var(--ink);padding:0 10px;font:inherit;font-size:13.5px;font-weight:700;box-shadow:inset 0 0 0 2px var(--accent)}',
+    '.ask-hq{flex:1;min-width:0;padding:8px 10px;font-size:13px;font-weight:800;color:var(--ink)}',
+    '.ask-he{margin:auto;text-align:center;color:var(--muted);font-size:13.5px;font-weight:700;padding:20px}',
+    '.ask-hn{flex:none;margin:0;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}',
+    '.ask-old{align-self:center;margin:0;padding:6px 12px;border-radius:999px;background:var(--inner);font-size:12.5px;font-weight:700;color:var(--muted);text-align:center}',
   ].join('');
 
   // ---------- today's allowance, in neurons (Workers AI's unit), as the last answer reported it ----------
@@ -263,6 +301,151 @@
   function usageToday() {
     try { var d = JSON.parse(LS.get('averages_ask_day') || 'null'); if (d && d.day === new Date().toISOString().slice(0, 10) && d.who === who()) return d; } catch (e) { /* none */ }
     return null;
+  }
+
+  // ---------- chat history and on-device prep: one setting, in the Averages app on a computer only ----------
+  var LABS_KEY = 'averages_ask_labs';
+  /** Running as the Averages app installed on a computer (not a browser tab, not a phone). */
+  function webApp() { try { return !!(window.AVI && window.AVI.installed && window.AVI.installed()); } catch (e) { return false; } }
+  function labsWanted() { return LS.get(LABS_KEY) === '1'; }
+  /** Both on: the setting, the app, and Ask A.I. itself (Plus, authorized, not Incognito). */
+  function labsOn() { return labsWanted() && webApp() && on(); }
+
+  // Saved chats: this browser's IndexedDB only, one record a chat, filed by the student's Schoology id
+  var HDB = 'averages_ask_history', hdbP = null;
+  function hdb() {
+    if (hdbP) return hdbP;
+    hdbP = new Promise(function (yes, no) {
+      if (!window.indexedDB) { no(new Error('no_storage')); return; }
+      var r;
+      try { r = indexedDB.open(HDB, 1); } catch (e) { no(e); return; }
+      r.onupgradeneeded = function () { var st = r.result.createObjectStore('chats', { keyPath: 'id' }); st.createIndex('uid', 'uid'); };
+      // sign-out deletes the database: this page lets go of it at once, so the delete isn't held up
+      r.onsuccess = function () { var d = r.result; d.onversionchange = function () { d.close(); hdbP = null; }; yes(d); };
+      r.onerror = function () { no(r.error || new Error('open_failed')); };
+      r.onblocked = function () { no(new Error('blocked')); };
+    });
+    hdbP.catch(function () { hdbP = null; });
+    return hdbP;
+  }
+  function hTx(mode, fn) {
+    return hdb().then(function (d) {
+      return new Promise(function (yes, no) {
+        var tx = d.transaction('chats', mode), st = tx.objectStore('chats'), out = { v: undefined };
+        fn(st, out);
+        tx.oncomplete = function () { yes(out.v); };
+        tx.onerror = tx.onabort = function () { no(tx.error || new Error('tx_failed')); };
+      });
+    });
+  }
+  // every one of this student's chats (or everyone's, for the clean-up), newest first
+  function hEach(st, uid, each) {
+    var rq = uid ? st.index('uid').openCursor(IDBKeyRange.only(uid)) : st.openCursor();
+    rq.onsuccess = function () { var c = rq.result; if (c) { each(c); c.continue(); } };
+  }
+  var H = {
+    all: function () {
+      var me = who(); if (!me) return Promise.resolve([]);
+      return hTx('readonly', function (st, out) { out.v = []; hEach(st, me, function (c) { out.v.push(c.value); }); })
+        .then(function (l) { return (l || []).sort(function (a, b) { return (b.up || 0) - (a.up || 0); }); });
+    },
+    get: function (id) {
+      var me = who();
+      return hTx('readonly', function (st, out) { var rq = st.get(id); rq.onsuccess = function () { out.v = rq.result && rq.result.uid === me ? rq.result : null; }; });
+    },
+    put: function (c) { return hTx('readwrite', function (st) { st.put(c); }); },
+    del: function (id) { var me = who(); return hTx('readwrite', function (st) { var rq = st.get(id); rq.onsuccess = function () { if (rq.result && rq.result.uid === me) st.delete(id); }; }); },
+    /** This student's chats, all gone. */
+    clear: function () { var me = who(); if (!me) return Promise.resolve(); return hTx('readwrite', function (st) { hEach(st, me, function (c) { c.delete(); }); }); },
+    /** Chats of anyone but the student signed in now (another student used this computer before): deleted. */
+    purgeOthers: function () {
+      var me = who(); if (!me || !window.indexedDB) return Promise.resolve(0);
+      return hTx('readwrite', function (st, out) { out.v = 0; hEach(st, '', function (c) { if (c.value.uid !== me) { c.delete(); out.v++; } }); });
+    },
+    /** The whole database (Incognito: nothing is kept). */
+    drop: function () { hdbP = null; try { if (window.indexedDB) indexedDB.deleteDatabase(HDB); } catch (e) { /* storage off */ } return Promise.resolve(); },
+  };
+  // a saved answer: what it said and linked to, nothing it read (the steps, with their Schoology replies, aren't kept)
+  function slimRef(r) { r = r || {}; var o = { title: String(r.title || '').slice(0, 300), href: String(r.href || '').slice(0, 600), sub: String(r.sub || '').slice(0, 300), kind: String(r.kind || '').slice(0, 30) }; if (r.type) o.type = String(r.type).slice(0, 30); return o; }
+  function slim(res) {
+    return {
+      parts: (res.parts || []).slice(0, 80).map(function (p) { var o = { text: String(p.text || '').slice(0, 4000), sources: (p.sources || []).slice(0, 8).map(slimRef) }; if (p.item) o.item = true; return o; }),
+      refs: (res.refs || []).slice(0, 40).map(slimRef),
+      neurons: res.neurons ? { question: Number(res.neurons.question) || 0, unlimited: !!res.neurons.unlimited } : null,
+    };
+  }
+  var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function clock(at) { try { return new Date(at).toLocaleTimeString(window.AvI18n ? window.AvI18n.locale : 'en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+  function dayLabel(at) { var d = new Date(at), n = new Date(); return MON3[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== n.getFullYear() ? ', ' + d.getFullYear() : ''); }
+  function sod(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  /** Today, Yesterday, Previous 7 days, Previous 30 days, then by month. */
+  function groupOf(at) {
+    var t0 = sod(Date.now()), d = sod(at), days = Math.round((t0 - d) / 864e5);
+    if (days <= 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return 'Previous 7 days';
+    if (days < 30) return 'Previous 30 days';
+    var x = new Date(at); return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : '');
+  }
+  function titleOf(q) { var s = String(q || '').replace(/\s+/g, ' ').trim(); return s.length > 70 ? s.slice(0, 67).replace(/\s+\S*$/, '') + '…' : s; }
+
+  // On-device prep: what A.I. search finds for the question, as rows ("Quiz 1 · Algebra 2A · Due Fri")
+  var PREP_MS = 3000;
+  // the searches whose finds are things the API can check (classes and assignments) and the box each needs
+  var PREP_TOOLS = { find_work: 'assignments', find_grades: 'courses' };
+  // a follow-up ("and in bio?", "the first one") needs the chat before it, which the on-device search doesn't see
+  function followUpish(q) { var x = String(q || '').trim(); return x.split(/\s+/).length <= 3 || /\b(it|its|it's|that|this|those|these|them|they|the (?:first|last|other|next|second|third) one|what about|how about|and|also|instead)\b/i.test(x); }
+  function className(id) { var C = (window.FSD && window.FSD.C) || {}, c = C[id]; return c ? String(c.origName || c.name || '') : ''; }
+  function shownName(id) { var C = (window.FSD && window.FSD.C) || {}, c = C[id]; return c ? String(c.name || '') : ''; }
+  /** The items in A.I. search's result rows, as the API knows them: Schoology's own class names, not ones renamed here. */
+  // grades: without "Read your grades" ticked, only each item's title and class go (no scores, no letter grades)
+  function prepRows(html, grades) {
+    var box = document.createElement('div'), out = [];
+    box.innerHTML = (html || []).join('');
+    [].forEach.call(box.querySelectorAll('.av-ai-r'), function (b) {
+      var go = String(b.getAttribute('data-go') || ''), cm = /[?&]course=([^&#]+)/.exec(go), am = /[?&]a=([^&#]+)/.exec(go);
+      var title = ((b.querySelector('b') || {}).textContent || '').trim(), sub = ((b.querySelector('small') || {}).textContent || '').trim();
+      if (!title) return;
+      var id = cm ? decodeURIComponent(cm[1]) : '', cls = id ? className(id) : '', shownAs = id ? shownName(id) : '';
+      // the line under it starts with the class as it's shown here: said once, by its Schoology name
+      if (shownAs && sub.indexOf(shownAs) === 0) sub = sub.slice(shownAs.length).replace(/^\s*·\s*/, '');
+      if (!grades) sub = '';
+      // a class's own row (its grade): its Schoology name; an assignment's: its title, then its class
+      var row = cm && !am && /course-hub/.test(go) && cls ? cls + (sub ? ' · ' + sub : '') : title + (cls ? ' · ' + cls : '') + (sub ? ' · ' + sub : '');
+      out.push(row.slice(0, 590));
+    });
+    return out;
+  }
+  function callLine(c) {
+    var a = c.args || {};
+    return c.name + Object.keys(a).filter(function (k) { return a[k] !== '' && a[k] != null && a[k] !== 'any'; }).map(function (k) { return ' ' + k + '=' + JSON.stringify(a[k]); }).join('');
+  }
+  /** The rows for a question, or null when it goes to the server as before. Never waits more than PREP_MS. */
+  function prep(text, hist, boxes) {
+    if (!labsOn() || !window.AvAI || typeof window.AvAI.loaded !== 'function' || !window.AvAI.loaded()) return Promise.resolve(null);
+    if ((hist && hist.length && followUpish(text)) || boxes.indexOf('courses') < 0) return Promise.resolve(null);
+    var timer, t0 = Date.now();
+    var late = new Promise(function (yes) { timer = setTimeout(function () { yes(null); }, PREP_MS); });
+    var work = Promise.resolve().then(function () { return window.AvAI.ask(text); }).then(function (r) {
+      if (!r || r.kind !== 'call') return null;
+      var calls = r.calls && r.calls.length ? r.calls : [{ name: r.name, args: r.args }];
+      if (calls.length !== 1) return null;   // two questions in one: the server's lookups handle that
+      var c = calls[0], a = c.args || {}, need = PREP_TOOLS[c.name];
+      if (!need || boxes.indexOf(need) < 0) return null;
+      // grades need the grades box, and the GPA is worked out by the server's lookup
+      if (c.name === 'find_grades' && (boxes.indexOf('grades') < 0 || String(a.show || '').toLowerCase() === 'gpa')) return null;
+      var out = window.AvAI.run(c, text);
+      if (!out || out.go || out.words != null) return null;
+      var rows = prepRows(out.rows, boxes.indexOf('grades') >= 0).slice(0, 20);
+      if (!rows.length) return null;
+      var titles = rows.slice(0, 5).map(function (x) { return x.split(' · ')[0]; });
+      return { rows: rows, step: { title: 'Searched on this device', run: '', out: [
+        'A.I. search on this device: ' + callLine(c) + ' (' + Math.max(1, Date.now() - t0) + ' ms)',
+        'Found ' + rows.length + (rows.length === 1 ? ' item' : ' items') + ': ' + titles.join(', ') + (rows.length > 5 ? ', …' : ''),
+        'They went with your question, so Ask A.I. didn\'t look them up again. Each one is checked against your Schoology data first.',
+      ] } };
+    }).catch(function () { return null; });
+    return Promise.race([work, late]).then(function (x) { clearTimeout(timer); return x; });
   }
 
   // ---------- one conversation (the window and the page each have one) ----------
@@ -439,12 +622,45 @@
     var status = function (x) { if (onStatus) onStatus(x); };
     var log = root.querySelector('.ask-log'), form = root.querySelector('.ask-f'), q = root.querySelector('.ask-q'), send = root.querySelector('.ask-s');
     var EMPTY = log.innerHTML, busy = false, gen = 0, turns = [];
+    // chat history (labsOn): which saved chat this is (its id comes with its first answer) and its saves, one at a
+    // time. One object, so it moves with the conversation from the window to the page, like `turns`.
+    var meta = { id: null, title: '', q: Promise.resolve() };
     function fit() { q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; send.classList.toggle('has', !!q.value.trim()); }
     function down() { log.scrollTop = log.scrollHeight; }
-    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; gen++; turns = []; status(null); }
+    function reset() { log.innerHTML = EMPTY; q.value = ''; fit(); busy = false; gen++; turns = []; meta = { id: null, title: '', q: Promise.resolve() }; status(null); }
     // the window's conversation, moved to the page when it is opened from there
-    function take() { if (log.querySelector('.ask-em')) return null; var n = [].slice.call(log.childNodes); return { nodes: n, busy: busy, turns: turns }; }
-    function adopt(c) { if (!c) return; log.innerHTML = ''; c.nodes.forEach(function (x) { log.appendChild(x); }); turns = c.turns || []; down(); }
+    function take() { if (log.querySelector('.ask-em')) return null; var n = [].slice.call(log.childNodes); return { nodes: n, busy: busy, turns: turns, meta: meta }; }
+    function adopt(c) { if (!c) return; log.innerHTML = ''; c.nodes.forEach(function (x) { log.appendChild(x); }); turns = c.turns || []; meta = c.meta || { id: null, title: '', q: Promise.resolve() }; down(); }
+    /** A saved chat, back on screen as it was: ask more and it carries on (its last 4 turns go with the next question). */
+    function open(c) {
+      gen++; busy = false; status(null);
+      log.innerHTML = '';
+      var note = document.createElement('p'); note.className = 'ask-old'; note.textContent = t('Saved chat from') + ' ' + dayLabel(c.at) + '. ' + t('Grades and due dates may have changed since.'); log.appendChild(note);
+      (c.turns || []).forEach(function (tn) {
+        var u = document.createElement('div'); u.className = 'ask-u'; u.textContent = tn.q; u.setAttribute('data-no-t', ''); log.appendChild(u);
+        var a = document.createElement('div'); a.className = 'ask-a'; log.appendChild(a);
+        var st = document.createElement('div'); st.className = 'ask-st'; a.appendChild(st);
+        if (tn.res && tn.res.parts) paint(a, st, tn.res, tn.secs || 1, tn.at || c.at, true);
+      });
+      turns = (c.turns || []).slice(-4).map(function (tn) { return { q: tn.q, a: ((tn.res && tn.res.parts) || []).map(function (x) { return x.text; }).join('\n').slice(0, 1900) }; });
+      meta = { id: c.id, title: c.title, q: Promise.resolve() };
+      down();
+    }
+    /** After an answer: saved to this chat's record (made with its first answer), when chat history is on. */
+    function keep(m, text, res, secs) {
+      var me = who();
+      if (!labsOn() || !me) return;
+      LS.set('averages_ask_hist', '1');   // there may be saved chats here: each page checks they're this student's
+      if (!m.id) { m.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); m.title = titleOf(text); }
+      var turn = { q: text.slice(0, 2000), at: Date.now(), secs: secs, res: slim(res) };
+      m.q = m.q.then(function () { return H.get(m.id); }).then(function (c) {
+        if (!c) c = { id: m.id, uid: me, title: m.title, at: turn.at, turns: [] };
+        c.turns.push(turn);
+        if (c.turns.length > 200) c.turns = c.turns.slice(-200);
+        c.up = turn.at;
+        return H.put(c);
+      }).then(function () { window.dispatchEvent(new CustomEvent('askai:history')); }, function () { /* not saved (storage full or off): the chat itself still works */ });
+    }
     // the steps open and close; each step opens to what it ran
     log.addEventListener('click', function (e) {
       var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
@@ -460,10 +676,58 @@
       }
       var all = e.target.closest('.ask-all'); if (all) { all.parentNode.querySelectorAll('.ask-card[hidden]').forEach(function (x) { x.hidden = false; }); all.remove(); }
     });
+    // an answer as it's shown: the steps (or when it was saved), the text, its sources and the line under it
+    function paint(a, st, res, secs, at, old) {
+      // the steps the API reported, exactly; an API that reports none shows none
+      // (only the ones with something to open: the model's thinking was shown while it happened)
+      var steps = (res.steps || []).filter(shown);
+      if (old) st.innerHTML = '<div class="ask-sh" style="cursor:default"><span>' + esc(t('Saved') + ' ' + dayLabel(at) + ' · ' + clock(at)) + '</span></div>';
+      else if (steps.length) {
+        st.innerHTML = stepsHtml(steps, false);
+        st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
+      } else st.innerHTML = '<div class="ask-sh" style="cursor:default"><span>' + esc(t('Answered in') + ' ' + secs + 's') + '</span></div>';
+      var refs = (res.refs || []).filter(function (r) { return okHref(r.href); });
+      var body = document.createElement('div'); body.className = 'ask-body'; body.style.cssText = 'display:grid;gap:8px';
+      var cited = [];
+      res.parts.forEach(function (pt) {
+        var src = (pt.sources || []).filter(function (x) { return x.kind === 'example' || okHref(x.href); });   // an example has no link
+        if (pt.item && src[0]) { body.insertAdjacentHTML('beforeend', card(src[0], 'ask-li')); return; }
+        var el = document.createElement('p');
+        if (/:$/.test(pt.text) && !src.length && /\(\d+\):$/.test(pt.text)) el.className = 'ask-hd';
+        else if (/^and \d+ more$/.test(pt.text)) el.className = 'ask-more';
+        // the model writes in the student's language already; our list headings ("Assignments due this week (3):") are translated like the rest of the app
+        if (!el.className) el.setAttribute('data-no-t', '');
+        el.innerHTML = bold(linkify(pt.text, src.concat(refs)));   // its own sources first ("Ask A.I. settings" when a box is off)
+        body.appendChild(el);
+        src.forEach(function (x) { if (!cited.some(function (c) { return c.href === x.href && c.title === x.title; })) cited.push(x); });
+      });
+      a.appendChild(body);
+      // sources: what the answer's own words came from (the list lines are their own links)
+      if (cited.length) {
+        var box = document.createElement('div'); box.className = 'ask-srcs';
+        box.innerHTML = '<div class="ask-srch">' + esc(t('Sources')) + '</div><div class="ask-cards">' + cited.map(function (r, i) { return card(r, 'ask-card').replace('<a ', i >= 4 ? '<a hidden ' : '<a '); }).join('') + '</div>' +
+          (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
+        a.appendChild(box);
+      }
+      // under the answer, shown on hover: copy it, the neurons it used and today's share of the allowance (the tokens on
+      // hover), and when. An older API without neurons shows the tokens, as before.
+      var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, nr = res.neurons;
+      var tokTip = u ? Number(u.tokensIn || 0).toLocaleString() + ' ' + t('in') + ' · ' + Number(u.tokensOut || 0).toLocaleString() + ' ' + t('out') + ' · ' + u.calls + ' ' + t(u.calls === 1 ? 'model call' : 'model calls') : '';
+      if (nr && !old) saveDay(nr);
+      var ft = document.createElement('div'); ft.className = 'ask-ft';
+      ft.innerHTML = '<button type="button" class="ask-cp" aria-label="' + esc(t('Copy')) + '" title="' + esc(t('Copy')) + '">' + I_COPY + '</button>' +
+        (nr && nr.unlimited ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + t('No daily limit')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + t('no daily limit')) + '</span>'
+          : nr && old ? '<span>' + esc(fmtN(nr.question) + ' ' + t('neurons')) + '</span>'
+          : nr ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + Number(nr.left).toLocaleString() + ' ' + t('neurons left today')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + nr.pct + '% ' + t('of today\'s used')) + '</span>'
+          : used ? '<span title="' + esc(tokTip) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
+        '<span class="ask-ago">' + esc(ago(at)) + '</span>';
+      a.appendChild(ft);
+      a.addEventListener('mouseenter', function () { ft.querySelector('.ask-ago').textContent = ago(at); });
+    }
     function ask(text) {
       text = String(text || '').trim();
       if (!text || busy) return;
-      busy = true; var mine = gen, myTurns = turns;
+      busy = true; var mine = gen, myTurns = turns, myMeta = meta;
       var em = log.querySelector('.ask-em'); if (em) em.remove();
       var u = document.createElement('div'); u.className = 'ask-u'; u.textContent = text; u.setAttribute('data-no-t', ''); log.appendChild(u);
       var a = document.createElement('div'); a.className = 'ask-a'; log.appendChild(a);
@@ -497,53 +761,12 @@
           var p = document.createElement('p'); p.className = 'ask-err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable) + (res.error ? ' (' + res.error + ')' : ''); a.appendChild(p);
           down(); return;
         }
-        // the steps the API reported, exactly; an API that reports none shows none
-        // (only the ones with something to open: the model's thinking was shown while it happened)
-        var steps = (res.steps || []).filter(shown);
-        if (steps.length) {
-          st.innerHTML = stepsHtml(steps, false);
-          st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
-        } else st.innerHTML = '<div class="ask-sh" style="cursor:default"><span>' + esc(t('Answered in') + ' ' + secs + 's') + '</span></div>';
-        var refs = (res.refs || []).filter(function (r) { return okHref(r.href); });
-        var body = document.createElement('div'); body.className = 'ask-body'; body.style.cssText = 'display:grid;gap:8px';
-        var cited = [];
-        res.parts.forEach(function (pt) {
-          var src = (pt.sources || []).filter(function (x) { return x.kind === 'example' || okHref(x.href); });   // an example has no link
-          if (pt.item && src[0]) { body.insertAdjacentHTML('beforeend', card(src[0], 'ask-li')); return; }
-          var el = document.createElement('p');
-          if (/:$/.test(pt.text) && !src.length && /\(\d+\):$/.test(pt.text)) el.className = 'ask-hd';
-          else if (/^and \d+ more$/.test(pt.text)) el.className = 'ask-more';
-          // the model writes in the student's language already; our list headings ("Assignments due this week (3):") are translated like the rest of the app
-          if (!el.className) el.setAttribute('data-no-t', '');
-          el.innerHTML = bold(linkify(pt.text, src.concat(refs)));   // its own sources first ("Ask A.I. settings" when a box is off)
-          body.appendChild(el);
-          src.forEach(function (x) { if (!cited.some(function (c) { return c.href === x.href && c.title === x.title; })) cited.push(x); });
-        });
-        a.appendChild(body);
-        // sources: what the answer's own words came from (the list lines are their own links)
-        if (cited.length) {
-          var box = document.createElement('div'); box.className = 'ask-srcs';
-          box.innerHTML = '<div class="ask-srch">' + esc(t('Sources')) + '</div><div class="ask-cards">' + cited.map(function (r, i) { return card(r, 'ask-card').replace('<a ', i >= 4 ? '<a hidden ' : '<a '); }).join('') + '</div>' +
-            (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
-          a.appendChild(box);
-        }
-        // under the answer, shown on hover: copy it, the neurons it used and today's share of the allowance (the tokens on
-        // hover), and when. An older API without neurons shows the tokens, as before.
-        var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, at = Date.now(), nr = res.neurons;
-        var tokTip = u ? Number(u.tokensIn || 0).toLocaleString() + ' ' + t('in') + ' · ' + Number(u.tokensOut || 0).toLocaleString() + ' ' + t('out') + ' · ' + u.calls + ' ' + t(u.calls === 1 ? 'model call' : 'model calls') : '';
-        if (nr) saveDay(nr);
-        var ft = document.createElement('div'); ft.className = 'ask-ft';
-        ft.innerHTML = '<button type="button" class="ask-cp" aria-label="' + esc(t('Copy')) + '" title="' + esc(t('Copy')) + '">' + I_COPY + '</button>' +
-          (nr && nr.unlimited ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + t('No daily limit')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + t('no daily limit')) + '</span>'
-            : nr ? '<span title="' + esc((tokTip ? tokTip + ' · ' : '') + Number(nr.left).toLocaleString() + ' ' + t('neurons left today')) + '">' + esc(fmtN(nr.question) + ' ' + t('neurons') + ' · ' + nr.pct + '% ' + t('of today\'s used')) + '</span>'
-            : used ? '<span title="' + esc(tokTip) + '">' + esc(used.toLocaleString() + ' ' + t('tokens')) + '</span>' : '') +
-          '<span class="ask-ago">' + esc(ago(at)) + '</span>';
-        a.appendChild(ft);
-        a.addEventListener('mouseenter', function () { ft.querySelector('.ask-ago').textContent = ago(at); });
+        paint(a, st, res, secs, Date.now(), false);
         // kept in this chat only, so a follow-up ("and in Biology?") knows what came before
         // (into this chat's own list, even if it moved from the window to the page meanwhile)
         myTurns.push({ q: text, a: res.parts.map(function (x) { return x.text; }).join('\n').slice(0, 1900) });
         while (myTurns.length > 4) myTurns.shift();
+        keep(myMeta, text, res, secs);
         down();
       }
       status('Thinking');
@@ -552,8 +775,10 @@
         if (!list || list.indexOf('calendar') < 0) return undefined;
         try { var d = JSON.parse(LS.get('averages_calendar_dates') || '[]'); return Array.isArray(d) ? d.slice(-600).map(function (x) { return x && { t: x.t, kind: x.kind, date: x.date, desc: x.desc || '' }; }).filter(Boolean) : undefined; } catch (e) { return undefined; }
       };
-      var post = function (list) {
-        return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify({ question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4), calendarDates: schoolDates(list) }) })
+      var post = function (list, rows) {
+        var b = { question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4), calendarDates: schoolDates(list) };
+        if (rows && rows.length) b.rows = rows;   // on-device prep: the items A.I. search found here
+        return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify(b) })
           .then(function (r) {
             // streamed (one JSON line per event, then the answer); an API that answers once is read as before
             if (r.ok && /x-ndjson/.test(r.headers.get('content-type') || '') && r.body && r.body.getReader) return lines(r, event);
@@ -563,21 +788,112 @@
       };
       // (not `mine`: that's this question's chat, which finish() checks before taking the next question)
       var boxes = perms();
-      post(boxes).then(function (res) {
-        // an API from before the Drafts box (Dec 2026) refuses the word: asked again without it, once
-        if (res && res.error === 'invalid_body' && boxes.indexOf('drafts') >= 0) return post(boxes.filter(function (p) { return p !== 'drafts'; }));
-        return res;
+      // on-device prep (chat history and on-device prep on, A.I. search running here): A.I. search looks the question up
+      // first, and what it finds goes with it. Anything else, or nothing found in time, goes as before.
+      var canPrep = labsOn() && window.AvAI && typeof window.AvAI.loaded === 'function' && window.AvAI.loaded();
+      if (canPrep) event({ status: 'Searching on this device' });
+      (canPrep ? prep(text, myTurns, boxes) : Promise.resolve(null)).then(function (pr) {
+        if (pr) event({ step: pr.step });
+        var rows = pr ? pr.rows : [];
+        if (pr) event({ status: 'Thinking' });
+        return post(boxes, rows).then(function (res) {
+          // an API from before the Drafts box (Dec 2026) refuses the word: asked again without it, once
+          if (res && res.error === 'invalid_body' && boxes.indexOf('drafts') >= 0) return post(boxes.filter(function (p) { return p !== 'drafts'; }), rows);
+          // the items from this device didn't work out: asked again the usual way, once
+          if (rows.length && res && (res.error === 'ask_unavailable' || res.error === 'invalid_body')) { pr = null; return post(boxes, []); }
+          return res;
+        }).then(function (res) {
+          // the device's own step first, with the API's after it
+          if (pr && res && res.parts) res.steps = [pr.step].concat(res.steps || []);
+          return res;
+        });
       }).then(finish);
     }
     form.addEventListener('submit', function (e) { e.preventDefault(); var v = q.value; q.value = ''; fit(); ask(v); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     q.addEventListener('input', fit);
-    return { ask: ask, reset: reset, take: take, adopt: adopt, focus: function () { q.focus(); } };
+    return { ask: ask, reset: reset, take: take, adopt: adopt, open: open, id: function () { return meta.id; }, focus: function () { q.focus(); } };
+  }
+  /** The saved chats of a window or the page: open one, rename, delete one or all, search them. */
+  function History(root, chat) {
+    var panel = root.querySelector('.ask-hist'), list = panel.querySelector('.ask-hl'), find = panel.querySelector('.ask-hs input');
+    var allBtn = panel.querySelector('[data-h="all"]'), hb = root.querySelector('[data-a="hist"]');
+    var items = [], sure = false, failed = false;
+    function isOpen() { return root.classList.contains('hist-open'); }
+    function close(focus) {
+      if (!isOpen()) return;
+      root.classList.remove('hist-open'); panel.hidden = true; hb.setAttribute('aria-pressed', 'false'); sure = false;
+      if (focus) chat.focus();
+    }
+    function open() {
+      root.classList.add('hist-open'); panel.hidden = false; hb.setAttribute('aria-pressed', 'true'); find.value = ''; sure = false;
+      load().then(function () { if (isOpen()) find.focus(); });
+    }
+    function load() { return H.all().then(function (l) { items = l; failed = false; draw(); }, function () { items = []; failed = true; draw(); }); }
+    var inText = function (c) {
+      return (String(c.title || '') + '\n' + (c.turns || []).map(function (tn) { return tn.q + '\n' + ((tn.res && tn.res.parts) || []).map(function (p) { return p.text; }).join('\n'); }).join('\n')).toLowerCase();
+    };
+    function when(c) { var at = c.up || c.at; return groupOf(at) === 'Today' ? clock(at) : dayLabel(at); }
+    function rowHtml(c, cur) {
+      var n = (c.turns || []).length;
+      return '<div class="ask-hr' + (c.id === cur ? ' cur' : '') + '" role="listitem" data-id="' + esc(c.id) + '"><button type="button" class="ask-ho" data-h="open"><b data-no-t>' + esc(c.title || t('Chat')) + '</b><small>' + esc(when(c) + ' · ' + n + ' ' + t(n === 1 ? 'question' : 'questions')) + '</small></button>' +
+        '<button type="button" class="ask-ib" data-h="ren" aria-label="' + esc(t('Rename')) + '" title="' + esc(t('Rename')) + '">' + I_EDIT + '</button>' +
+        '<button type="button" class="ask-ib" data-h="del" aria-label="' + esc(t('Delete')) + '" title="' + esc(t('Delete')) + '">' + I_DEL + '</button></div>';
+    }
+    function draw() {
+      var qv = find.value.trim().toLowerCase(), cur = chat.id();
+      var l = qv ? items.filter(function (c) { return inText(c).indexOf(qv) >= 0; }) : items;
+      allBtn.hidden = !items.length;
+      var html = sure && items.length ? '<div class="ask-hr" role="listitem"><span class="ask-hq">' + esc(t('Delete all ' + items.length + ' saved ' + (items.length === 1 ? 'chat' : 'chats') + '?')) + '</span><button type="button" class="ask-hb dng" data-h="allok">' + esc(t('Delete all')) + '</button><button type="button" class="ask-hb" data-h="allno">' + esc(t('Cancel')) + '</button></div>' : '';
+      if (failed) html += '<p class="ask-he">' + esc(t('Saved chats can\'t be read in this browser right now.')) + '</p>';
+      else if (!l.length) html += '<p class="ask-he">' + esc(qv ? t('No saved chats match that.') : t('No saved chats yet. Chats you have here are saved on this computer, so you can come back to them.')) + '</p>';
+      var g = '';
+      l.forEach(function (c) { var gg = groupOf(c.up || c.at); if (gg !== g) { g = gg; html += '<div class="ask-hg">' + esc(t(g)) + '</div>'; } html += rowHtml(c, cur); });
+      list.innerHTML = html;
+    }
+    function rename(row, id) {
+      var c = items.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+      row.innerHTML = '<input type="text" maxlength="100" aria-label="' + esc(t('Chat name')) + '" data-no-t>';
+      var inp = row.querySelector('input'), done = false;
+      inp.value = c.title || '';
+      var finish = function (save) {
+        if (done) return; done = true;
+        var v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 100);
+        if (!save || !v || v === c.title) { draw(); return; }
+        H.get(id).then(function (x) { if (!x) return; x.title = v; return H.put(x); }).then(load, load);
+      };
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+      inp.addEventListener('blur', function () { finish(true); });
+      inp.focus(); inp.select();
+    }
+    panel.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-h]'); if (!b) return;
+      var h = b.getAttribute('data-h'), row = b.closest('.ask-hr'), id = row && row.getAttribute('data-id');
+      if (h === 'all') { sure = true; draw(); var ok = list.querySelector('[data-h="allok"]'); if (ok) ok.focus(); return; }
+      if (h === 'allno') { sure = false; draw(); allBtn.focus(); return; }
+      if (h === 'allok') { sure = false; H.clear().then(function () { if (chat.id()) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load); return; }
+      if (!id) return;
+      if (h === 'open') { H.get(id).then(function (c) { if (!c) { load(); return; } chat.open(c); close(); chat.focus(); }, load); return; }
+      if (h === 'ren') { rename(row, id); return; }
+      if (h === 'del') {
+        row.innerHTML = '<span class="ask-hq">' + esc(t('Delete this chat?')) + '</span><button type="button" class="ask-hb dng" data-h="delok">' + esc(t('Delete')) + '</button><button type="button" class="ask-hb" data-h="delno">' + esc(t('Cancel')) + '</button>';
+        row.querySelector('[data-h="delok"]').focus(); return;
+      }
+      if (h === 'delno') { draw(); return; }
+      if (h === 'delok') { H.del(id).then(function () { if (chat.id() === id) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load); }
+    });
+    find.addEventListener('input', draw);
+    // saved or deleted somewhere else (the other window, another tab): the list follows
+    window.addEventListener('askai:history', function () { if (isOpen()) load(); });
+    return { toggle: function () { if (isOpen()) close(true); else open(); }, close: close, isOpen: isOpen };
   }
   function shell(cls, label) {
     var d = document.createElement('div'); d.className = cls; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', label);
-    d.innerHTML = '<div class="ask-bar"><button type="button" class="ask-ib" data-a="new" aria-label="New chat" title="New chat">' + I_NEW + '</button><i></i>' +
+    d.innerHTML = '<div class="ask-bar"><button type="button" class="ask-ib" data-a="new" aria-label="New chat" title="New chat">' + I_NEW + '</button>' +
+      '<button type="button" class="ask-ib" data-a="hist" aria-label="' + esc(t('Chat history')) + '" title="' + esc(t('Chat history')) + '" aria-pressed="false" hidden>' + I_HIST + '</button><i></i>' +
       (cls === 'ask-pop' ? '<button type="button" class="ask-ib" data-a="big" aria-label="Open as a page" title="Open as a page">' + I_BIG + '</button><button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>' : '<button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>') + '</div>' +
+      '<div class="ask-hist" hidden><div class="ask-hs"><input type="search" placeholder="' + esc(t('Search chats')) + '" aria-label="' + esc(t('Search chats')) + '" autocomplete="off"><button type="button" class="ask-hb" data-h="all">' + esc(t('Delete all')) + '</button></div>' +
+      '<div class="ask-hl" role="list" aria-label="' + esc(t('Saved chats')) + '"></div><p class="ask-hn">' + esc(t('Saved on this computer only. Signing out deletes them.')) + '</p></div>' +
       '<div class="ask-log"><div class="ask-em"><span class="lg">' + LOGO + '</span><span>' + esc(t(cls === 'ask-pop' ? 'Ask anything' : 'Ask anything about your classes')) + '</span></div></div>' +
       '<form class="ask-f"><textarea class="ask-q" rows="1" placeholder="' + esc(t('Ask anything')) + '" aria-label="' + esc(t('Ask anything')) + '"></textarea><button type="submit" class="ask-s" aria-label="Send">' + I_SEND + '</button></form>' +
       '<p class="ask-note"><span>' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '</span>' + USAGE + '</p>';
@@ -585,7 +901,7 @@
   }
 
   // ---------- build ----------
-  var pop, pg, popChat, pgChat, btn, link, chip, built = false;
+  var pop, pg, popChat, pgChat, popHist, pgHist, btn, link, chip, built = false;
   // what Ask A.I. is doing, in the top bar while its page is open ("Thinking", "Running find_assignments"); "Ready" when idle
   function setChip(x) {
     if (!chip) return;
@@ -594,27 +910,28 @@
     chip.querySelector('span').innerHTML = !x ? esc(t('Ready')) : m ? esc(t('Running')) + ' <code data-no-t>' + esc(m[1]) + '</code>' : esc(t(x)) + '…';
   }
   function popOpen() { if (!on()) return; showLeft(); loadLeft(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); popChat.focus(); }
-  function popClose() { if (!pop || pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); popChat.reset(); }
+  function popClose() { if (!pop || pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (popHist) popHist.close(); popChat.reset(); }
   // the page sits over the content only: the top bar and the sidebar stay
   function place() { var sc = document.getElementById('scroller'), ap = pg.offsetParent || pg.parentNode; if (!sc || !ap) return; var a = sc.getBoundingClientRect(), b = ap.getBoundingClientRect(); pg.style.left = (a.left - b.left) + 'px'; pg.style.top = (a.top - b.top) + 'px'; pg.style.width = a.width + 'px'; pg.style.height = a.height + 'px'; }
   function pageOpen(q, fromPop) {
     if (!on() || !pg) return;
     showLeft(); loadLeft();
     var moved = fromPop && pop && !pop.hidden ? popChat.take() : null;
+    if (pgHist) pgHist.close();
     popClose(); pg.hidden = false; if (moved) pgChat.adopt(moved); place(); document.body.classList.add('ask-on'); if (link) { link.classList.add('on'); }
     if (q) pgChat.ask(q); else pgChat.focus();
   }
-  function pageClose() { if (pg.hidden) return; pg.hidden = true; document.body.classList.remove('ask-on'); if (link) link.classList.remove('on'); pgChat.reset(); }
+  function pageClose() { if (pg.hidden) return; pg.hidden = true; document.body.classList.remove('ask-on'); if (link) link.classList.remove('on'); if (pgHist) pgHist.close(); pgChat.reset(); }
   function build() {
     if (built) return; built = true;
     var st = document.createElement('style'); st.id = 'askCss'; st.textContent = CSS; document.head.appendChild(st);
     var nt = document.getElementById('ntBtn'), scroller = document.getElementById('scroller'), nav = document.querySelector('#side .nav');
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ask-btn'; btn.id = 'askBtn'; btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Ask A.I.'); btn.title = t('Ask A.I.'); btn.innerHTML = LOGO; btn.hidden = true;
     if (nt && nt.parentNode) nt.parentNode.insertBefore(btn, nt); else { built = false; btn = null; return; }   // pages without the top bar (sign in) get nothing
-    pop = shell('ask-pop', 'Ask A.I.'); document.body.appendChild(pop); popChat = Chat(pop);
+    pop = shell('ask-pop', 'Ask A.I.'); document.body.appendChild(pop); popChat = Chat(pop); popHist = History(pop, popChat);
     var qbox = document.querySelector('.qbox');
     if (qbox) { chip = document.createElement('div'); chip.className = 'ask-stat'; chip.setAttribute('role', 'status'); chip.setAttribute('aria-live', 'polite'); chip.innerHTML = '<i></i><span></span>'; qbox.insertBefore(chip, qbox.firstChild); setChip(null); }
-    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg, setChip); }
+    if (scroller) { pg = shell('ask-pg', 'Ask A.I.'); (scroller.parentNode).appendChild(pg); pg.style.position = 'absolute'; pgChat = Chat(pg, setChip); pgHist = History(pg, pgChat); }
     if (nav) {
       link = document.createElement('a'); link.href = '#'; link.id = 'sideAsk'; link.hidden = true; link.title = t('Ask A.I.');
       link.innerHTML = '<span style="display:inline-flex;width:20px;flex:none">' + LOGO.replace('width="20" height="20"', 'width="20" height="20"') + '</span><span class="fade">' + esc(t('Ask A.I.')) + '</span>';
@@ -624,12 +941,20 @@
     window.addEventListener('resize', function () { if (pg && !pg.hidden) place(); });
     if (scroller && window.ResizeObserver) new ResizeObserver(function () { if (pg && !pg.hidden) place(); }).observe(scroller);
     btn.addEventListener('click', function () { pop.hidden ? popOpen() : popClose(); });
-    pop.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a; if (a === 'new') popChat.reset(); else if (a === 'x') { popClose(); btn.focus(); } else if (a === 'big' && pg) pageOpen('', true); });
-    if (pg) pg.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'new') pgChat.reset(); else pageClose(); });
+    pop.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a;
+      if (a === 'new') { popHist.close(); popChat.reset(); popChat.focus(); } else if (a === 'hist') popHist.toggle(); else if (a === 'x') { popClose(); btn.focus(); } else if (a === 'big' && pg) pageOpen('', true);
+    });
+    if (pg) pg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a;
+      if (a === 'new') { pgHist.close(); pgChat.reset(); pgChat.focus(); } else if (a === 'hist') pgHist.toggle(); else pageClose();
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || e.defaultPrevented || !e.isTrusted) return;
       var mine = function (el) { return el && (el.contains(e.target) || e.target === document.body || e.target === document.documentElement); };
-      if (pop && !pop.hidden && mine(pop)) { popClose(); btn.focus(); } else if (pg && !pg.hidden && mine(pg)) pageClose();
+      // the saved chats list closes first, back to the chat
+      if (pop && !pop.hidden && mine(pop)) { if (popHist.isOpen()) popHist.close(true); else { popClose(); btn.focus(); } }
+      else if (pg && !pg.hidden && mine(pg)) { if (pgHist && pgHist.isOpen()) pgHist.close(true); else pageClose(); }
     });
     document.addEventListener('pointerdown', function (e) { if (pop && !pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) popClose(); }, true);
     // the "Ask A.I." row in search anything (averages-ai.js draws it)
@@ -670,6 +995,10 @@
     var o = on();
     btn.hidden = !o; if (link) link.hidden = !o;
     if (!o) { popClose(); if (pg) pageClose(); }
+    // chat history: its button only while it's on (the setting, in the Averages app, with Ask A.I. on)
+    var h = labsOn();
+    [].forEach.call(document.querySelectorAll('.ask-ib[data-a="hist"]'), function (x) { x.hidden = !h; });
+    if (!h) { if (popHist) popHist.close(); if (pgHist) pgHist.close(); }
     window.dispatchEvent(new CustomEvent('askai:state', { detail: { on: o } }));
   }
 
@@ -680,10 +1009,24 @@
     hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
     setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); synced(); },
     open: pageOpen, popup: popOpen, ready: function () { return check(); },
+    /** Chat history and on-device prep (Settings > A.I. Models > Ask A.I.): one setting, for the Averages app on a computer. */
+    labs: {
+      available: webApp, wanted: labsWanted, on: labsOn,
+      /** Off deletes this student's saved chats on this computer (Settings asks first). */
+      set: function (v) {
+        LS.set(LABS_KEY, v ? '1' : '0');
+        var done = v ? Promise.resolve() : H.clear().catch(function () { /* nothing saved, or storage off */ });
+        return done.then(function () { if (!v) { if (popChat) popChat.reset(); if (pgChat) pgChat.reset(); } show(); window.dispatchEvent(new CustomEvent('askai:labs', { detail: { on: !!v } })); });
+      },
+      count: function () { return H.all().then(function (l) { return l.length; }, function () { return 0; }); },
+      clear: function () { return H.clear().then(function () { if (popChat && popChat.id()) popChat.reset(); if (pgChat && pgChat.id()) pgChat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); }); },
+    },
   };
   // Incognito stores nothing on our servers: delete Ask A.I.'s choice there (once a device, until it's back in Classic) and here
   function forget() {
     LS.set('averages_ask_on', '0'); LS.set('averages_ask_perms', '[]');
+    // Incognito keeps nothing: saved chats too
+    LS.set(LABS_KEY, '0'); H.drop();
     try { sessionStorage.removeItem('averages_ask_ok'); } catch (e) { /* storage off */ }
     return fetch(API + '/ai/perms', { method: 'DELETE', credentials: 'include', headers: { 'content-type': 'application/json' } })
       .then(function (r) { if (r.ok) LS.set('averages_ask_gone', '1'); return r.ok; }).catch(function () { return false; });
@@ -694,6 +1037,8 @@
     build();
     check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); });
     window.addEventListener('fs:ready', show);
+    // saved chats of another student who used this computer before (signed out elsewhere, so this one wasn't wiped)
+    window.addEventListener('fs:ready', function () { if (LS.get('averages_ask_hist') === '1') H.purgeOthers().catch(function () { /* storage off */ }); });
     window.addEventListener('askai:synced', show);   // turned on or off on another device
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

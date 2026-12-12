@@ -14,7 +14,7 @@
  *   (every ONNX Pad rewritten, same weights), and both answer a two- or three-part question with up to 3 searches.
  * - The model runs in a Web Worker (averages-ai-worker.js), with constrained decoding and the explicit-word filter.
  *
- * window.AvAI: offered(), status(), download(v), remove(), ask(text), run(call), VARIANTS.
+ * window.AvAI: offered(), status(), download(v), remove(), ask(text), run(call), loaded(), VARIANTS.
  */
 (function () {
   'use strict';
@@ -140,16 +140,18 @@
     return testing;
   }
   /** A fresh model thread, without calling off what's waiting (the self test's second try). */
-  function restart() { if (W) { W.end(); W = null; } ready = null; readyV = ''; }
+  function restart() { if (W) { W.end(); W = null; } ready = null; readyV = ''; LOADED = ''; }
   /** Stops the model's thread: anything waiting on it gives up ("stopped"), and the next use starts it again. */
   function stop() {
     if (W) { W.end(); W = null; }
     Object.keys(waits).forEach(function (k) { var w = waits[k]; delete waits[k]; w.no(new Error('stopped')); });
-    ready = null; readyV = ''; testing = null;
+    ready = null; readyV = ''; testing = null; LOADED = '';
   }
 
   // ---------- the worker ----------
   var W = null, seq = 0, waits = {}, ready = null, readyV = '', DL = null, LAST_ERR = '', STARTING = false;
+  // the version that's running and answered its start (Ask A.I.'s on-device prep only uses it then, never starts it)
+  var LOADED = '';
   // One model for the whole site: a SharedWorker, so the next page finds the model already running. Firefox and Safari
   // keep it across same-site page changes; Chrome does with extendedLifetime (Chrome 148+, ~30 s after the last page
   // goes). A browser without SharedWorker, or without WebGPU inside one, gets a worker of this page's own, as before.
@@ -208,9 +210,10 @@
       if (window.console) console.info('[ai] ready in ' + (Date.now() - t0) + ' ms' + (r && r.fresh === false ? (r.since ? ' (waited for the start an earlier page began ' + Math.round(r.since / 1000) + ' s before)' : ' (it was already running)') : ''));
       // only now is it known that sharing was the problem: the rest of this tab uses a worker of its own
       if (retry) try { sessionStorage.setItem('averages_ai_own2', '1'); } catch (x) { /* off */ }
+      if (readyV === v) LOADED = v;
       if (shown) initDone(shown, true, r && r.fresh); starting(false); if (LAST_ERR === 'start_failed') { LAST_ERR = ''; changed(); } return r;
     }, function (e) {
-        ready = null; readyV = '';
+        ready = null; readyV = ''; LOADED = '';
         if (window.console) console.warn('[ai] start failed: ' + (e && e.message) + (W && W.shared ? ' (shared worker: trying a worker of its own)' : ''));
         // the shared worker couldn't start it here (no WebGPU in one, or anything else): this page tries a worker of
         // its own. If that works, the rest of this tab uses its own (above). If it fails too, sharing wasn't the
@@ -1057,7 +1060,9 @@
   ].join('');
   (document.head || document.documentElement).appendChild(css);
 
-  window.AvAI = { retest: function () { try { LS.removeItem(CHECK); } catch (e) { /* off */ } return selfTest(variantOf()); }, VARIANTS: VARIANTS, mb: mb, offered: offered, status: status, download: download, remove: remove, ask: ask, run: run, variant: variantOf, lists: lists, _state: STATE };
+  window.AvAI = { retest: function () { try { LS.removeItem(CHECK); } catch (e) { /* off */ } return selfTest(variantOf()); }, VARIANTS: VARIANTS, mb: mb, offered: offered, status: status, download: download, remove: remove, ask: ask, run: run, variant: variantOf, lists: lists, _state: STATE,
+    /** Running and ready right now (nothing to download or start): Ask A.I.'s on-device prep asks only then. */
+    loaded: function () { return !!LOADED && LOADED === variantOf() && !potato(); } };
   // only once the page has the student's data (never on the sign-in page: /config/features there would be a 401)
   if (window.FSD && window.FSD.me && window.FSD.me.uid) refresh();
   window.addEventListener('fs:ready', refresh);
