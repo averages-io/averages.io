@@ -93,6 +93,37 @@ async function keepForApp(list) {
   } catch (e) {}
 }
 
+// The app's other main pages (averages-install.js), so they open offline without having been visited: one at a time,
+// at most every 15 minutes, each only fetched again when it changed (If-None-Match), then the files it loads that
+// aren't saved yet. All from this site; nothing here reaches Schoology.
+let othersAt = 0;
+async function keepOthers(paths) {
+  if (Date.now() - othersAt < 15 * 60000) return;
+  othersAt = Date.now();
+  const cache = await caches.open(APP_CACHE);
+  for (const p of paths.slice(0, 20)) {
+    const url = keepable(p);
+    if (!url) continue;
+    try {
+      const had = await cache.match(url.href);
+      const headers = {};
+      if (had && had.headers.get('ETag')) headers['If-None-Match'] = had.headers.get('ETag');
+      else if (had && had.headers.get('Last-Modified')) headers['If-Modified-Since'] = had.headers.get('Last-Modified');
+      const res = await fetch(url.href, { credentials: 'same-origin', cache: 'no-store', headers });
+      if (res.status === 304 || !res.ok || res.redirected || res.type !== 'basic') continue;
+      if (!/text\/html/.test(res.headers.get('Content-Type') || '')) continue;
+      const html = await res.clone().text();
+      await cache.put(url.href, res);
+      const files = new Set();
+      html.replace(/(?:src|href)="(\/[^"\s]+?\.(?:js|mjs|css|woff2?|png|svg|ico|jpe?g|webp)(?:\?[^"\s]*)?)"/g, (m, u) => { files.add(u.replace(/&amp;/g, '&')); return m; });
+      html.replace(/\/_next\/static\/[A-Za-z0-9_\-./]+?\.(?:js|css)/g, (u) => { files.add(u); return u; });
+      await keepForApp([...files].map((u) => ({ url: u })));   // skips what's already saved
+    } catch (e) {
+      // offline or refused: kept from last time, if there was one
+    }
+  }
+}
+
 // A saved page for a page load that got no answer, marked so the page knows (averages-install.js): a browser tab
 // shows the offline page instead, and the app shows Offline Mode.
 async function savedPage(url) {
@@ -118,7 +149,8 @@ self.addEventListener('message', (event) => {
   const d = event.data;
   if (!d || d.type !== 'avi-keep' || !Array.isArray(d.items)) return;
   if (!event.source || event.source.type !== 'window') return;
-  event.waitUntil(keepForApp(d.items));
+  const others = Array.isArray(d.others) ? d.others.filter((x) => typeof x === 'string') : [];
+  event.waitUntil(keepForApp(d.items).then(() => (others.length ? keepOthers(others) : null)));
 });
 
 self.addEventListener('install', (event) => {
@@ -175,7 +207,8 @@ self.addEventListener('fetch', (event) => {
     fetch(req).catch(async (err) => {
       if (!(await lookForAppSaves())) throw err;
       const cache = await caches.open(APP_CACHE);
-      const hit = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
+      // a Windowed page's background data for the next page (?_rsc=) is never a saved page's HTML
+      const hit = (await cache.match(req)) || (url.searchParams.has('_rsc') ? null : await cache.match(req, { ignoreSearch: true }));
       if (hit) return hit;
       throw err;
     })

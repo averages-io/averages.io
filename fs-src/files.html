@@ -3403,6 +3403,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
   /* ===== end Life layer for the course page ===== */
   .fl-img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .fl-cimg { position: absolute; inset: 0; background: var(--panel); }
+  .fl-own:not(.ld) { visibility: hidden; } /* a class or turned-in picture: the drawn tile shows until it has loaded */
   .fl-pth { position: absolute; inset: 0; display: block; pointer-events: none; }
   .fl-pth canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #ffffff; --keep-dark: 1; }
   .fl-bigpdf { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; }
@@ -3488,7 +3489,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
               <div class="fl-strip" id="flRecent"></div>
             </section>
             <section class="fl-sec" id="flFoldSec" aria-labelledby="flFoldT">
-              <div class="fl-sh"><h2 id="flFoldT">Folders</h2><span id="flFoldSub">From your teachers, plus yours</span></div>
+              <div class="fl-sh"><h2 id="flFoldT">Folders</h2><span id="flFoldSub"></span></div>
               <div class="fl-folders" id="flFolders"></div>
             </section>
             <section class="fl-sec" aria-labelledby="flAllT">
@@ -4412,6 +4413,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   });
   const isNew = f => f.isNew && !FL.seen.has(f.id);
   // a preview link that has run out (Google's and Canva's expire): drop it, the drawn preview under it shows
+  document.addEventListener('load', e => { const t = e.target; if (t && t.classList && t.classList.contains('fl-own')) t.classList.add('ld'); }, true);
   document.addEventListener('error', e => { const t = e.target; if (!t || t.tagName !== 'IMG' || !t.hasAttribute('data-thumb-fallback')) return;
     if (t.classList.contains('fl-bigimg') && lb) { t.outerHTML = drawn(lbList[lbAt]); lbFit(); } else t.remove(); }, true);
   const filtering = () => !!(FL.q || FL.place !== 'all' || FL.type || FL.when);
@@ -4437,7 +4439,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const pdfCopyHref = f => viewHref(f).replace(/&view=1$/, '') + '&as=pdf';
   function thumb(f) {
     if (PREVIEWS && (classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" data-pthumb="${esc(classPdf(f) ? viewHref(f) : pdfCopyHref(f))}"></span>`; }
-    if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned')) return `<img class="fl-img" src="${esc(viewHref(f))}" alt="" loading="lazy">`;
+    // class and turned-in pictures: the drawn tile stays under the picture while it loads, and shows if it can't
+    if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg fl-own" src="${esc(viewHref(f))}" alt="" loading="lazy" data-thumb-fallback>`; }
     // Google Drive and Canva send their own preview picture; the drawn one stays under it in case the link has run out
     if (PREVIEWS && f.item && f.item.thumb && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg" src="${esc(thumbAt(f.item.thumb, 480))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-thumb-fallback>`; }
     const c = C[f.c].color, h = hashOf(f.name), w = i => 34 + ((h >> (i * 3)) % 5) * 7, line = (x, y, l, o = .14) => `<rect x="${x}" y="${y}" width="${l}" height="4" rx="2" fill="#1f2230" opacity="${o}"/>`;
@@ -4609,8 +4612,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const mine = cls ? [] : MY_FOLDERS, nf = k => `${k} ${k === 1 ? 'file' : 'files'}`;
     if (!cls && CVF.on && LINKED.has('canva')) cvfRoot();
     const cv = !cls && CVF.on && LINKED.has('canva') ? CVF.root : [];
-    { const parts = [tf.length && 'your classes\'', cv.length && 'your Canva'].filter(Boolean), t = parts.join(' and ');
-      $('flFoldSub').textContent = parts.length ? t.charAt(0).toUpperCase() + t.slice(1) + ' folders' + (mine.length ? ', and yours on this device' : '') : 'Yours, on this device'; }
+    $('flFoldSub').textContent = '';   // no line under Folders here (inside a Canva folder it's the path back)
     $('flFolders').innerHTML = flFoldSort([...tf.map(([id, c, name]) => `<div class="fl-fold" role="button" tabindex="0" data-flplace="t:${id}" style="--c:${C[c].color}"><span class="fl-ftile tcls" aria-hidden="true">${folderIcon('t:' + id)}${badge(C[c])}</span><span class="tx"><b>${esc(name)}</b><small>${nf(n(f => f.tf === id))} · ${esc(cls ? C[c].teacher : C[c].name)}</small></span>${starBtn('t:' + id, name)}</div>`),
       ...cv.map(x => `<div class="fl-fold" role="button" tabindex="0" data-cvfroot="${esc(x.id)}"><span class="fl-ftile cv" aria-hidden="true">${folderIcon('cv:' + x.id)}<span class="badge">${srcMark('canva')}</span></span><span class="tx"><b>${esc(x.name || 'Untitled folder')}</b><small>Canva</small></span></div>`),
       ...mine.map(([id, name]) => `<div class="fl-fold" role="button" tabindex="0" data-flplace="f:${id}"><span class="fl-ftile" aria-hidden="true">${folderIcon('f:' + id)}</span><span class="tx"><b>${esc(name)}</b><small>${nf(n(f => f.folder === id))} · Yours</small></span>${starBtn('f:' + id, name)}</div>`)]).join('');
@@ -5199,7 +5201,7 @@ window.AveragesHelp = {
     toast(`Couldn't find that file in your ${SOURCES[f.src] ? SOURCES[f.src].name : 'app'}. Open the app and look for it there.`);
   }
   function flOpen(id) {
-    { const f0 = FILES.find(f => f.id === id); if (f0 && SOURCES[f0.src] && !(f0.item && f0.item.thumb)) { seeFile(id); openReal(f0); return; } }
+    { const f0 = FILES.find(f => f.id === id); if (f0 && SOURCES[f0.src] && f0.src !== 'canva' && !(f0.item && f0.item.thumb)) { seeFile(id); openReal(f0); return; } }   // a Canva design always opens in the preview, with Open in Canva
     // class and turned-in files: the previewer, page by page and then on through the files shown here
     {
       const P = window.AveragesPreview, f0 = FILES.find(f => f.id === id), ok = f => (f.src === 'class' || f.src === 'turned') && f.raw && (VIEW_RE.test(f.name) || officePdf(f));

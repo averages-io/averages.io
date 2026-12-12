@@ -266,7 +266,55 @@
 
   // The app window tells sw.js what this page used, so it can open with no internet next time.
   // Not when it was opened from the saved copy (there's nothing new to save).
-  function keepPage() {
+  // The other main pages of the look in use, so they open offline too, not only the ones visited. Their files come
+  // from this site (sw.js keeps them, one at a time, and only fetches what changed); nothing here asks Schoology.
+  var FS_PAGES = ['home', 'assignments', 'grades', 'calendar', 'courses', 'course-hub', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/IS/' + x; });
+  var WIN_PAGES = ['/home', '/assignments', '/assignment', '/grades', '/gradebook', '/calendar', '/courses', '/course-home', '/course-materials', '/messages', '/files', '/contacts', '/settings'];
+  function otherPages() {
+    var here = location.pathname.replace(/\/$/, '');
+    return FS_PAGES.indexOf(here) >= 0 ? FS_PAGES : WIN_PAGES.indexOf(here) >= 0 ? WIN_PAGES : [];
+  }
+  // The class data those pages need that Home doesn't load (the calendar's events, classmates). These go through
+  // Schoology, so they're asked for one at a time, 5 seconds apart, at most every 30 minutes, and only when the saved
+  // copy is older than that (opening the page itself keeps it fresh).
+  var EXTRA_EVERY = 30 * 60000;
+  function keepExtraData() {
+    if (offline.on || !window.caches || !otherPages().length) return;
+    var last = 0; try { last = Number(localStorage.getItem('averages_offline_extra_at')) || 0; } catch (e) {}
+    if (Date.now() - last < EXTRA_EVERY) return;
+    var d = new Date(), day = function (n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    var tz = ''; try { tz = window.averagesTimeZone ? window.averagesTimeZone() : ''; } catch (e) {}
+    var list = [API + '/data/events?start=' + day(-120) + '&end=' + day(240) + (tz ? '&tz=' + encodeURIComponent(tz) : ''), API + '/data/classmates'];
+    caches.open(DATA_CACHE).then(function (c) {
+      // signed in (the app has saved who's signed in), or nothing to ask for
+      return c.match(dataKey(API + '/auth/me')).then(function (me) {
+        if (!me) return;
+        try { localStorage.setItem('averages_offline_extra_at', String(Date.now())); } catch (e) {}
+        var i = 0;
+        (function next() {
+          if (i >= list.length || offline.on) return;
+          var u = list[i++];
+          c.match(dataKey(u)).then(function (hit) {
+            if (hit && Date.now() - (Number(hit.headers.get('X-Averages-Saved')) || 0) < EXTRA_EVERY) return next();
+            // window.fetch saves the answer (above)
+            return window.fetch(u, { credentials: 'include', cache: 'no-store' }).then(function () { setTimeout(next, 5000); }, function () {});
+          }).catch(function () {});
+        })();
+      });
+    }).catch(function () {});
+  }
+  // Offline, a link to another page loads it whole, from its saved copy (sw.js). Windowed pages otherwise fetch the
+  // next page's data in the background, which fails quietly with no internet and leaves the click doing nothing.
+  window.addEventListener('click', function (e) {
+    if (!offline.on || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    var u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.origin !== location.origin || (u.pathname === location.pathname && u.search === location.search)) return;
+    e.preventDefault(); e.stopPropagation();
+    location.assign(u.href);
+  }, true);
+  function keepPage(all) {
     if (savedMeta || offline.on || !navigator.serviceWorker) return;
     var items = [{ url: location.href, page: true }], seen = {};
     try {
@@ -277,7 +325,10 @@
       });
     } catch (e) {}
     // the first page after the worker is set up isn't under its control yet, so it's sent to the worker itself
-    navigator.serviceWorker.ready.then(function (reg) { if (reg.active) reg.active.postMessage({ type: 'avi-keep', items: items }); }).catch(function () {});
+    var msg = { type: 'avi-keep', items: items };
+    if (all) msg.others = otherPages().filter(function (x) { return x !== location.pathname.replace(/\/$/, ''); });
+    navigator.serviceWorker.ready.then(function (reg) { if (reg.active) reg.active.postMessage(msg); }).catch(function () {});
+    if (all) keepExtraData();
   }
-  window.addEventListener('load', function () { setTimeout(keepPage, 3000); setTimeout(keepPage, 20000); });
+  window.addEventListener('load', function () { setTimeout(function () { keepPage(false); }, 3000); setTimeout(function () { keepPage(true); }, 20000); });
 })();
