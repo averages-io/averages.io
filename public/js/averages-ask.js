@@ -442,7 +442,6 @@
       return { rows: rows, step: { title: 'Searched on this device', run: '', out: [
         'A.I. search on this device: ' + callLine(c) + ' (' + Math.max(1, Date.now() - t0) + ' ms)',
         'Found ' + rows.length + (rows.length === 1 ? ' item' : ' items') + ': ' + titles.join(', ') + (rows.length > 5 ? ', …' : ''),
-        'They went with your question, so Ask A.I. didn\'t look them up again. Each one is checked against your Schoology data first.',
       ] } };
     }).catch(function () { return null; });
     return Promise.race([work, late]).then(function (x) { clearTimeout(timer); return x; });
