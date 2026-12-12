@@ -32,12 +32,12 @@ customize.
 
 ## Averages Plus
 
-Everything above is free. Averages Plus is optional, $1.99 a month, and adds:
+Everything above is free. Averages Plus is optional, $2.99 a month plus tax, and adds:
 
 - browser notifications for new grades, assignments, due dates, messages and
   announcements;
 - calendar sync, with your due dates in Google Calendar or Apple Calendar;
-- new features about two weeks before everyone else.
+- Ask A.I., about 100 questions a day about your classes and studying.
 
 You can cancel anytime in Settings › Plus.
 

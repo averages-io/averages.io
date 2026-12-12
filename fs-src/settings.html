@@ -4721,7 +4721,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Settings opens on Account. The address names another tab: /IS/settings?plan (or the older ?section=plan).
   const SG_SECS = ['account', 'plan', 'appearance', 'language', 'ai', 'personal', 'notifications', 'apps', 'privacy', 'about'];
   { const q = FSX.q.get('section') || SG_SECS.find(k => FSX.q.has(k)); if (q && SG_SECS.includes(q)) SG.sec = q; }
-  // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications, early features
+  // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications
   const LIVE = { billing: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null };
   const SGV = { q: '', open: innerWidth > 860 };
   // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
@@ -4781,7 +4781,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['Asia/Seoul', 'Korea'], ['Australia/Sydney', 'Sydney'], ['Pacific/Auckland', 'New Zealand'], ['UTC', 'UTC']];
   const tzLabel = z => { const c = TZ_COMMON.find(x => x[0] === z); return c ? `${c[1]} (${zoneName(z.split('/').pop())})` : zoneName(z); };
   const zoneNow = z => { try { return new Intl.DateTimeFormat(window.AvI18n ? AvI18n.locale : 'en-US', Object.assign({ timeZone: z }, FSX.tOpt())).format(new Date()); } catch (e) { return ''; } };
-  // what's being tried out right now: each one can be turned on by itself once New features early is on
+  // what's being tried out right now: each one can be turned on by itself (Plus)
   const EXPS = [['planner', 'Study planner', 'Splits big assignments into small steps and spreads them across the days before they\'re due.'],
                 ['goals', 'Grade goals', 'Set the grade you want in a class and see what you need on what\'s left.'],
                 ['focus', 'Focus timer', 'A timer on each assignment for short study sessions, with breaks in between.'],
@@ -4799,9 +4799,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const pickNow = id => { const P = PICKS[id], v = optGet()[P.k]; return P.list.some(x => x[0] === v) ? v : P.list[0][0]; };
   const pickT = id => PICKS[id].list.find(x => x[0] === pickNow(id))[1];
   const scoreNow = () => pickNow('score');
-  const PLANS = { plus: { t: 'Averages Plus', pr: '$1.99 a month plus tax' }, free: { t: 'Free', pr: '' } };   // $1.99 + tax
+  const PLANS = { plus: { t: 'Averages Plus', pr: '$2.99 a month plus tax' }, free: { t: 'Free', pr: '' } };   // $2.99 + tax
   // What Plus costs, from GET /billing/status's price ({ amount in cents, currency, interval, intervalCount }),
-  // in the student's own currency: "$1.99 a month", "€34.99 a year". Empty when Stripe hasn't said yet.
+  // in the student's own currency: "$2.99 a month", "€34.99 a year". Empty when Stripe hasn't said yet.
   function priceText(p) {
     if (typeof p === 'string') return p;
     if (!p || typeof p.amount !== 'number' || !p.currency) return '';
@@ -4817,7 +4817,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const IDX = [
     ['account', 'profile', 'Name and photo', 'profile picture edit name avatar'], ['account', 'email', 'Email', 'address school'], ['account', 'school', 'School', 'lincoln high district student id'], ['account', 'sgy', 'Schoology website', 'schoology url address domain site link'],
     ['account', 'avemail', 'Averages email', 'email address verify change add code'], ['account', 'start', 'Open to', 'start page open first home default landing'], ['account', 'tz', 'Time zone', 'timezone zone clock time due dates'], ['account', 'bgrefresh', 'Background refresh', 'background refresh auto update sync check new battery data'], ['account', 'signin', 'Signed in with Schoology', 'sign in password login account'], ['account', 'signout', 'Sign out', 'log out leave'], ['account', 'signoutall', 'Sign out everywhere', 'sign out all devices everywhere log out lost phone stolen other computer'],
-    ['plan', 'current', 'Your plan', 'averages plus subscription renew billing'], ['plan', 'other', 'Other plans', 'free classic switch cancel downgrade get plus upgrade'], ['plan', 'payment', 'Payment and receipts', 'card billing cancel receipt'], ['plan', 'early', 'New features early', 'beta preview try'], ['plan', 'experiments', 'Experiments', 'beta labs try new features study planner grade goals focus timer weekly recap'],
+    ['plan', 'current', 'Your plan', 'averages plus subscription renew billing'], ['plan', 'other', 'Other plans', 'free classic switch cancel downgrade get plus upgrade'], ['plan', 'payment', 'Payment and receipts', 'card billing cancel receipt'], ['plan', 'experiments', 'Experiments', 'beta labs try new features study planner grade goals focus timer weekly recap'],
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'],
     ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'], ['appearance', 'hideLocked', 'Hide locked assignments', 'locked closed submissions upcoming home assignments streak hide'],
     ['appearance', 'decimals', 'Decimals on grades', 'decimal decimals percent round whole number grade'], ['appearance', 'week', 'Week starts on', 'week start sunday monday calendar first day'],
@@ -4964,8 +4964,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (!B.enabled) return grp('Your plan', row('current', 'Everything is free right now', '', '<span class="val">Free</span>'));
       const cur = SG.plan, ends = B.renewsAt ? new Date(B.renewsAt).toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { month: 'short', day: 'numeric' }) : '';
       const P = { t: PLANS[cur].t, pr: cur === 'plus' ? (priceText(B.price) || PLANS.plus.pr) : '' };
-      const feats = { plus: [['Browser notifications'], ['Calendar sync'], ['New features early']], free: [['Your grades, assignments and files'], ['Message your teachers'], ['Profile picture']] }[cur];
-      const blurb = { plus: 'Everything in Averages, plus browser notifications, calendar sync and new features early.', free: 'Your grades, assignments, files and calendar from Schoology, free for every student.' }[cur];
+      const feats = { plus: [['Browser notifications'], ['Calendar sync'], ['Ask A.I., about 100 questions a day']], free: [['Your grades, assignments and files'], ['Message your teachers'], ['Profile picture']] }[cur];
+      const blurb = { plus: 'Everything in Averages, plus browser notifications, calendar sync and Ask A.I. (about 100 questions a day).', free: 'Your grades, assignments, files and calendar from Schoology, free for every student.' }[cur];
       const off = incog(), canBuy = B.configured && B.eligible !== false && !off;
       return `
       <section class="sg-sec" data-set="current"><h3>Your plan</h3>
@@ -4973,9 +4973,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           <p>${blurb}</p>
           <ul>${feats.map(([f, s2]) => `<li>${ico('ok')}${f}${s2 ? ` <small>${s2}</small>` : ''}</li>`).join('')}</ul>
           <div class="ft"><small>${cur === 'free' ? 'Free forever. Profile pictures are free for everyone.' : B.cancelAtPeriodEnd ? `Plus ends ${esc(ends)}. You won't be charged again.` : ends ? `Renews ${esc(ends)}` : ''}</small>${B.manageable ? btn('pay', 'Manage plan') : ''}</div></div></section>
-      ${cur === 'plus' ? grp('Other plans', `<div class="sg-row wrapr" data-set="other">${tx(`Classic<span class="sg-pr free">Free</span>`, B.cancelAtPeriodEnd ? `You're on Classic after ${esc(ends)}, when Plus ends.` : 'Your grades, assignments, files and calendar, and messaging your teachers. No browser notifications, calendar sync or early features.')}${B.cancelAtPeriodEnd ? btn('endnow', 'End early') : B.manageable ? btn('pay', 'Downgrade') : ''}</div>`, B.cancelAtPeriodEnd ? '' : 'Downgrade opens Stripe, where you cancel Plus. You keep Plus until the end of what you paid for, then you\'re on Classic.') : ''}
-      ${cur === 'free' ? grp('Other plans', `<div class="sg-row wrapr" data-set="other">${tx(`${PLANS.plus.t}<span class="sg-pr">${esc(priceText(B.price) || PLANS.plus.pr)}</span>`, off ? 'Not in Incognito. Plus needs sync across devices.' : !B.configured ? 'Not on sale yet.' : 'Browser notifications, calendar sync and new features early.')}${btn('plan', 'Get Plus', ` data-plan="plus"${canBuy ? '' : ' disabled'}`, canBuy ? ' primary' : '')}</div>`, off ? 'To get Plus, switch to Classic in Privacy first.' : 'Renews monthly until you cancel. Cancel anytime in Manage plan.') : ''}
-      ${grp('Early access', row('early', 'New features early', LIVE.early.length ? `${LIVE.early.length} ${LIVE.early.length === 1 ? 'feature' : 'features'} in early access now${plus() ? ', on for you' : ''}.` : 'Nothing in early access right now. New features show up here about two weeks before everyone else.', plus() ? chip(ico('ok') + 'Included', ' on') : plusChip()))}`;
+      ${cur === 'plus' ? grp('Other plans', `<div class="sg-row wrapr" data-set="other">${tx(`Classic<span class="sg-pr free">Free</span>`, B.cancelAtPeriodEnd ? `You're on Classic after ${esc(ends)}, when Plus ends.` : 'Your grades, assignments, files and calendar, and messaging your teachers. No browser notifications, calendar sync or Ask A.I.')}${B.cancelAtPeriodEnd ? btn('endnow', 'End early') : B.manageable ? btn('pay', 'Downgrade') : ''}</div>`, B.cancelAtPeriodEnd ? '' : 'Downgrade opens Stripe, where you cancel Plus. You keep Plus until the end of what you paid for, then you\'re on Classic.') : ''}
+      ${cur === 'free' ? grp('Other plans', `<div class="sg-row wrapr" data-set="other">${tx(`${PLANS.plus.t}<span class="sg-pr">${esc(priceText(B.price) || PLANS.plus.pr)}</span>`, off ? 'Not in Incognito. Plus needs sync across devices.' : !B.configured ? 'Not on sale yet.' : 'Browser notifications, calendar sync and Ask A.I., about 100 questions a day.')}${btn('plan', 'Get Plus', ` data-plan="plus"${canBuy ? '' : ' disabled'}`, canBuy ? ' primary' : '')}</div>`, off ? 'To get Plus, switch to Classic in Privacy first.' : 'Renews monthly until you cancel. Cancel anytime in Manage plan.') : ''}
+      `;
     },
 
     appearance: () => {
@@ -5712,7 +5712,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function endEarly() {
     const B = LIVE.billing || {}, ends = B.renewsAt ? new Date(B.renewsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     const WORD = 'unsubscribe';
-    const d = dlgOpen({ title: 'End Plus now?', ok: 'End Plus now', danger: true, body: `<p>Plus stops right away and you're on Classic. You lose browser notifications, calendar sync and early features today${ends ? ` instead of ${esc(ends)}` : ''}.</p><p>The days left aren't paid back.</p>
+    const d = dlgOpen({ title: 'End Plus now?', ok: 'End Plus now', danger: true, body: `<p>Plus stops right away and you're on Classic. You lose browser notifications, calendar sync and Ask A.I. today${ends ? ` instead of ${esc(ends)}` : ''}.</p><p>The days left aren't paid back.</p>
       <label class="sg-fl sg-typeto"><b>Type <button type="button" class="sg-copyw" data-dact="copy" title="Copy" aria-label="Copy the word ${WORD}">${WORD}<span class="sg-cpe" aria-hidden="true">${EMOJI_SVG['📋']}</span></button> to end early.</b><input id="sgEndTxt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${WORD}"></label>`,
       onOk: el => {
         if (el.querySelector('#sgEndTxt').value.trim().toLowerCase() !== WORD) { el.querySelector('#sgEndTxt').focus(); return false; }
@@ -5871,7 +5871,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (t.getAttribute('aria-disabled') === 'true') {
         if (k === 'trItems') { toast('Advanced translation comes with Plus.'); return; }
         if (k === 'aiOn') { toast('Downloading…'); return; }
-        if (k.startsWith('exp:')) toast(plus() ? 'Turn on New features early first.' : 'Experiments come with Plus.');
+        if (k.startsWith('exp:')) toast('Experiments come with Plus.');
         else if (['notif', 'early', 'cal'].includes(k) && !plus()) toast('This comes with Plus.');
         else if (['notif', 'cal'].includes(k) && incog()) toast('This is off in Incognito mode.');
         else toast('Turn on browser notifications first.');
