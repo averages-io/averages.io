@@ -4821,7 +4821,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'],
     ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'], ['appearance', 'hideLocked', 'Hide locked assignments', 'locked closed submissions upcoming home assignments streak hide'],
     ['appearance', 'decimals', 'Decimals on grades', 'decimal decimals percent round whole number grade'], ['appearance', 'week', 'Week starts on', 'week start sunday monday calendar first day'],
-    ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
+    ['appearance', 'install', 'Install app', 'install app desktop computer dock taskbar window shortcut'], ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
     ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
@@ -4835,6 +4835,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   ].map(([s, id, t, k]) => ({ s, id, t, k }));
 
   const plus = () => SG.plan === 'plus', incog = () => SG.mode === 'incognito', peers = () => SG.plan !== 'free';
+  // Install app (public/js/averages-install.js): 'prompt' in Chrome and Edge, 'safari' in Safari on a Mac, else 'none' and no row
+  const instKind = () => (window.AVI ? window.AVI.kind() : 'none');
   const billingOn = () => !!(LIVE.billing && LIVE.billing.enabled);
   // with billing off, everything that would need Plus is free
   const plusOk = () => plus() || !billingOn();
@@ -4857,6 +4859,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return names.length === 1 ? names[0] : '';
   };
   const termRow = () => { const t = termText(); return t ? `<div class="sg-row" data-set="term">${tx('Grading period', esc(t))}${FSX.term.on() ? btn('term', 'Change', ' data-term-open aria-haspopup="dialog" aria-expanded="false"') : ''}</div>` : ''; };
+  // the browser says it can install (or just did): the row appears or goes away
+  addEventListener('avi:change', () => { try { if (SG.sec === 'appearance' && !SGV.aiModel && $('sgPane')) sgPane(); } catch (_) {} });
   addEventListener('fs:term', () => { const sm = document.querySelector('[data-set="term"] .tx small'); if (sm) sm.textContent = termText(); });
   const plusChip = () => `<span class="sg-chip plus">${ico('star')}Plus</span>`;
   const btn = (act, t, extra = '', cls = '') => `<button class="btn${cls}" data-act="${act}"${extra}>${t}</button>`;
@@ -4925,7 +4929,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function sgNav() {
     const q = SGV.q;
     if (!q) { $('sgNav').innerHTML = SECS.filter(secOn).map(s => `<button class="sg-nr${s.id === 'plan' ? ' sg-nsep' : ''}" data-sec="${s.id}"${SG.sec === s.id ? ' aria-current="true"' : ''}>${tile(s)}<span class="tx"><b>${s.t}</b><small>${summary(s.id)}</small></span>${ico('chev-r', 'i chev')}</button>`).join(''); return; }
-    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
+    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && (x.id !== 'install' || instKind() !== 'none') && (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
     $('sgNav').innerHTML = hits.length ? `<p class="sg-lbl">${hits.length} ${hits.length === 1 ? 'setting' : 'settings'}</p>` + hits.map(x => `<button class="sg-nr" data-go="${x.s}|${x.id}">${tile(SEC[x.s])}<span class="tx"><b>${cmark(x.t, q)}</b><small>${SEC[x.s].t}</small></span>${ico('chev-r', 'i chev')}</button>`).join('')
       : `<div class="sg-none"><b>No settings match</b>Try a word like "dark", "Canva" or "block".</div>`;
   }
@@ -4980,7 +4984,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     appearance: () => {
       const potato = document.body.classList.contains('potato-mode'), rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ik = instKind();
       return `
+      ${ik === 'prompt' ? grp('App', row('install', 'Install app', 'Opens Averages in its own window, with its own icon in your dock or taskbar.', btn('install', 'Install'))) : ''}
+      ${ik === 'safari' ? grp('App', row('install', 'Install app', 'In Safari, choose File, then Add to Dock.')) : ''}
       ${sec('Window', `<div class="sg-opts" role="group" aria-label="Window" data-set="layout">${[['full', 'Fullscreen', 'Uses the whole screen. Our new look.'], ['windowed', 'Windowed', 'A lighter weight version of Averages.io.']].map(([v, t, d]) => `<button class="sg-opt" data-seg="layout" data-v="${v}" aria-pressed="${SG.layout === v}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`)}
       ${sec('Theme', `<div class="sg-skins" role="group" aria-label="Theme" data-set="fstheme">${FS_SKINS.map(([v, t, full]) => `<button class="sg-skin" data-seg="skin" data-v="${v}" aria-pressed="${SG.skin === v}"><span class="sg-is" aria-hidden="true"><i class="isp-lg"></i><i class="isp-nm"></i><i class="isp-av"></i><i class="isp-rl"></i><i class="isp-sh"></i><i class="isp-h"></i><i class="isp-c1"></i><i class="isp-c2"></i><i class="isp-l1"></i><i class="isp-l2"></i><i class="isp-l3"></i></span><span class="lb"><b>${t}</b><small>${full}</small></span></button>`).join('')}</div>`)}
       ${grp('Colors',
@@ -6101,6 +6108,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'aidel') { if (window.AvAI) window.AvAI.remove().then(() => toast('Deleted. A.I. search is off until you turn it on again.')); }
     else if (k === 'airetest') { if (window.AvAI) window.AvAI.retest().then(ok => toast(ok ? 'It works in this browser now. Try it in search anything.' : 'Still not in this browser. Try Chrome or Edge.'), e => { if (!e || e.message !== 'stopped') toast('Couldn\'t check just now. Try again.'); }); }
     else if (k === 'airetry') { if (window.AvAI && AIX.st) window.AvAI.download(AIX.st.v).catch(() => {}); }
+    else if (k === 'install') { if (window.AVI) window.AVI.prompt().then(r => { if (r === 'accepted') toast('Installed. Averages opens in its own window now.'); }); }
     else if (k === 'cache') { try { CACHE_KEYS.forEach(x => sessionStorage.removeItem(x)); Object.keys(sessionStorage).filter(x => x.startsWith('averages_extras_')).forEach(x => sessionStorage.removeItem(x)); } catch (_) {} redraw(); toast('Cleared. Pages load fresh from Schoology next time.'); }
     else if (k === 'test') testNote();
     else if (k === 'connect') { const app = a.dataset.app; FST.connect(app).then(() => { if (app !== 'canva') { SG[app] = FST.connected(app); if (SG[app] && !SG[SG.openIn]) SG.openIn = app; redraw(); toast(`Connected ${APPS[app]}.`); } }, e => toast(FST.message(e))); }
@@ -6261,7 +6269,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   if (FSX.q.get('billing') === 'success') toast('Welcome to Averages Plus.');
 
   // search anything: every setting
-  window.CMDK_HERE = q => ({ label: 'Settings', rows: IDX.filter(x => (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t)).map(x => ({ key: x.s + '|' + x.id, lead: tile(SEC[x.s]), t: cmark(x.t, q), sub: SEC[x.s].t })) });
+  window.CMDK_HERE = q => ({ label: 'Settings', rows: IDX.filter(x => (x.id !== 'avemail' || !incog()) && (x.id !== 'install' || instKind() !== 'none') && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t)).map(x => ({ key: x.s + '|' + x.id, lead: tile(SEC[x.s]), t: cmark(x.t, q), sub: SEC[x.s].t })) });
   window.CMDK_GO = key => { const [s, id] = key.split('|'); go(s, id); };
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====
    The tilt, nudge and overlap come from the item's text, so a sticker lands the same way every time the list redraws.

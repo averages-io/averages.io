@@ -48,6 +48,16 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://challenges.cloudflare.com https://static.cloudflareinsights.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net https://accounts.google.com; font-src 'self' data: https://use.typekit.net; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://api.averages.io https://*.sharepoint.com https://*.1drv.com https://*.livefilestore.com https://*.microsoftpersonalcontent.com https://*.storage.live.com https://api.onedrive.com https://www.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://cloudflareinsights.com https://challenges.cloudflare.com https://accounts.google.com; frame-src 'self' blob: https://challenges.cloudflare.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests; report-uri https://api.averages.io/csp-report
 
+# The service worker (notifications and the offline page) is checked for a new copy on every visit, so a change lands
+# right away; the browser keeps running the old one until then.
+/sw.js
+  Cache-Control: no-cache
+
+# Installing as an app (public/js/averages-install.js): the manifest is re-checked every visit, like a page.
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
+
 # JSZip and pdf.js, pdf-lib and fontkit: the version is in the folder name, so these never change in place.
 /vendor/*
   Cache-Control: public, max-age=31536000, immutable

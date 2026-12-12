@@ -84,6 +84,7 @@ export default function RootLayout({
         </noscript>
         <script src={JS["averages-features.js"]} />
         <script src={JS["averages-tz.js"]} />
+        <script src={JS["averages-install.js"]} />
         <script src={JS["averages-file-icons.js"]} />
         <script src={JS["averages-drive-open.js"]} />
         <script src={JS["averages-avatar.js"]} />

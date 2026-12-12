@@ -1466,6 +1466,20 @@
 
           <!-- ---------- General ---------- -->
           <div class="settings-section" data-section="general">
+            <!-- Install App: on a computer in Chrome, Edge or Safari only (public/js/averages-install.js) -->
+            <div id="installApp" hidden>
+              <p class="settings-subhead">App</p>
+              <div class="settings-group">
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <p class="settings-row-label">Install App</p>
+                    <p class="settings-row-desc" id="installAppDesc">Opens Averages in its own window, with its own icon in your dock or taskbar.</p>
+                  </div>
+                  <button class="btn-secondary" type="button" id="installAppBtn">Install</button>
+                </div>
+              </div>
+            </div>
+
             <p class="settings-subhead">Window Type</p>
             <div class="window-options">
               <!-- Fullscreen: the new pages (/IS/). First while the fullscreen switch is on; it and its stickers hide while it's off. -->
@@ -3224,6 +3238,20 @@
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
       return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
     }
+    // Install App: Chrome and Edge get a button for their install popup, Safari on a Mac gets the menu to use
+    (function () {
+      const box = document.getElementById('installApp'), desc = document.getElementById('installAppDesc'), btn = document.getElementById('installAppBtn');
+      const PROMPT = desc.textContent, SAFARI = 'In Safari, choose File, then Add to Dock.';
+      function draw() {
+        const k = window.AVI ? window.AVI.kind() : 'none';
+        box.hidden = k === 'none';
+        desc.textContent = k === 'safari' ? SAFARI : PROMPT;
+        btn.hidden = k !== 'prompt';
+      }
+      btn.addEventListener('click', () => { if (window.AVI) window.AVI.prompt().then(draw); });
+      window.addEventListener('avi:change', draw);
+      draw();
+    })();
     const clearCacheBtn = document.getElementById('clearCacheBtn');
     const cacheSizeValue = document.getElementById('cacheSizeValue');
     cacheSizeValue.textContent = formatCacheSize(computeCacheBytes());

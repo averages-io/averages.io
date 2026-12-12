@@ -17,6 +17,7 @@ export const JS = {
   "averages-gpa.js": "/js/averages-gpa.js?v=7ce422df4a",
   "averages-help.js": "/js/averages-help.js?v=54e4e39b39",
   "averages-i18n.js": "/js/averages-i18n.js?v=5a69a88dec",
+  "averages-install.js": "/js/averages-install.js?v=79072a1026",
   "averages-live.js": "/js/averages-live.js?v=e169e8fe9f",
   "averages-note.js": "/js/averages-note.js?v=fd2c90c5ca",
   "averages-preview.js": "/js/averages-preview.js?v=ce2bb14a2f",
