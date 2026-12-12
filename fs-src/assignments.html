@@ -4285,7 +4285,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function whenHTML(a, t) {
     if (!t && a.turnedAt) t = { at: a.turnedAt, late: a.turnedLate };
     if (!t) return `<span class="as-when wait" data-aswhen="${whenKey(a)}" aria-hidden="true"><span class="skel-bar" style="width:64px;height:12px"></span></span>`;
-    if (t.none) return '<span class="as-when none">Not turned in</span>';
+    // graded with nothing turned in (a locked assignment, or work handed in on paper): just Graded
+    if (t.none) return `<span class="as-when ok">${ico('ok')}Graded</span>`;
     const late = !!(t.late || (t.at && t.at > a.dueAt + 60000));
     return `<span class="as-when ${late ? 'late' : 'ok'}">${ico(late ? 'clock' : 'ok')}${late ? 'Late' : 'On time'}</span>`;
   }
@@ -4311,7 +4312,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (a.st === 'graded') return canWhen(a) ? whenHTML(a, FSX.turninKnown(whenKey(a))) : '';
     if (a.st === 'turned') return `<button class="btn sm" data-asturnin="${a.id}" aria-label="See what you turned in for ${esc(a.t)}">${ico('ok')}<span class="l">View</span></button>`;
     if (a.locked && canTurnIn(a)) return `<button class="btn sm" data-go="${FSX.hubUrl(a.c, 'assignments', { a: a.id })}" aria-label="Open ${esc(a.t)}, submissions locked">${ico('lock')}<span class="l">Locked</span></button>`;   // the teacher locked submissions
-    if (!canTurnIn(a)) return `<button class="btn sm" data-go="${FSX.hubUrl(a.c, 'assignments', { a: a.id })}" aria-label="Open ${esc(a.t)}">${ico('up')}<span class="l">${a.disc ? 'Reply' : a.kind === 'test' ? 'Open test' : 'Open'}</span></button>`;
+    // a discussion is replied to on Schoology: Reply opens it there, in a new tab
+    if (a.disc) return `<button class="btn sm" data-asdisc="${a.id}" aria-label="Reply to ${esc(a.t)} on Schoology (opens a new tab)">${ico('up')}<span class="l">Reply</span></button>`;
+    if (!canTurnIn(a)) return `<button class="btn sm" data-go="${FSX.hubUrl(a.c, 'assignments', { a: a.id })}" aria-label="Open ${esc(a.t)}">${ico('up')}<span class="l">${a.kind === 'test' ? 'Open test' : 'Open'}</span></button>`;
     return `<button class="btn sm${a.st === 'missing' || a.date === TODAY ? ' primary' : ''}" data-asturnin="${a.id}" aria-label="Turn in ${esc(a.t)}">${ico('upload')}<span class="l">Turn in</span></button>`;
   }
   function rowHTML(a) {
@@ -4461,6 +4464,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.target.closest('button, a')) return; const r = e.target.closest('[data-asgo]'); if (!r) return; const a = ASG.find(x => x.id === r.dataset.asgo);
     FSX.hub(a.c, 'assignments', { a: a.id });
   });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-asdisc]'); if (!b) return; const a = ASG.find(x => x.id === b.dataset.asdisc); if (a) FSX.newTab(FSX.schoology('/course/' + encodeURIComponent(a.c) + '/materials/discussion/view/' + encodeURIComponent(a.id))); });
   $('asWeek').addEventListener('click', e => { const d = e.target.closest('[data-wkgo]'); if (!d) return; const a = ASG.find(x => x.id === d.dataset.wkgo); if (a) FSX.hub(a.c, 'assignments', { a: a.id }); });
   $('asList').addEventListener('keydown', e => { const r = e.target.closest('[data-asgo]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
   // New goes away once you've rested on it or tabbed to it
