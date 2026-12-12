@@ -4821,7 +4821,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['appearance', 'layout', 'Window', 'layout fullscreen windowed full screen background'], ['appearance', 'scores', 'Scores on status stickers', 'scores points percent percentage sticker status grade letter'],
     ['appearance', 'hideGrades', 'Hide grades until tapped', 'hide blur private privacy grades scores tap screen share class'], ['appearance', 'letters', 'Letter grades on stickers', 'letter grade sticker a b c score'], ['appearance', 'hideLocked', 'Hide locked assignments', 'locked closed submissions upcoming home assignments streak hide'],
     ['appearance', 'decimals', 'Decimals on grades', 'decimal decimals percent round whole number grade'], ['appearance', 'week', 'Week starts on', 'week start sunday monday calendar first day'],
-    ['appearance', 'install', 'Install app', 'install app desktop computer dock taskbar window shortcut'], ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
+    ['about', 'install', 'Install app', 'install app desktop computer dock taskbar window shortcut'], ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
     ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
@@ -4835,7 +4835,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   ].map(([s, id, t, k]) => ({ s, id, t, k }));
 
   const plus = () => SG.plan === 'plus', incog = () => SG.mode === 'incognito', peers = () => SG.plan !== 'free';
-  // Install app (public/js/averages-install.js): 'prompt' in Chrome and Edge, 'safari' in Safari on a Mac, else 'none' and no row
+  // About > Install app (public/js/averages-install.js): 'prompt' in Chrome and Edge, 'safari' in Safari on a Mac, else 'none' and no row
   const instKind = () => (window.AVI ? window.AVI.kind() : 'none');
   const billingOn = () => !!(LIVE.billing && LIVE.billing.enabled);
   // with billing off, everything that would need Plus is free
@@ -4860,7 +4860,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   };
   const termRow = () => { const t = termText(); return t ? `<div class="sg-row" data-set="term">${tx('Grading period', esc(t))}${FSX.term.on() ? btn('term', 'Change', ' data-term-open aria-haspopup="dialog" aria-expanded="false"') : ''}</div>` : ''; };
   // the browser says it can install (or just did): the row appears or goes away
-  addEventListener('avi:change', () => { try { if (SG.sec === 'appearance' && !SGV.aiModel && $('sgPane')) sgPane(); } catch (_) {} });
+  addEventListener('avi:change', () => { try { if (SG.sec === 'about' && !SGV.aiModel && $('sgPane')) sgPane(); } catch (_) {} });
   addEventListener('fs:term', () => { const sm = document.querySelector('[data-set="term"] .tx small'); if (sm) sm.textContent = termText(); });
   const plusChip = () => `<span class="sg-chip plus">${ico('star')}Plus</span>`;
   const btn = (act, t, extra = '', cls = '') => `<button class="btn${cls}" data-act="${act}"${extra}>${t}</button>`;
@@ -4984,10 +4984,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     appearance: () => {
       const potato = document.body.classList.contains('potato-mode'), rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const ik = instKind();
       return `
-      ${ik === 'prompt' ? grp('App', row('install', 'Install app', 'Opens Averages in its own window, with its own icon in your dock or taskbar.', btn('install', 'Install'))) : ''}
-      ${ik === 'safari' ? grp('App', row('install', 'Install app', 'In Safari, choose File, then Add to Dock.')) : ''}
       ${sec('Window', `<div class="sg-opts" role="group" aria-label="Window" data-set="layout">${[['full', 'Fullscreen', 'Uses the whole screen. Our new look.'], ['windowed', 'Windowed', 'A lighter weight version of Averages.io.']].map(([v, t, d]) => `<button class="sg-opt" data-seg="layout" data-v="${v}" aria-pressed="${SG.layout === v}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>`)}
       ${sec('Theme', `<div class="sg-skins" role="group" aria-label="Theme" data-set="fstheme">${FS_SKINS.map(([v, t, full]) => `<button class="sg-skin" data-seg="skin" data-v="${v}" aria-pressed="${SG.skin === v}"><span class="sg-is" aria-hidden="true"><i class="isp-lg"></i><i class="isp-nm"></i><i class="isp-av"></i><i class="isp-rl"></i><i class="isp-sh"></i><i class="isp-h"></i><i class="isp-c1"></i><i class="isp-c2"></i><i class="isp-l1"></i><i class="isp-l2"></i><i class="isp-l3"></i></span><span class="lb"><b>${t}</b><small>${full}</small></span></button>`).join('')}</div>`)}
       ${grp('Colors',
@@ -5163,8 +5160,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), mod = mac ? '⌘' : 'Ctrl';
       const keys = (...k) => `<span class="sg-keys">${k.map(x => `<kbd>${x}</kbd>`).join('')}</span>`;
       const link = (id, t, sub) => `<button class="sg-row" data-set="${id}" data-act="${id}">${tx(t, sub)}${ico('chev-r', 'i chev')}</button>`;
+      const ik = instKind();
       return `
       ${grp('', `<div class="sg-row sg-ver" data-set="version"><a class="sg-ver-link" href="https://github.com/averages-io" target="_blank" rel="noopener noreferrer" aria-label="Averages.io on GitHub" title="Averages.io on GitHub"><img src="${LOGO_SRC}" alt=""></a>${tx('Averages.io', `${STAGE}${VER} (<a class="sg-build" href="https://github.com/averages-io/averages.io/commits/main/" target="_blank" rel="noopener noreferrer" title="${esc(WHEN)}">Build ${esc(SHA.slice(0, 7))}</a>)`)}</div>`)}
+      ${ik === 'prompt' ? grp('App', row('install', 'Install app', 'Opens Averages in its own window, with its own icon in your dock or taskbar.', btn('install', 'Install'))) : ''}
+      ${ik === 'safari' ? grp('App', row('install', 'Install app', 'In Safari, choose File, then Add to Dock.')) : ''}
       ${(() => { const KS = window.AveragesShortcuts, lab = a => KS ? KS.label(KS.get(a)) : (a === 'search' ? [mod, 'K'] : ['/']);
         const kb = (a, t, sub) => `<div class="sg-row" data-set="kbd">${tx(t, sub)}${keys(...lab(a))}${btn('kbset', 'Change', ` data-arg="${a}"`)}${KS && KS.changed(a) ? btn('kbreset', 'Reset', ` data-arg="${a}"`) : ''}</div>`;
         return grp('Keyboard shortcuts',

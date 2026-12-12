@@ -1,4 +1,4 @@
-// Installing Averages as an app on a computer: Settings > Appearance > App.
+// Installing Averages as an app on a computer: Settings > About > App.
 //
 // Computers only. Phones and tablets get no manifest, so their browsers don't offer to install
 // (their own "Add to Home Screen" still works, and opens in the browser like a bookmark).
