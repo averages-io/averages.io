@@ -87,8 +87,13 @@
     document.getElementById('d').textContent = T[lang][1];
     document.getElementById('b').textContent = T[lang][2];
   }
-  document.getElementById('b').addEventListener('click', function () { location.reload(); });
-  window.addEventListener('online', function () { location.reload(); });
+  // sent here from a saved page opened in a browser tab (?back=): trying again goes back to that page
+  var back = null;
+  try { back = new URLSearchParams(location.search).get('back'); } catch (e) { /* old browser */ }
+  if (!back || !/^\/(?![\/\\])/.test(back)) back = null;
+  function again() { if (back) location.replace(back); else location.reload(); }
+  document.getElementById('b').addEventListener('click', again);
+  window.addEventListener('online', again);
 })();
 </script>
 </body>

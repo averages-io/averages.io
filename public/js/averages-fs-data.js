@@ -2161,11 +2161,17 @@
     var first = !v || typeof v !== 'object' || typeof v.ids !== 'object';
     if (first) v = { at: now, ids: {} };
     var changed = first, out = {};
+    // Work that was just posted when it turned up (v.np): newer than everything this device knew. Schoology numbers
+    // work in the order it's posted, so that's not old work that only now shows up in the lists.
+    var top = 0; Object.keys(v.ids).forEach(function (k) { var n = Number(k); if (n > top) top = n; });
+    if (!v.np || typeof v.np !== 'object') v.np = {};
+    Object.defineProperty(out, 'posted', { value: v.np });
     ids.forEach(function (id) {
-      if (!(id in v.ids)) { v.ids[id] = first ? 0 : now; changed = true; }
+      if (!(id in v.ids)) { v.ids[id] = first ? 0 : now; if (!first && Number(id) > top) v.np[id] = 1; changed = true; }
       if (v.ids[id] && now - v.ids[id] < 7 * DAY) out[id] = v.ids[id];
     });
-    if (changed) { var k = Object.keys(v.ids); if (k.length > 600) k.slice(0, k.length - 600).forEach(function (x) { delete v.ids[x]; }); try { localStorage.setItem('averages_known_work', JSON.stringify(v)); } catch (e) { /* full or off */ } }
+    if (changed) { var k = Object.keys(v.ids); if (k.length > 600) k.slice(0, k.length - 600).forEach(function (x) { delete v.ids[x]; });
+      Object.keys(v.np).forEach(function (x) { if (!(x in v.ids)) delete v.np[x]; }); try { localStorage.setItem('averages_known_work', JSON.stringify(v)); } catch (e) { /* full or off */ } }
     return out;
   }
   // ---------- grading terms (the bundle's TERMS and TERM, from the API's src/terms.ts) ----------
@@ -2302,14 +2308,15 @@
     });
     var WORK_NOW = arr(b.OVERDUE).concat(arr(b.TODAY), arr(b.UPCOMING)).filter(function (a) { return a.id && C[a.courseId]; });
     var kw = knownWork(WORK_NOW.map(function (a) { return String(a.id); }), now), ntHave = {};
-    // "New assignment" is only for work that's still to do: not past due when it turned up (a list that changed
-    // shape, or a new device, isn't news), and not already graded or excused
-    var doneNow = {};
+    // "New assignment" is for work still to do: not already graded or excused, and not past due when it turned up
+    // (a list that changed shape, or a new device, isn't news) unless it was just posted past due
+    var doneNow = {}, asgNew = {};
     Object.keys(gbAll).forEach(function (c) { arr(obj(gbAll[c]).categories).forEach(function (cat) { arr(cat.assignments).forEach(function (g) { if (g && ((g.graded && typeof g.score === 'number') || g.excused)) doneNow[c + ':' + g.id] = true; }); }); });
     WORK_NOW.forEach(function (a) {
       var id = String(a.id), at = kw[id]; if (!at || ntHave[id]) return; ntHave[id] = true;
       var dueMs = Date.parse(a.dueAt);
-      if ((!isNaN(dueMs) && dueMs < at) || doneNow[a.courseId + ':' + id]) return;
+      if ((!isNaN(dueMs) && dueMs < at && !kw.posted[id]) || doneNow[a.courseId + ':' + id]) return;
+      asgNew[id] = true;
       NT.push({ id: 'a:' + id, kind: 'a', raw: id, ago: Math.max(0, Math.round((now - at) / 60000)), c: a.courseId, k: 'new', ic: 'new', t: a.title || 'Assignment', d: a.due ? 'Due ' + a.due : 'New assignment', unread: true });
     });
     arr(raw.files && raw.files.files).forEach(function (f) {
@@ -2404,6 +2411,7 @@
         id: String(a.id), c: c, gp: gpOf[key] || '', t: a.title || g.title || 'Assignment', type: type, kind: type === 'assessment' ? 'test' : 'assignment', disc: type === 'discussion', outside: outside, noDrop: noDropbox, locked: lockedNow,
         dueAt: dueMs, off: offOf(dueMs), day: dueMs != null ? WD[W(dueMs).getDay()] : '', time: dueMs != null ? timeOf(dueMs) : '',   // shown in the picked zone, not the label the API made
         pts: typeof g.points === 'number' && g.points > 0 ? g.points : null, st: st,
+        fresh: !!asgNew[String(a.id)] && !seen.has('a', String(a.id)),   // new work: the Assignments page's NEW sticker
         marked: !!(g.missing && !sub && !noDrop),   // the teacher marked it missing (st 'missing' is also work that's only past due)
         turnedAt: sub ? sub.at : tin ? tin.at : 0, turned: sub ? (sub.at ? dayLabel(sub.at, now) : 'earlier') : tin && tin.at ? dayLabel(tin.at, now) : done ? 'earlier' : null, sent: sub ? sub.files : undefined, posted: (done && !tin) || undefined,
         // turned in late: Schoology says so, or it came in after the due date (graded tests taken in class have neither)

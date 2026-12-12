@@ -3925,6 +3925,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
    Each one lands differently: high or low on the end of the word before it, or somewhere along the top of the line under it, always covering 2 to 4px, or the top of the line under it, so the text stays readable. */
 (() => {
   const TILTS = [-12, -9, -6, -3, 4, 7, 10, 13];
+  // Each sticker's tilt and spot, by its item: when a list is drawn again (a background check brought something new),
+  // its stickers come back where they were, without dropping in again, instead of landing somewhere else each time.
+  const MEM = new Map();
   const hash = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 13; return h >>> 1; };
   const seedOf = el => { const host = el.closest('[data-mid], [data-mpid], [data-agopen], [data-gw], [data-rgw], [data-gdopen], [data-flgo], [role="row"], .upd, button, a, li, tr') || el.parentNode; return hash((host ? host.textContent : '') + el.textContent); };
   const textRight = el => { try { const r = document.createRange(); r.selectNodeContents(el); return Math.min(r.getBoundingClientRect().right, el.getBoundingClientRect().right); } catch (_) { return el.getBoundingClientRect().right; } };
@@ -4035,7 +4038,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const lbox = (el.closest(HOST) || el.parentElement || document.body).parentElement || document.body;
     const before = [...lbox.querySelectorAll('.newtag[data-spot]')].filter(x => x !== el && (x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
     if (before && SPOTS[start] === before.dataset.spot) start = (start + 1) % SPOTS.length;
-    const order = SPOTS.slice(start).concat(SPOTS.slice(0, start));
+    // landing again (the page resized, or the list was drawn again): the spot it had, while it still fits
+    const had = (MEM.get(h) || {}).spot;
+    const order = had ? [had].concat(SPOTS.filter(s => s !== had)) : SPOTS.slice(start).concat(SPOTS.slice(0, start));
     let spot = 'end';
     if (order[0] !== 'end') {
       const host = hostOf(el);
@@ -4047,6 +4052,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     if (spot === 'end') { el.style.position = el.style.left = el.style.top = el.style.margin = ''; el.style.setProperty('--tx', el.dataset.tx || '0px'); el.style.setProperty('--ty', el.dataset.ty || '0px'); fitEnd(el); }
     el.dataset.spot = spot; el.dataset.fitted = '1'; el.dataset.shown = '1';
+    const mm = MEM.get(h) || { tilt: parseFloat(el.style.getPropertyValue('--tilt')) || 0 }; mm.spot = spot; mm.shown = true; MEM.set(h, mm);
   }
   let rz = 0; // the layout changed: land every sticker again
   const refitAll = ms => { clearTimeout(rz); rz = setTimeout(() => document.querySelectorAll('.newtag[data-fitted]').forEach(el => { delete el.dataset.fitted; fit(el); }), ms); };
@@ -4063,6 +4069,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const box = (el.closest(HOST) || el.parentElement || document.body).parentElement || document.body;
     const prev = [...box.querySelectorAll('.newtag[data-tilted]')].filter(x => x !== el && (x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
     if (prev) { const pt = parseFloat(prev.style.getPropertyValue('--tilt')) || 0; if (Math.sign(pt) === Math.sign(t) || Math.abs(pt - t) < 6) { const flip = TILTS.filter(x => Math.sign(x) !== Math.sign(pt)); t = flip[(h >> 3) % flip.length]; } }
+    const m = MEM.get(h);
+    if (m) { t = m.tilt; if (m.shown) el.style.animation = 'none'; } else MEM.set(h, { tilt: t });
     el.style.setProperty('--tilt', t + 'deg');
     el.style.setProperty('--ty', ((h >> 4) % 5) - 2 + 'px');
     el.style.setProperty('--tx', ((h >> 7) % 3) - 1 + 'px');

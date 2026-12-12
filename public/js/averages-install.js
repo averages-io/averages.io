@@ -55,8 +55,18 @@
       return c && c.outcome === 'accepted' ? 'accepted' : 'dismissed';
     }, function () { fire(); return 'dismissed'; });
   }
-  window.AVI = { kind: kind, prompt: prompt, installed: installed, desktop: function () { return DESKTOP; } };
+  var offline = { on: false, at: 0, used: false };
+  window.AVI = { kind: kind, prompt: prompt, installed: installed, desktop: function () { return DESKTOP; }, offline: function () { return offline.on ? { at: offline.at } : null; } };
   if (!DESKTOP) return;
+
+  // A saved copy of this page (the app's offline mode, sw.js) opened in a browser tab instead of the app window:
+  // offline mode is the app's only, so the tab gets the offline page, which comes back here once it's online.
+  var savedMeta = document.querySelector('meta[name="averages-saved"]');
+  if (savedMeta && !installed()) {
+    try { window.stop(); } catch (e) {}
+    location.replace('/offline?back=' + encodeURIComponent(location.pathname + location.search));
+    return;
+  }
 
   var head = document.head || document.documentElement;
   if (!document.querySelector('link[rel="manifest"]')) {
@@ -108,4 +118,166 @@
     var dark = window.matchMedia('(prefers-color-scheme: dark)');
     if (dark.addEventListener) dark.addEventListener('change', paint);
   } catch (e) {}
+
+  // ---------- Offline mode (the installed app only) ----------
+  // With no internet, the app shows what it last saved: each page opened while online (sw.js keeps the page and
+  // its files) and the class data that page asked for (kept here, from the API's answers). Read-only: turning in,
+  // sending and other changes still need the internet, and say so as they do now. The bell at the top reads
+  // "Offline Mode" meanwhile. Back online, the page loads again with fresh data.
+  // Signing out deletes all of it (the sign-in page clears every cache).
+  var DATA_CACHE = 'averages-app-data-v1';
+  var API = location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
+  var MAX_BYTES = 4e6;
+  // dates and fingerprints change from one ask to the next: the saved answer is for the same thing without them
+  var LOOSE = { since: 1, start: 1, end: 1, tz: 1 };
+  function dataKey(u) {
+    var url = new URL(u), q = [];
+    url.searchParams.forEach(function (v, k) { if (!LOOSE[k]) q.push([k, v]); });
+    q.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+    return url.origin + url.pathname + (q.length ? '?' + q.map(function (p) { return encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1]); }).join('&') : '');
+  }
+  // class data only: sign-in and account changes always go to the network
+  function keepsData(u) {
+    if (typeof u !== 'string' || u.indexOf(API + '/') !== 0) return false;
+    var path = u.slice(API.length).split('?')[0];
+    return path === '/auth/me' || !/^\/(auth|billing|canva|google|ms|onedrive|media)(\/|$)/.test(path);
+  }
+  function save(u, res) {
+    var type = res.headers.get('Content-Type') || '';
+    if (type.indexOf('json') < 0 || Number(res.headers.get('Content-Length')) > MAX_BYTES || !window.caches) return;
+    var fp = res.headers.get('X-Averages-Fp');
+    res.text().then(function (body) {
+      // "nothing changed since" answers mean the saved one is still right
+      if (body.length > MAX_BYTES || /^\s*\{\s*"unchanged"\s*:\s*true/.test(body)) return;
+      var h = { 'Content-Type': type, 'X-Averages-Saved': String(Date.now()) };
+      if (fp) h['X-Averages-Fp'] = fp;
+      return caches.open(DATA_CACHE).then(function (c) { return c.put(dataKey(u), new Response(body, { status: 200, headers: h })); });
+    }).catch(function () { /* storage full or off: not saved this time */ });
+  }
+  function fromSaved(u) {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(DATA_CACHE).then(function (c) { return c.match(dataKey(u)); }).then(function (hit) {
+      if (!hit) return null;
+      var at = Number(hit.headers.get('X-Averages-Saved')) || 0, fp = hit.headers.get('X-Averages-Fp');
+      offline.used = true;
+      goOffline(u.indexOf(API + '/data/bundle') === 0 ? at : 0, at);
+      var since = null; try { since = new URL(u).searchParams.get('since'); } catch (e) {}
+      if (since && fp && since === fp) return new Response('{"unchanged":true}', { status: 200, headers: { 'Content-Type': 'application/json', 'X-Averages-Fp': fp } });
+      return hit;
+    }).catch(function () { return null; });
+  }
+  var netFetch = window.fetch;
+  if (typeof netFetch === 'function') {
+    window.fetch = function (input, init) {
+      var u = typeof input === 'string' ? input : input && typeof input.href === 'string' ? input.href : input && input.url;
+      var method = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+      if (method !== 'GET' || !keepsData(u)) return netFetch.apply(this, arguments);
+      return netFetch.apply(this, arguments).then(function (res) {
+        if (offline.on) backOnline();
+        if (res.ok) save(u, res.clone());
+        return res;
+      }, function (err) {
+        // stopped on purpose (a page left, a timeout): not about being offline
+        if (err && err.name === 'AbortError') throw err;
+        return fromSaved(u).then(function (hit) { if (hit) return hit; throw err; });
+      });
+    };
+  }
+
+  // The bell at the top becomes "Offline Mode" (Fullscreen: #ntBtn's spot and look; Windowed: beside the profile).
+  var OFF_CSS = 'html.avi-off #ntBtn,html.avi-off .avb-wrap{display:none!important}'
+    + '.avi-off-pill{cursor:default;user-select:none}'
+    + '.avi-off-pill svg{width:20px;height:20px;flex:none}'
+    + '.nt-btn.avi-off-pill:hover{background:var(--inner);color:var(--ink-2)}'
+    + '.avi-off-pill.avi-win{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;margin-left:auto;margin-right:8px;border-radius:18px;'
+    + 'background:rgba(20,21,31,.78);color:#fff;font-weight:700;font-size:14px;line-height:1;white-space:nowrap;flex-shrink:0}';
+  var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M19 12.9a10 10 0 0 0-2.3-1.6"/>'
+    + '<path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M22 8.8a15 15 0 0 0-11.7-3.7"/><path d="M12 20h.01"/></svg>';
+  function tr(s) { try { return window.AvI18n ? window.AvI18n.t(s) : s; } catch (e) { return s; } }
+  function when(ms) {
+    if (!ms) return '';
+    var lang = (window.AvI18n && window.AvI18n.locale) || undefined, o = { hour: 'numeric', minute: '2-digit' }, z = '';
+    try { z = window.averagesTimeZone ? window.averagesTimeZone() : ''; if (z) o.timeZone = z; } catch (e) {}
+    var d = new Date(ms), day = function (x) { try { return x.toLocaleDateString('en-CA', z ? { timeZone: z } : {}); } catch (e) { return x.toDateString(); } };
+    if (day(d) !== day(new Date())) { o.month = 'short'; o.day = 'numeric'; }
+    try { return d.toLocaleString(lang, o); } catch (e) { return d.toLocaleString(); }
+  }
+  var pill = null, pillMo = null;
+  function placePill() {
+    if (!offline.on || !document.body) return;
+    if (!document.getElementById('aviOffCss')) {
+      var st = document.createElement('style'); st.id = 'aviOffCss'; st.textContent = OFF_CSS; (document.head || document.documentElement).appendChild(st);
+    }
+    var bell = document.getElementById('ntBtn'), win = !bell && (document.querySelector('.avb-wrap') || (function () { var p = document.getElementById('profileBtn'); return p && (p.closest('.profile-menu-wrap') || p); })());
+    var spot = bell || win;
+    if (!spot || !spot.parentNode) return;
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'aviOff'; pill.setAttribute('role', 'status'); pill.setAttribute('data-no-t', '');
+    }
+    pill.className = bell ? 'nt-btn avi-off-pill' : 'avi-off-pill avi-win';
+    var label = tr('Offline Mode'), tip = offline.at ? tr('Showing what was saved at') + ' ' + when(offline.at) : tr('No internet connection');
+    pill.innerHTML = ICON + '<span></span>';
+    pill.lastChild.textContent = label;
+    pill.title = tip; pill.setAttribute('aria-label', label + '. ' + tip);
+    if (pill.parentNode !== spot.parentNode || pill.nextSibling !== spot) spot.parentNode.insertBefore(pill, spot);
+  }
+  // still right before the bell (or the Windowed bell, once it's drawn)
+  function pillOk() {
+    if (!pill || !pill.isConnected) return false;
+    var spot = document.getElementById('ntBtn') || document.querySelector('.avb-wrap');
+    return !spot || pill.nextSibling === spot;
+  }
+  function goOffline(bundleAt, anyAt) {
+    var at = bundleAt || (offline.at ? 0 : anyAt);
+    if (at) offline.at = at;
+    var was = offline.on;
+    offline.on = true;
+    document.documentElement.classList.add('avi-off');
+    placePill();
+    // pages draw (and redraw) their top bar after this script: the pill follows the bell wherever it goes
+    if (!pillMo && window.MutationObserver) {
+      pillMo = new MutationObserver(function () { if (offline.on && !pillOk()) placePill(); });
+      pillMo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+    if (!was) { try { window.dispatchEvent(new Event('avi:offline')); } catch (e) {} }
+  }
+  function reloadWhenFree() {
+    var a = document.activeElement;
+    // never in the middle of typing: once the field is left
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { a.addEventListener('blur', function () { setTimeout(reloadWhenFree, 300); }, { once: true }); return; }
+    location.reload();
+  }
+  function backOnline() {
+    if (!offline.on) return;
+    offline.on = false;
+    document.documentElement.classList.remove('avi-off');
+    if (pillMo) { pillMo.disconnect(); pillMo = null; }
+    if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
+    try { window.dispatchEvent(new Event('avi:offline')); } catch (e) {}
+    // what's on screen came from the saved copy: load it again for real
+    if (offline.used || savedMeta) reloadWhenFree();
+  }
+  if (savedMeta) { offline.used = true; goOffline(0, Number(savedMeta.content) || 0); }
+  window.addEventListener('offline', function () { goOffline(0, 0); });
+  window.addEventListener('online', backOnline);
+  document.addEventListener('DOMContentLoaded', function () { if (offline.on) placePill(); });
+
+  // The app window tells sw.js what this page used, so it can open with no internet next time.
+  // Not when it was opened from the saved copy (there's nothing new to save).
+  function keepPage() {
+    if (savedMeta || offline.on || !navigator.serviceWorker) return;
+    var items = [{ url: location.href, page: true }], seen = {};
+    try {
+      performance.getEntriesByType('resource').forEach(function (e) {
+        var u = e.name;
+        if (seen[u] || u.indexOf(location.origin + '/') !== 0 || /[?&]_rsc=/.test(u) || items.length >= 200) return;
+        seen[u] = true; items.push({ url: u });
+      });
+    } catch (e) {}
+    // the first page after the worker is set up isn't under its control yet, so it's sent to the worker itself
+    navigator.serviceWorker.ready.then(function (reg) { if (reg.active) reg.active.postMessage({ type: 'avi-keep', items: items }); }).catch(function () {});
+  }
+  window.addEventListener('load', function () { setTimeout(keepPage, 3000); setTimeout(keepPage, 20000); });
 })();
