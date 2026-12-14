@@ -281,7 +281,10 @@ function build() {
   // '/js/averages-x.js' written in a page's own code is versioned here.
   const JS_DIR = path.resolve(HERE, "../public/js");
   const JSV = Object.fromEntries(fs.readdirSync(JS_DIR).filter((f) => /^averages-[a-z0-9-]+\.js$/.test(f)).sort().map((f) => [f, ver(path.join(JS_DIR, f))]));
-  const JSV_TAG = `<script>window.AVG_JSV=${JSON.stringify(JSV)};</script>`;
+  // the build's id (scripts/port-pages.mjs writes public/version.json first): "Finish updating" compares it with the live one
+  let APP_BUILD = "local";
+  try { APP_BUILD = String(JSON.parse(fs.readFileSync(path.resolve(HERE, "../public/version.json"), "utf8")).build || "local"); } catch { /* local */ }
+  const JSV_TAG = `<script>window.AVG_JSV=${JSON.stringify(JSV)};window.AVG_BUILD=${JSON.stringify(APP_BUILD)};</script>`;
   const I18NV = fs.existsSync(I18N_DIR) ? Object.fromEntries(fs.readdirSync(I18N_DIR).filter((f) => /^[a-z]{2}\.json$/.test(f)).sort().map((f) => [f.slice(0, 2), ver(path.join(I18N_DIR, f))])) : {};
   const I18N_TAG = `<script>window.AVG_I18NV=${JSON.stringify(I18NV)};</script>\n<script src="/js/averages-i18n.js?v=${ver(I18N_FILE)}"></script>`;
   const tag = `<script src="/js/averages-tz.js?v=${ver(TZ_FILE)}"></script>\n<script src="/js/averages-install.js?v=${ver(INSTALL_FILE)}"></script>\n${JSV_TAG}\n${I18N_TAG}\n${SPLASH_TAG}\n<script src="/js/averages-avatar.js?v=${ver(AVATAR_FILE)}"></script>\n<script src="/js/averages-note.js?v=${ver(NOTE_FILE)}"></script>\n<script src="/js/averages-fs.js?v=${ver(JS_FILE)}"></script>\n<script src="/js/averages-fs-data.js?v=${ver(DATA_FILE)}"></script>\n<script src="/js/averages-live.js?v=${ver(LIVE_FILE)}" defer></script>\n<script src="/js/averages-gpa.js?v=${ver(GPA_FILE)}" defer></script>\n<script src="/js/averages-preview.js?v=${ver(PREVIEW_FILE)}" defer></script>\n<script src="/js/averages-ai.js?v=${ver(AI_FILE)}" defer></script>\n<script src="/js/averages-ask.js?v=${ver(ASK_FILE)}" defer></script>`;

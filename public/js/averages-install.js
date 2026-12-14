@@ -83,6 +83,62 @@
   });
   window.addEventListener('appinstalled', function () { saved = null; justInstalled = true; fire(); });
 
+  // ---------- Finish updating: a newer version of Averages is out than this page has ----------
+  // Every build has an id (scripts/port-pages.mjs): pages carry theirs (window.AVG_BUILD) and /version.json says
+  // which one is live. When they differ, the Notifications button becomes "Finish updating" with the update arrow
+  // (Windowed: the bell becomes the arrow), and it loads the page again, on the new version. Looked for a few
+  // seconds after a page opens, every 30 minutes while it's showing, and when it comes back (5 minutes apart at most).
+  var UPD = { on: false, at: 0 };
+  var UPD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9"/><path d="M8.2 11.2 12 7.4l3.8 3.8"/></svg>';
+  var UPD_CSS = 'html.avi-upd:not(.avi-off) #ntBtn{display:none!important}'
+    + 'html.avi-upd .avb-wrap:not(.avi-upd-w){display:none!important}'
+    + '.avi-upd-pill{cursor:pointer}.avi-upd-pill svg{width:20px;height:20px;flex:none}'
+    + 'html.avi-off .avi-upd-pill,html.avi-off .avi-upd-w{display:none!important}';
+  function updMine() { var b = window.AVG_BUILD; return typeof b === 'string' && b && b !== 'local' ? b : ''; }
+  function updCheck(force) {
+    if (!updMine() || UPD.on || offline.on || (!force && Date.now() - UPD.at < 5 * 60000)) return;
+    UPD.at = Date.now();
+    var f = typeof netFetch === 'function' ? netFetch : window.fetch;
+    f.call(window, '/version.json?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var live = j && typeof j.build === 'string' ? j.build : '';
+      if (!live || live === 'local' || live === updMine()) return;
+      UPD.on = true;
+      document.documentElement.classList.add('avi-upd');
+      updPlace();
+      try { window.dispatchEvent(new Event('avi:update')); } catch (e) { /* fine */ }
+    }).catch(function () { /* offline: next time */ });
+  }
+  function updGo() { location.reload(); }
+  var updEl = null;
+  function updPlace() {
+    if (!UPD.on || !document.body) return;
+    if (!document.getElementById('aviUpdCss')) { var st = document.createElement('style'); st.id = 'aviUpdCss'; st.textContent = UPD_CSS; head.appendChild(st); }
+    var bell = document.getElementById('ntBtn'), win = !bell && document.querySelector('.avb-wrap:not(.avi-upd-w)');
+    var spot = bell || win; if (!spot || !spot.parentNode) return;
+    if (!updEl) {
+      var label = tr('Finish updating');
+      if (bell) {
+        updEl = document.createElement('button'); updEl.type = 'button'; updEl.className = 'nt-btn avi-upd-pill'; updEl.id = 'aviUpd';
+        updEl.innerHTML = UPD_ICON + '<span></span>'; updEl.lastChild.textContent = label;
+        updEl.title = tr('A new version of Averages is ready. This loads it.');
+        updEl.addEventListener('click', updGo);
+      } else {
+        updEl = document.createElement('div'); updEl.className = 'avb-wrap avi-upd-w';
+        updEl.innerHTML = '<button type="button" class="avb-btn" id="aviUpd">' + UPD_ICON + '</button>';
+        var b = updEl.firstChild; b.setAttribute('aria-label', label); b.title = label;
+        b.addEventListener('click', updGo);
+      }
+    }
+    if (updEl.parentNode !== spot.parentNode || updEl.nextSibling !== spot) spot.parentNode.insertBefore(updEl, spot);
+  }
+  // pages draw (and redraw) their top bar after this script: it follows the bell
+  if (window.MutationObserver) new MutationObserver(function () { if (UPD.on && (!updEl || !updEl.isConnected)) updPlace(); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('load', function () { setTimeout(function () { updCheck(true); }, 4000); });
+  setInterval(function () { if (document.visibilityState === 'visible') updCheck(true); }, 30 * 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') updCheck(false); });
+  window.AVI.update = function () { return UPD.on; };
+
   // The same worker push notifications use (averages-push.js registers it too); registering again is a no-op.
   function register() {
     if (!window.isSecureContext || !('serviceWorker' in navigator)) return;

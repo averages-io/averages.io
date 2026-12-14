@@ -459,4 +459,20 @@ if (failures > 0) {
   console.error(`\n${failures} page(s) failed to port.`);
   process.exit(1);
 }
+// This build's id, for "Finish updating" (public/js/averages-install.js): made from everything a page is built
+// from, so it only changes when the app does. Pages carry it (window.AVG_BUILD: the layout here, build-fs for
+// Fullscreen) and public/version.json says which one is live.
+{
+  const h = crypto.createHash("sha256");
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).forEach((d) => {
+    const full = path.join(dir, d.name);
+    if (d.isDirectory()) walk(full);
+    else if (/\.(tsx?|css|html|js|mjs|webmanifest)$/.test(d.name) && d.name !== "js-version.ts") { h.update(path.relative(path.resolve(HERE, ".."), full)); h.update(fs.readFileSync(full)); }
+  });
+  [APP_DIR, SRC_DIR, path.resolve(HERE, "../fs-src"), JS_DIR].forEach(walk);
+  ["../public/sw.js", "../public/manifest.webmanifest", "../package.json"].forEach((f) => { const full = path.resolve(HERE, f); if (fs.existsSync(full)) h.update(fs.readFileSync(full)); });
+  const APP_BUILD = process.env.WORKERS_CI ? h.digest("hex").slice(0, 12) : "local";
+  fs.appendFileSync(path.resolve(HERE, "../app/lib/js-version.ts"), `// This build's id ("Finish updating", public/js/averages-install.js); "local" off Cloudflare.\nexport const APP_BUILD = ${JSON.stringify(APP_BUILD)};\n`);
+  fs.writeFileSync(path.resolve(HERE, "../public/version.json"), JSON.stringify({ build: APP_BUILD }) + "\n");
+}
 console.log("\nAll pages ported.");
