@@ -64,6 +64,7 @@
   var I_OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4);
   var I_HIST = ic('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/>');
   var I_EDIT = ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>');
+  var I_FIND = ic('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>');
   var I_DEL = ic('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>');
   var I_COPY = ic('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/>', 2);
 
@@ -201,32 +202,53 @@
     '.ask-pg .ask-f,.ask-pg .ask-note{width:min(760px,calc(100% - 32px));margin-left:auto;margin-right:auto;box-sizing:border-box}',
     '.ask-pg .ask-bar{padding:10px 16px 0}',
     '#side .nav a#sideAsk[hidden]{display:none}',
-    // chat history: the list takes the chat's place in the window and the page
+    // chat history: a quick switcher over the chat, in the window and the page
     '.ask-ib[hidden]{display:none}.ask-ib[aria-pressed=true]{background:var(--inner);color:var(--ink)}',
-    '.hist-open > .ask-log,.hist-open > .ask-f,.hist-open > .ask-note{display:none}',
-    '.ask-hist{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:4px 12px 10px}',
-    '.ask-pg .ask-hist{width:min(760px,calc(100% - 32px));margin:0 auto;box-sizing:border-box;padding-top:16px}',
-    '.ask-hist[hidden]{display:none}',
-    '.ask-hs{display:flex;gap:8px;align-items:center;flex:none}',
-    '.ask-hs input{flex:1;min-width:0;height:34px;border:0;border-radius:10px;background:var(--inner);color:var(--ink);padding:0 12px;font:inherit;font-size:13.5px;font-weight:600}',
-    '.ask-hs input:focus-visible{outline:2px solid var(--accent);outline-offset:0}',
-    '.ask-hb{flex:none;height:34px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
-    '.ask-hb:hover{background:var(--inner);color:var(--ink)}.ask-hb.dng{color:#d33a3f}.ask-hb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
-    '.ask-hl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;overscroll-behavior:contain}',
-    '.ask-hg{font-size:12px;font-weight:800;color:var(--muted);margin:10px 6px 2px}.ask-hg:first-child{margin-top:2px}',
-    '.ask-hr{display:flex;align-items:center;gap:2px;border-radius:10px;padding-right:4px}',
-    '.ask-hr:hover,.ask-hr:focus-within{background:var(--inner)}',
-    '.ask-ho{flex:1;min-width:0;display:grid;gap:1px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;cursor:pointer;border-radius:10px}',
-    '.ask-ho:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}',
-    '.ask-ho b{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.ask-ho small{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.ask-hr.cur .ask-ho b{color:var(--accent)}',
-    '.ask-hr .ask-ib{width:28px;height:28px;opacity:0}.ask-hr:hover .ask-ib,.ask-hr:focus-within .ask-ib{opacity:1}',
-    '@media (hover:none){.ask-hr .ask-ib{opacity:1}}',
-    '.ask-hr input{flex:1;min-width:0;height:32px;margin:4px;border:0;border-radius:8px;background:var(--sheet);color:var(--ink);padding:0 10px;font:inherit;font-size:13.5px;font-weight:700;box-shadow:inset 0 0 0 2px var(--accent)}',
-    '.ask-hq{flex:1;min-width:0;padding:8px 10px;font-size:13px;font-weight:800;color:var(--ink)}',
-    '.ask-he{margin:auto;text-align:center;color:var(--muted);font-size:13.5px;font-weight:700;padding:20px}',
-    '.ask-hn{flex:none;margin:0;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}',
+    '.ask-pop,.ask-pg{isolation:isolate}',
+    '.ask-qs{position:absolute;inset:0;z-index:5;display:flex;justify-content:center;align-items:flex-start;padding:48px 12px 12px;background:rgba(10,10,15,.32);border-radius:inherit;animation:askFade .14s ease-out}',
+    '.ask-qs[hidden]{display:none}.ask-pg .ask-qs{padding:44px 16px 16px}',
+    '@keyframes askFade{from{opacity:0}}',
+    '.ask-qb{width:100%;max-height:100%;min-height:0;display:flex;flex-direction:column;border-radius:16px;background:var(--sheet);color:var(--ink);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.18)),inset 0 0 0 1px var(--inner);overflow:hidden}',
+    '.ask-pg .ask-qb{width:min(780px,100%);max-height:min(560px,100%)}',
+    '.ask-qi{flex:none;display:flex;align-items:center;gap:10px;height:52px;padding:0 14px 0 16px;border-bottom:1px solid var(--inner);color:var(--muted)}',
+    '.ask-qi svg{flex:none;width:18px;height:18px}',
+    '.ask-qi input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;outline:0;padding:0}',
+    '.ask-qi input::-webkit-search-cancel-button{display:none}',
+    '.ask-qs kbd{display:inline-block;padding:1px 6px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--inner);color:var(--ink-2);font:inherit;font-size:11px;font-weight:800;line-height:16px;white-space:nowrap}',
+    '.ask-qm{flex:1;min-height:0;display:flex}',
+    '.ask-pg .ask-qm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}',
+    '.ask-hl{flex:1;min-height:0;max-height:100%;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:1px;overscroll-behavior:contain}',
+    '.ask-pop .ask-hl{min-height:120px}',
+    '.ask-hg{font-size:12px;font-weight:800;color:var(--muted);margin:10px 10px 2px}.ask-hg:first-child{margin-top:4px}',
+    '.ask-qr{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 6px 6px 12px;border-radius:10px;cursor:pointer}',
+    '.ask-qr.sel{background:var(--inner);background:color-mix(in srgb,var(--accent) 14%,transparent)}.ask-qr.sel .ask-qt b,.ask-qr.cur .ask-qt b{color:var(--accent)}',
+    '.ask-qr.ask{cursor:default;background:var(--inner)}',
+    '.ask-qt{flex:1;min-width:0;display:grid;gap:1px}',
+    '.ask-qt b{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ask-qt i{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ask-qt small{font-size:11.5px;font-weight:700;color:var(--muted)}',
+    '.ask-qw{flex:none;font-size:11.5px;font-weight:700;color:var(--muted);padding-right:6px}',
+    '.ask-qs mark{background:none;color:var(--accent);text-decoration:underline;text-underline-offset:2px}',
+    '.ask-qr .ask-ib{width:28px;height:28px;display:none}.ask-qr:hover .ask-ib{display:grid}.ask-qr:hover .ask-qw{display:none}',
+    '@media (hover:none){.ask-qr.sel .ask-ib{display:grid}.ask-qr.sel .ask-qw{display:none}}',
+    '.ask-qr input{flex:1;min-width:0;height:32px;margin:0 4px 0 -6px;border:0;border-radius:8px;background:var(--sheet);color:var(--ink);padding:0 10px;font:inherit;font-size:13.5px;font-weight:700;box-shadow:inset 0 0 0 2px var(--accent)}',
+    '.ask-qp{min-width:0;overflow:auto;border-left:1px solid var(--inner);padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--panel,var(--inner))}',
+    '.ask-qp:empty{display:none}',
+    '.ask-qpm{font-size:12px;font-weight:800;color:var(--muted)}',
+    '.ask-qpu{align-self:flex-end;max-width:88%;padding:8px 12px;border-radius:14px;background:var(--sheet);font-size:13px;font-weight:700;overflow-wrap:anywhere}',
+    '.ask-qpa{font-size:13px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}',
+    '.ask-qf{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 8px 8px 14px;border-top:1px solid var(--inner);font-size:11.5px;font-weight:700;color:var(--muted)}',
+    '.ask-qf kbd{margin-right:4px}.ask-pop .ask-qf{gap:4px 10px;font-size:11px;padding-left:12px}',
+    '.ask-qf .ask-hb{margin-left:auto;height:26px;padding:0 8px;font-size:11.5px}.ask-qf .ask-hb[hidden]{display:none}',
+    '.ask-hb{flex:none;height:30px;padding:0 10px;border:0;border-radius:9px;background:none;color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
+    '.ask-hb:hover{background:var(--sheet);color:var(--ink)}.ask-hb.dng{color:#d33a3f}.ask-hb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
+    '.ask-hq{flex:1;min-width:0;font-size:13px;font-weight:800;color:var(--ink)}',
+    '.ask-he{margin:auto;text-align:center;color:var(--muted);font-size:13.5px;font-weight:700;padding:20px;display:grid;gap:4px}.ask-he small{font-size:12px}',
+    // a chat opened from a search: the message that matched, for a moment
+    '.ask-flash{animation:askFlash 1.8s ease-out}.ask-a.ask-flash{border-radius:12px}',
+    '@keyframes askFlash{0%,45%{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent)}100%{background:transparent;box-shadow:0 0 0 6px transparent}}',
+    'body.potato-mode .ask-qs,body.potato-mode .ask-flash{animation:none}',
+    '@media (prefers-reduced-motion:reduce){.ask-qs,.ask-flash{animation:none}}',
     '.ask-old{align-self:center;margin:0;padding:6px 12px;border-radius:999px;background:var(--inner);font-size:12.5px;font-weight:700;color:var(--muted);text-align:center}',
   ].join('');
 
@@ -645,6 +667,14 @@
       meta = { id: c.id, title: c.title, q: Promise.resolve() };
       down();
     }
+    /** To turn n's question (or its answer), lit up for a moment: where a search of the saved chats found it. */
+    function jump(n, answer) {
+      var u = log.querySelectorAll('.ask-u')[n]; if (!u) return;
+      var el = answer && u.nextElementSibling && u.nextElementSibling.classList.contains('ask-a') ? u.nextElementSibling : u;
+      if (el.scrollIntoView) el.scrollIntoView({ block: answer ? 'start' : 'center' });
+      el.classList.remove('ask-flash'); void el.offsetWidth; el.classList.add('ask-flash');
+      setTimeout(function () { el.classList.remove('ask-flash'); }, 2000);
+    }
     /** After an answer: saved to this chat's record (made with its first answer), when chat history is on. */
     function keep(m, text, res, secs) {
       var me = who();
@@ -811,79 +841,183 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); var v = q.value; q.value = ''; fit(); ask(v); });
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     q.addEventListener('input', fit);
-    return { ask: ask, reset: reset, take: take, adopt: adopt, open: open, id: function () { return meta.id; }, focus: function () { q.focus(); } };
+    return { ask: ask, reset: reset, take: take, adopt: adopt, open: open, jump: jump, id: function () { return meta.id; }, focus: function () { q.focus(); } };
   }
-  /** The saved chats of a window or the page: open one, rename, delete one or all, search them. */
+  /**
+   * The saved chats of a window or the page, as a quick switcher over the chat: type to search them (names, questions
+   * and answers, on this device), ↑↓ to move, Enter to open (at the message that matched), Ctrl R to rename, Ctrl
+   * Backspace to delete. With nothing typed it lists the latest. The page shows the highlighted chat beside the list.
+   */
   function History(root, chat) {
-    var panel = root.querySelector('.ask-hist'), list = panel.querySelector('.ask-hl'), find = panel.querySelector('.ask-hs input');
-    var allBtn = panel.querySelector('[data-h="all"]'), hb = root.querySelector('[data-a="hist"]');
-    var items = [], sure = false, failed = false;
-    function isOpen() { return root.classList.contains('hist-open'); }
+    var ov = root.querySelector('.ask-qs'), box = ov.querySelector('.ask-qb'), list = ov.querySelector('.ask-hl'), find = ov.querySelector('.ask-qi input');
+    var prev = ov.querySelector('.ask-qp'), allBtn = ov.querySelector('[data-h="all"]'), hb = root.querySelector('[data-a="hist"]');
+    var items = [], rows = [], sel = 0, sure = false, failed = false, asking = '', naming = '', uid = 'q' + Math.random().toString(36).slice(2, 8);
+    function isOpen() { return !ov.hidden; }
     function close(focus) {
       if (!isOpen()) return;
-      root.classList.remove('hist-open'); panel.hidden = true; hb.setAttribute('aria-pressed', 'false'); sure = false;
+      ov.hidden = true; hb.setAttribute('aria-pressed', 'false'); sure = false; asking = ''; naming = '';
       if (focus) chat.focus();
     }
     function open() {
-      root.classList.add('hist-open'); panel.hidden = false; hb.setAttribute('aria-pressed', 'true'); find.value = ''; sure = false;
-      load().then(function () { if (isOpen()) find.focus(); });
+      ov.hidden = false; hb.setAttribute('aria-pressed', 'true'); find.value = ''; sel = 0; sure = false; asking = ''; naming = '';
+      find.focus();
+      load();
     }
-    function load() { return H.all().then(function (l) { items = l; failed = false; draw(); }, function () { items = []; failed = true; draw(); }); }
-    var inText = function (c) {
-      return (String(c.title || '') + '\n' + (c.turns || []).map(function (tn) { return tn.q + '\n' + ((tn.res && tn.res.parts) || []).map(function (p) { return p.text; }).join('\n'); }).join('\n')).toLowerCase();
-    };
+    function load() { return H.all().then(function (l) { items = l.map(prepItem); failed = false; draw(); }, function () { items = []; failed = true; draw(); }); }
+    // what search looks through, lower-cased once a load
+    function prepItem(c) {
+      var ts = (c.turns || []).map(function (tn) { return { q: String(tn.q || ''), a: ((tn.res && tn.res.parts) || []).map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ') }; });
+      var nr = (c.turns || []).reduce(function (s, tn) { return s + ((tn.res && tn.res.neurons && Number(tn.res.neurons.question)) || 0); }, 0);
+      return { c: c, title: String(c.title || ''), lt: String(c.title || '').toLowerCase(), ts: ts.map(function (x) { return { q: x.q, a: x.a, lq: x.q.toLowerCase(), la: x.a.toLowerCase() }; }), nr: nr };
+    }
+    function neurons(n) { return (n ? (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString()) : '0') + ' ' + t('neurons'); }
     function when(c) { var at = c.up || c.at; return groupOf(at) === 'Today' ? clock(at) : dayLabel(at); }
-    function rowHtml(c, cur) {
-      var n = (c.turns || []).length;
-      return '<div class="ask-hr' + (c.id === cur ? ' cur' : '') + '" role="listitem" data-id="' + esc(c.id) + '"><button type="button" class="ask-ho" data-h="open"><b data-no-t>' + esc(c.title || t('Chat')) + '</b><small>' + esc(when(c) + ' · ' + n + ' ' + t(n === 1 ? 'question' : 'questions')) + '</small></button>' +
-        '<button type="button" class="ask-ib" data-h="ren" aria-label="' + esc(t('Rename')) + '" title="' + esc(t('Rename')) + '">' + I_EDIT + '</button>' +
-        '<button type="button" class="ask-ib" data-h="del" aria-label="' + esc(t('Delete')) + '" title="' + esc(t('Delete')) + '">' + I_DEL + '</button></div>';
+    function words(v) { return v.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); }
+    function hasAll(s, ws) { for (var i = 0; i < ws.length; i++) if (s.indexOf(ws[i]) < 0) return false; return true; }
+    // text with the searched words marked (escaped first, so a saved chat's text is only ever text)
+    function marked(s, ws) {
+      if (!ws.length) return esc(s);
+      var low = s.toLowerCase(), hits = [];
+      ws.forEach(function (w) { var i = 0; while ((i = low.indexOf(w, i)) >= 0) { hits.push([i, i + w.length]); i += w.length; } });
+      hits.sort(function (a, b) { return a[0] - b[0]; });
+      var out = '', at = 0;
+      hits.forEach(function (h) { if (h[0] < at) { if (h[1] > at) { out += '<mark>' + esc(s.slice(at, h[1])) + '</mark>'; at = h[1]; } return; } out += esc(s.slice(at, h[0])) + '<mark>' + esc(s.slice(h[0], h[1])) + '</mark>'; at = h[1]; });
+      return out + esc(s.slice(at));
+    }
+    // the part of a question or answer around the first word found
+    function around(s, ws) {
+      var low = s.toLowerCase(), i = Math.min.apply(null, ws.map(function (w) { var k = low.indexOf(w); return k < 0 ? Infinity : k; }));
+      if (!isFinite(i)) return s.slice(0, 80);
+      var from = i > 24 ? i - 20 : 0, to = Math.min(s.length, from + 80);   // the word found stays in sight in a narrow row
+      if (from > 0) { var sp = s.indexOf(' ', from); if (sp > 0 && sp < i) from = sp + 1; }
+      return (from > 0 ? '…' : '') + s.slice(from, to).trim() + (to < s.length ? '…' : '');
+    }
+    /** Chats whose name has every word first, then a question, then an answer; newest first within each. */
+    function search(v) {
+      var ws = words(v);
+      if (!ws.length) return items.map(function (it) { return { it: it, turn: -1, line: '', ws: ws }; });
+      var out = [];
+      items.forEach(function (it) {
+        if (hasAll(it.lt, ws)) { out.push({ it: it, rank: 0, turn: -1, line: '', ws: ws }); return; }
+        for (var i = 0; i < it.ts.length; i++) if (hasAll(it.ts[i].lq, ws)) { out.push({ it: it, rank: 1, turn: i, part: 'q', line: around(it.ts[i].q, ws), ws: ws }); return; }
+        for (var j = 0; j < it.ts.length; j++) if (hasAll(it.ts[j].la, ws)) { out.push({ it: it, rank: 2, turn: j, part: 'a', line: around(it.ts[j].a, ws), ws: ws }); return; }
+      });
+      return out.sort(function (a, b) { return a.rank - b.rank || (b.it.c.up || 0) - (a.it.c.up || 0); });
+    }
+    function rowHtml(r, i, cur) {
+      var c = r.it.c, id = esc(c.id);
+      if (asking === c.id) return '<div class="ask-qr ask" id="' + uid + i + '" role="option" aria-selected="' + (i === sel) + '" data-id="' + id + '"><span class="ask-hq">' + esc(t('Delete this chat?')) + '</span><button type="button" class="ask-hb dng" data-h="delok" tabindex="-1">' + esc(t('Delete')) + '</button><button type="button" class="ask-hb" data-h="delno" tabindex="-1">' + esc(t('Cancel')) + '</button></div>';
+      return '<div class="ask-qr' + (i === sel ? ' sel' : '') + (c.id === cur ? ' cur' : '') + '" id="' + uid + i + '" role="option" aria-selected="' + (i === sel) + '" data-id="' + id + '" data-i="' + i + '">' +
+        '<div class="ask-qt"><b data-no-t>' + marked(c.title || t('Chat'), r.turn < 0 ? r.ws : []) + '</b>' + (r.line ? '<i data-no-t>' + marked(r.line, r.ws) + '</i>' : '') + '<small>' + esc(neurons(r.it.nr)) + '</small></div>' +
+        '<span class="ask-qw">' + esc(when(c)) + '</span>' +
+        '<button type="button" class="ask-ib" data-h="ren" tabindex="-1" aria-label="' + esc(t('Rename')) + '" title="' + esc(t('Rename')) + ' (Ctrl R)">' + I_EDIT + '</button>' +
+        '<button type="button" class="ask-ib" data-h="del" tabindex="-1" aria-label="' + esc(t('Delete')) + '" title="' + esc(t('Delete')) + ' (Ctrl Backspace)">' + I_DEL + '</button></div>';
     }
     function draw() {
-      var qv = find.value.trim().toLowerCase(), cur = chat.id();
-      var l = qv ? items.filter(function (c) { return inText(c).indexOf(qv) >= 0; }) : items;
+      if (naming) return;   // renaming: the list stays as it is until that's done
+      var v = find.value.trim(), cur = chat.id();
+      rows = search(v);
+      if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
       allBtn.hidden = !items.length;
-      var html = sure && items.length ? '<div class="ask-hr" role="listitem"><span class="ask-hq">' + esc(t('Delete all ' + items.length + ' saved ' + (items.length === 1 ? 'chat' : 'chats') + '?')) + '</span><button type="button" class="ask-hb dng" data-h="allok">' + esc(t('Delete all')) + '</button><button type="button" class="ask-hb" data-h="allno">' + esc(t('Cancel')) + '</button></div>' : '';
+      var html = sure && items.length ? '<div class="ask-qr ask"><span class="ask-hq">' + esc(t('Delete all ' + items.length + ' saved ' + (items.length === 1 ? 'chat' : 'chats') + '?')) + '</span><button type="button" class="ask-hb dng" data-h="allok">' + esc(t('Delete all')) + '</button><button type="button" class="ask-hb" data-h="allno">' + esc(t('Cancel')) + '</button></div>' : '';
       if (failed) html += '<p class="ask-he">' + esc(t('Saved chats can\'t be read in this browser right now.')) + '</p>';
-      else if (!l.length) html += '<p class="ask-he">' + esc(qv ? t('No saved chats match that.') : t('No saved chats yet. Chats you have here are saved on this computer, so you can come back to them.')) + '</p>';
+      else if (!rows.length) html += '<p class="ask-he">' + esc(v ? t('No saved chats match that.') : t('No saved chats yet.')) + '<small>' + esc(t('Saved on this computer only. Signing out deletes them.')) + '</small></p>';
       var g = '';
-      l.forEach(function (c) { var gg = groupOf(c.up || c.at); if (gg !== g) { g = gg; html += '<div class="ask-hg">' + esc(t(g)) + '</div>'; } html += rowHtml(c, cur); });
+      rows.forEach(function (r, i) {
+        if (!v) { var gg = groupOf(r.it.c.up || r.it.c.at); if (gg !== g) { g = gg; html += '<div class="ask-hg" role="presentation">' + esc(t(g)) + '</div>'; } }
+        html += rowHtml(r, i, cur);
+      });
       list.innerHTML = html;
+      find.setAttribute('aria-activedescendant', rows.length ? uid + sel : '');
+      peek();
     }
-    function rename(row, id) {
-      var c = items.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    // the page: the highlighted chat beside the list (its first question, or the one that matched, and the answer)
+    function peek() {
+      if (!prev) return;
+      var r = rows[sel];
+      if (!r) { prev.innerHTML = ''; return; }
+      var c = r.it.c, k = Math.max(0, r.turn), tn = r.it.ts[k] || { q: '', a: '' }, at = ((c.turns || [])[k] || {}).at || c.up || c.at, more = r.it.ts.length - 1;
+      var a = tn.a.length > 420 ? tn.a.slice(0, 400).replace(/\s+\S*$/, '') + '…' : tn.a;
+      prev.innerHTML = '<div class="ask-qpm">' + esc((groupOf(at) === 'Today' ? t('Today') : dayLabel(at)) + ' · ' + clock(at)) + '</div>' +
+        '<div class="ask-qpu" data-no-t>' + marked(tn.q, r.part === 'q' ? r.ws : []) + '</div><div class="ask-qpa" data-no-t>' + marked(a, r.part === 'a' ? r.ws : []) + '</div>' +
+        (more > 0 ? '<div class="ask-qpm">+ ' + more + ' ' + esc(t(more === 1 ? 'more question' : 'more questions')) + '</div>' : '');
+    }
+    function pick(i) {
+      if (!rows.length) return;
+      sel = Math.max(0, Math.min(rows.length - 1, i));
+      [].forEach.call(list.querySelectorAll('.ask-qr[data-i]'), function (x) { var on = +x.getAttribute('data-i') === sel; x.classList.toggle('sel', on); x.setAttribute('aria-selected', String(on)); if (on && x.scrollIntoView) x.scrollIntoView({ block: 'nearest' }); });
+      find.setAttribute('aria-activedescendant', uid + sel);
+      peek();
+    }
+    function go(i) {
+      var r = rows[i]; if (!r) return;
+      var id = r.it.c.id, turn = r.turn, part = r.part;
+      H.get(id).then(function (c) { if (!c) { load(); return; } chat.open(c); close(); chat.focus(); if (turn >= 0) chat.jump(turn, part === 'a'); }, load);
+    }
+    function remove(id) {
+      asking = '';
+      H.del(id).then(function () { if (chat.id() === id) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load).then(function () { find.focus(); });
+    }
+    function rename(id) {
+      var r = rows.filter(function (x) { return x.it.c.id === id; })[0], row = list.querySelector('.ask-qr[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if (!r || !row) return;
+      naming = id;
       row.innerHTML = '<input type="text" maxlength="100" aria-label="' + esc(t('Chat name')) + '" data-no-t>';
       var inp = row.querySelector('input'), done = false;
-      inp.value = c.title || '';
+      inp.value = r.it.c.title || '';
       var finish = function (save) {
-        if (done) return; done = true;
+        if (done) return; done = true; naming = '';
         var v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 100);
-        if (!save || !v || v === c.title) { draw(); return; }
-        H.get(id).then(function (x) { if (!x) return; x.title = v; return H.put(x); }).then(load, load);
+        var back = function () { find.focus(); };
+        if (!save || !v || v === r.it.c.title) { draw(); back(); return; }
+        H.get(id).then(function (x) { if (!x) return; x.title = v; return H.put(x); }).then(function () { window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load).then(back);
       };
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+      inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
       inp.addEventListener('blur', function () { finish(true); });
       inp.focus(); inp.select();
     }
-    panel.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-h]'); if (!b) return;
-      var h = b.getAttribute('data-h'), row = b.closest('.ask-hr'), id = row && row.getAttribute('data-id');
-      if (h === 'all') { sure = true; draw(); var ok = list.querySelector('[data-h="allok"]'); if (ok) ok.focus(); return; }
-      if (h === 'allno') { sure = false; draw(); allBtn.focus(); return; }
-      if (h === 'allok') { sure = false; H.clear().then(function () { if (chat.id()) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load); return; }
-      if (!id) return;
-      if (h === 'open') { H.get(id).then(function (c) { if (!c) { load(); return; } chat.open(c); close(); chat.focus(); }, load); return; }
-      if (h === 'ren') { rename(row, id); return; }
-      if (h === 'del') {
-        row.innerHTML = '<span class="ask-hq">' + esc(t('Delete this chat?')) + '</span><button type="button" class="ask-hb dng" data-h="delok">' + esc(t('Delete')) + '</button><button type="button" class="ask-hb" data-h="delno">' + esc(t('Cancel')) + '</button>';
-        row.querySelector('[data-h="delok"]').focus(); return;
+    find.addEventListener('input', function () { sel = 0; asking = ''; sure = false; draw(); list.scrollTop = 0; });
+    find.addEventListener('keydown', function (e) {
+      var k = e.key, cur = rows[sel], id = cur && cur.it.c.id;
+      if (asking) {   // "Delete this chat?": Enter deletes, anything else keeps it
+        if (k === 'Enter') { e.preventDefault(); remove(asking); return; }
+        var was = asking; asking = ''; draw();
+        if (k === 'Escape') { e.preventDefault(); return; }
+        if (was && (k === 'Backspace' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); return; }
       }
-      if (h === 'delno') { draw(); return; }
-      if (h === 'delok') { H.del(id).then(function () { if (chat.id() === id) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load); }
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); pick(sel + (k === 'ArrowDown' ? 1 : -1)); return; }
+      if ((k === 'PageDown' || k === 'PageUp') && rows.length) { e.preventDefault(); pick(sel + (k === 'PageDown' ? 8 : -8)); return; }
+      if (k === 'Enter' && !e.isComposing) { e.preventDefault(); go(sel); return; }
+      if (k === 'Escape') { e.preventDefault(); if (find.value) { find.value = ''; sel = 0; draw(); } else close(true); return; }
+      if (k === 'Backspace' && (e.ctrlKey || e.metaKey) && id) { e.preventDefault(); asking = id; draw(); return; }
+      if (((k === 'r' || k === 'R') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey || k === 'F2') && id) { e.preventDefault(); rename(id); return; }
     });
-    find.addEventListener('input', draw);
+    list.addEventListener('mousemove', function (e) { var r = e.target.closest('.ask-qr[data-i]'); if (r && +r.getAttribute('data-i') !== sel) pick(+r.getAttribute('data-i')); });
+    list.addEventListener('mousedown', function (e) { if (!e.target.closest('input')) e.preventDefault(); });   // the search box keeps the keys
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) { close(true); return; }   // outside the box
+      var b = e.target.closest('[data-h]'), row = e.target.closest('.ask-qr'), id = row && row.getAttribute('data-id');
+      if (!b) { if (row && row.hasAttribute('data-i') && !naming) go(+row.getAttribute('data-i')); return; }
+      var h = b.getAttribute('data-h');
+      if (h === 'all') { sure = true; asking = ''; draw(); var ok = list.querySelector('[data-h="allok"]'); if (ok) ok.focus(); return; }
+      if (h === 'allno') { sure = false; draw(); find.focus(); return; }
+      if (h === 'allok') { sure = false; H.clear().then(function () { if (chat.id()) chat.reset(); window.dispatchEvent(new CustomEvent('askai:history')); return load(); }, load).then(function () { find.focus(); }); return; }
+      if (!id) return;
+      if (h === 'ren') { rename(id); return; }
+      if (h === 'del') { asking = id; draw(); find.focus(); return; }
+      if (h === 'delno') { asking = ''; draw(); find.focus(); return; }
+      if (h === 'delok') remove(id);
+    });
+    // Tab stays in the box
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var f = [].filter.call(box.querySelectorAll('input,button:not([tabindex="-1"])'), function (x) { return !x.hidden && x.offsetParent !== null; });
+      if (!f.length) return;
+      var i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    });
     // saved or deleted somewhere else (the other window, another tab): the list follows
-    window.addEventListener('askai:history', function () { if (isOpen()) load(); });
+    window.addEventListener('askai:history', function () { if (isOpen() && !naming) load(); });
     return { toggle: function () { if (isOpen()) close(true); else open(); }, close: close, isOpen: isOpen };
   }
   function shell(cls, label) {
@@ -891,8 +1025,9 @@
     d.innerHTML = '<div class="ask-bar"><button type="button" class="ask-ib" data-a="new" aria-label="New chat" title="New chat">' + I_NEW + '</button>' +
       '<button type="button" class="ask-ib" data-a="hist" aria-label="' + esc(t('Chat history')) + '" title="' + esc(t('Chat history')) + '" aria-pressed="false" hidden>' + I_HIST + '</button><i></i>' +
       (cls === 'ask-pop' ? '<button type="button" class="ask-ib" data-a="big" aria-label="Open as a page" title="Open as a page">' + I_BIG + '</button><button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>' : '<button type="button" class="ask-ib" data-a="x" aria-label="Close" title="Close">' + I_X + '</button>') + '</div>' +
-      '<div class="ask-hist" hidden><div class="ask-hs"><input type="search" placeholder="' + esc(t('Search chats')) + '" aria-label="' + esc(t('Search chats')) + '" autocomplete="off"><button type="button" class="ask-hb" data-h="all">' + esc(t('Delete all')) + '</button></div>' +
-      '<div class="ask-hl" role="list" aria-label="' + esc(t('Saved chats')) + '"></div><p class="ask-hn">' + esc(t('Saved on this computer only. Signing out deletes them.')) + '</p></div>' +
+      '<div class="ask-qs" hidden><div class="ask-qb" role="dialog" aria-label="' + esc(t('Chat history')) + '"><div class="ask-qi">' + I_FIND + '<input type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="' + cls + 'Hl" placeholder="' + esc(t('Search chats')) + '" aria-label="' + esc(t('Search chats')) + '" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>' +
+      '<div class="ask-qm"><div class="ask-hl" id="' + cls + 'Hl" role="listbox" aria-label="' + esc(t('Saved chats')) + '"></div>' + (cls === 'ask-pg' ? '<div class="ask-qp" aria-hidden="true"></div>' : '') + '</div>' +
+      '<div class="ask-qf"><span><kbd>↑↓</kbd>' + esc(t('move')) + '</span><span><kbd>Enter</kbd>' + esc(t('open')) + '</span><span><kbd>Ctrl R</kbd>' + esc(t('rename')) + '</span><span><kbd>Ctrl Backspace</kbd>' + esc(t('delete')) + '</span><button type="button" class="ask-hb" data-h="all" hidden>' + esc(t('Delete all')) + '</button></div></div></div>' +
       '<div class="ask-log"><div class="ask-em"><span class="lg">' + LOGO + '</span><span>' + esc(t(cls === 'ask-pop' ? 'Ask anything' : 'Ask anything about your classes')) + '</span></div></div>' +
       '<form class="ask-f"><textarea class="ask-q" rows="1" placeholder="' + esc(t('Ask anything')) + '" aria-label="' + esc(t('Ask anything')) + '"></textarea><button type="submit" class="ask-s" aria-label="Send">' + I_SEND + '</button></form>' +
       '<p class="ask-note"><span>' + esc(t('Ask A.I. uses A.I. Check for mistakes.')) + '</span>' + USAGE + '</p>';

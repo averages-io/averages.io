@@ -3,7 +3,7 @@
 export const JS = {
   "averages-ai-worker.js": "/js/averages-ai-worker.js?v=87e750933c",
   "averages-ai.js": "/js/averages-ai.js?v=c236c99d85",
-  "averages-ask.js": "/js/averages-ask.js?v=4179981c93",
+  "averages-ask.js": "/js/averages-ask.js?v=db759627fb",
   "averages-avatar.js": "/js/averages-avatar.js?v=20dc4d4ee6",
   "averages-bell.js": "/js/averages-bell.js?v=6e8c153b03",
   "averages-cloud.js": "/js/averages-cloud.js?v=c92546c7fb",
@@ -11,7 +11,7 @@ export const JS = {
   "averages-email.js": "/js/averages-email.js?v=744ae7e0dd",
   "averages-features.js": "/js/averages-features.js?v=594d19b6df",
   "averages-file-icons.js": "/js/averages-file-icons.js?v=4c3930c988",
-  "averages-fs-data.js": "/js/averages-fs-data.js?v=28df6d68eb",
+  "averages-fs-data.js": "/js/averages-fs-data.js?v=2f69415d68",
   "averages-fs-turnin.js": "/js/averages-fs-turnin.js?v=bf11d7cf81",
   "averages-fs.js": "/js/averages-fs.js?v=55a3b3a47a",
   "averages-gpa.js": "/js/averages-gpa.js?v=7ce422df4a",

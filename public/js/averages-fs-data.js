@@ -439,6 +439,7 @@
     if (notisBusy || !window.FSD || !window.FSA || (document.visibilityState !== 'visible' && !notifAllowed())) return;
     var me = window.FSD.me || {}; if (!me.uid) return;
     notisBusy = true; notisAt = Date.now();
+    if (window.FSX && window.FSX.prev) window.FSX.prev.hold(4000);   // a background check: the file pictures wait a moment
     seenRefresh();
     var tz = zone(), withFiles = Date.now() - filesAt >= FILES_EVERY || !(window.FSD.raw && window.FSD.raw.files);
     // Messages and Home show the conversations themselves: those pages ask for the inbox too, so new messages come in
@@ -902,6 +903,69 @@
   // thumbnails anywhere on the page, whenever a page draws some
   if (window.MutationObserver) new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].addedNodes.length) { clearTimeout(PREV_IO_T); PREV_IO_T = setTimeout(function () { if (window.FSX) FSX.prev.thumbs(document); }, 60); return; } }).observe(document.documentElement, { childList: true, subtree: true });
   var PREV_IO_T = 0;
+  // File pictures, drawn politely: none until the page and its data are in, one at a time with a short gap, none
+  // while a sync runs, and none while Schoology asks us to wait (its Retry-After). Each one drawn is kept on this
+  // device (Cache Storage, per student; sign-out deletes it), so a file's picture is drawn once until the file changes.
+  var FS_READY = false, PREV_BAD = {}, PREV_HOLD_UNTIL = 0, PREV_HOLD_P = null, PREV_START = null, PREV_STORE = null;
+  var PREV_MAX_BYTES = 10 * 1024 * 1024, PREV_KEEP = 400, PREV_GAP_MS = 120;
+  function prevDelay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function prevGate() {
+    if (!PREV_START) PREV_START = new Promise(function (ok) {
+      var idle = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(function () { ok(); }, { timeout: 1500 }); };
+      var loaded = function () { if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true }); };
+      if (FS_READY || !document.querySelector('.fs-wait')) loaded();
+      else { window.addEventListener('fs:ready', loaded, { once: true }); setTimeout(loaded, 8000); }
+    });
+    var wait = function () {
+      if (PREV_HOLD_P) return PREV_HOLD_P.then(wait);
+      var ms = PREV_HOLD_UNTIL - Date.now();
+      if (ms > 0) return prevDelay(ms).then(wait);
+      if (document.visibilityState === 'hidden') return new Promise(function (r) { document.addEventListener('visibilitychange', function v() { if (document.visibilityState !== 'hidden') { document.removeEventListener('visibilitychange', v); r(); } }); }).then(wait);
+    };
+    return PREV_START.then(wait);
+  }
+  function prevStore() {
+    if (PREV_STORE) return PREV_STORE;
+    var me = window.FSD && window.FSD.me;
+    if (!window.caches || !me || !me.uid || me.incognito || me.mode === 'demo') return Promise.resolve(null);
+    var name = 'averages-thumbs-' + me.uid;
+    PREV_STORE = caches.open(name).then(function (c) {
+      caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('averages-thumbs-') === 0 && k !== name) caches.delete(k); }); }, function () {});
+      return c;
+    }, function () { return null; });
+    return PREV_STORE;
+  }
+  // File previews off, or Incognito: none kept (and any kept before are deleted)
+  window.addEventListener('fs:ready', function () {
+    var me = window.FSD && window.FSD.me;
+    if (!window.caches || (FSX.prev.on() && me && !me.incognito)) return;
+    PREV_STORE = Promise.resolve(null);
+    caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('averages-thumbs-') === 0) caches.delete(k); }); }, function () {});
+  });
+  function prevReq(ck) { return new Request(location.origin + '/__thumbs/' + encodeURIComponent(ck)); }
+  function prevKept(ck) {
+    return prevStore().then(function (c) { return c && c.match(prevReq(ck)); }).then(function (r) {
+      if (!r || !window.createImageBitmap) return null;
+      var ratio = r.headers.get('X-Ratio') || '';
+      return r.blob().then(function (b) { return createImageBitmap(b); }).then(function (bm) {
+        var c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0);
+        c.style.aspectRatio = ratio || (bm.width + ' / ' + bm.height); if (bm.close) bm.close();
+        return c;
+      });
+    }).catch(function () { return null; });
+  }
+  function prevKeep(ck, canvas) {
+    if (!canvas.toBlob) return;
+    prevStore().then(function (c) {
+      if (!c) return;
+      canvas.toBlob(function (b) {
+        if (!b) return;
+        c.put(prevReq(ck), new Response(b, { headers: { 'Content-Type': b.type || 'image/png', 'X-Ratio': canvas.style.aspectRatio || '' } })).then(function () {
+          return c.keys().then(function (ks) { for (var i = 0; i < ks.length - PREV_KEEP; i++) c.delete(ks[i]); });
+        }).catch(function () {});
+      }, 'image/webp', .82);
+    }, function () {});
+  }
 
   // ---------- caches (the Windowed pages' own, so both looks share them) ----------
   var FIVE_MIN = 5 * 60 * 1000;
@@ -1061,6 +1125,7 @@
       s.textContent = old.textContent;
       old.parentNode.replaceChild(s, old);
     }
+    FS_READY = true;
     window.dispatchEvent(new CustomEvent('fs:ready'));
     var said = sget('averages_fs_toast'); if (said) { sdel('averages_fs_toast'); setTimeout(function () { if (typeof window.toast === 'function') window.toast(said); }, 400); }
     setTimeout(touchPush, 1500);
@@ -1792,6 +1857,7 @@
         return Promise.all(ks.map(function (k) { return P[k]; })).then(function (same) { return same.every(Boolean) ? undefined : new Promise(function () {}); });
       };
       S.say = function (t) { return S.failed ? 'Couldn\u2019t reach Schoology just now. This is what you had.' : t; };
+      FSX.prev.hold(Promise.all(Object.keys(P).map(function (k) { return P[k]; })));   // the file pictures wait for the sync
       S.done = Promise.all(Object.keys(P).map(function (k) { return P[k]; })).then(function () {
         if (!S.changed) return;
         sset('averages_fs_toast', 'Up to date. New things came in.');
@@ -1893,11 +1959,11 @@
       },
       pdf: function (url) {
         if (PREV_DOCS[url]) return PREV_DOCS[url];
-        var p = Promise.all([prevPdfjs(), fetch(url, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('http_' + r.status); return r.arrayBuffer(); })])
+        var p = Promise.all([prevPdfjs(), fetch(url, { credentials: 'include' }).then(function (r) { if (!r.ok) { var e = new Error('http_' + r.status); e.status = r.status; e.retry = +r.headers.get('Retry-After') || 0; throw e; } return r.arrayBuffer(); })])
           .then(function (v) { return v[0].getDocument({ data: new Uint8Array(v[1]), isEvalSupported: false, verbosity: 0 }).promise; });
         PREV_DOCS[url] = p; PREV_ORDER.push(url);
         p.catch(function () { delete PREV_DOCS[url]; });
-        while (PREV_ORDER.length > 8) { var old = PREV_ORDER.shift(), d = PREV_DOCS[old]; delete PREV_DOCS[old]; if (d) d.then(function (doc) { doc.destroy(); }, function () {}); }
+        while (PREV_ORDER.length > 8) { var old = PREV_ORDER.shift(), d = PREV_DOCS[old]; delete PREV_DOCS[old]; if (d && !Object.keys(PREV_DOCS).some(function (k) { return PREV_DOCS[k] === d; })) d.then(function (doc) { doc.destroy(); }, function () {}); }
         return p;
       },
       /** Page n (0 first) of a PDF into a canvas, sized for a box cssWidth wide. Resolves { pages, ratio }. */
@@ -1917,17 +1983,54 @@
       text: function (url) {
         return fetch(url, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('http_' + r.status); return r.text(); }).then(function (t) { return t.length > 200000 ? t.slice(0, 200000) + '\n…' : t; });
       },
-      /** Small first-page pictures for [data-pthumb="<url>"] boxes as they come into view, two at a time. */
       /** Settings › File previews (filePreviews, on unless turned off): small pictures of files in lists and tiles. */
       on: function () { return (lget('averages_settings_options') || {}).filePreviews !== false; },
+      /**
+       * A first-page picture box's attributes for a class file f (a CourseFile, from GET /data/files), url being the
+       * address the page would open it from. Files with a pass (f.t) draw from GET /data/preview: one Schoology request,
+       * its own rate lane. key: what makes the picture the same file (its id, size and upload time by default).
+       */
+      attrs: function (f, url, key) {
+        var e = function (v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+        var src = f && f.t ? API + '/data/preview?t=' + encodeURIComponent(f.t) : url;
+        var k = key || (f && f.id ? [f.id, f.size || 0, f.at || 0].join('-') : '');
+        return 'data-pthumb="' + e(src) + '"' + (src !== url ? ' data-pthumb-alt="' + e(url) + '"' : '') + (k ? ' data-pthumb-key="' + e(k) + '"' : '') + (f && +f.size ? ' data-pthumb-size="' + (+f.size) + '"' : '');
+      },
+      /** Hold the pictures: for ms, or until a promise settles (a sync). */
+      hold: function (what) {
+        if (typeof what === 'number') { PREV_HOLD_UNTIL = Math.max(PREV_HOLD_UNTIL, Date.now() + what); return; }
+        var mine = PREV_HOLD_P = Promise.race([Promise.resolve(what).catch(function () {}), prevDelay(20000)]).then(function () { return prevDelay(1500); }).then(function () { if (PREV_HOLD_P === mine) PREV_HOLD_P = null; });
+      },
+      /** First-page pictures for [data-pthumb="<url>"] boxes as they come into view (see prevGate). */
       thumbs: function (root) {
         if (!FSX.prev.on()) return;   // File previews off: the icons stay
         var els = (root || document).querySelectorAll('[data-pthumb]:not([data-pthumbed])'); if (!els.length) return;
         var draw = function (el) {
           el.setAttribute('data-pthumbed', '1');
-          PREV_Q = PREV_Q.then(function () {
-            var c = document.createElement('canvas'), w = +el.getAttribute('data-pthumb-w') || Math.max(80, Math.min(480, el.clientWidth || 160));
-            return FSX.prev.page(el.getAttribute('data-pthumb'), 0, c, w).then(function () { c.className = 'pthumb'; el.textContent = ''; el.appendChild(c); el.classList.add('has-pthumb'); }, function () {});
+          if ((+el.getAttribute('data-pthumb-size') || 0) > PREV_MAX_BYTES) { el.setAttribute('data-pthumb-skip', 'big'); return; }   // too big to fetch for a picture: its icon stays
+          var w = +el.getAttribute('data-pthumb-w') || Math.max(80, Math.min(480, el.clientWidth || 160));
+          var dpr = Math.min(2, window.devicePixelRatio || 1), wb = w > 480 ? w : Math.min(480, Math.ceil(w / 80) * 80);
+          var key = el.getAttribute('data-pthumb-key'), ck = key ? key + '@' + wb + 'x' + dpr : '';
+          var put = function (c) { c.className = 'pthumb'; el.textContent = ''; el.appendChild(c); el.classList.add('has-pthumb'); };
+          (ck ? prevKept(ck) : Promise.resolve(null)).then(function (kept) {
+            if (kept) { put(kept); return; }
+            var tries = 0;
+            var go = function (url) {
+              return prevGate().then(function () {
+                if (!el.isConnected) return;   // the list was drawn again meanwhile: its new box asks for itself
+                var c = document.createElement('canvas'), alt = el.getAttribute('data-pthumb-alt');
+                return FSX.prev.page(url, 0, c, wb).then(function () {
+                  put(c); if (ck) prevKeep(ck, c);
+                  if (alt && url !== alt && PREV_DOCS[url] && !PREV_DOCS[alt]) { PREV_DOCS[alt] = PREV_DOCS[url]; PREV_ORDER.push(alt); }   // opening the file reuses it
+                }, function (err) {
+                  var st = err && err.status;
+                  if (st === 429 && ++tries < 3) { FSX.prev.hold(Math.min(120, Math.max(1, err.retry || 10)) * 1000); return go(url); }   // Schoology is busy: wait as asked, then this one again
+                  if ((st === 403 || st === 400) && alt && url !== alt) { PREV_BAD[url] = 1; return go(alt); }   // an old pass (a list kept from hours ago): the usual way
+                  if (st === 413) el.setAttribute('data-pthumb-skip', 'big');
+                }).then(function () { return prevDelay(PREV_GAP_MS); });
+              });
+            };
+            PREV_Q = PREV_Q.then(function () { var src = el.getAttribute('data-pthumb'), alt = el.getAttribute('data-pthumb-alt'); return go(PREV_BAD[src] && alt ? alt : src); });
           });
         };
         if (!window.IntersectionObserver) { [].forEach.call(els, draw); return; }

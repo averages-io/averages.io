@@ -4439,8 +4439,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const officePdf = f => OFFICE_PDF && (f.src === 'class' || f.src === 'turned') && f.raw && f.raw.preview === true && !/\.pdf$/i.test(f.name);
   const viewHref = f => f.src === 'turned' ? `${FSX.apiBase}/data/submission-file?section=${encodeURIComponent(f.raw.course)}&assignment=${encodeURIComponent(f.raw.assignment)}&revision=${encodeURIComponent(f.raw.revision)}&file=${encodeURIComponent(f.raw.id)}&view=1` : FSX.fileUrl(f.raw, true);
   const pdfCopyHref = f => viewHref(f).replace(/&view=1$/, '') + '&as=pdf';
+  // a picture's box: class files draw from their pass (FSX.prev.attrs); turned-in files by their own address, kept by revision
+  const pthumbAttrs = f => FSX.prev.attrs(f.raw, classPdf(f) ? viewHref(f) : pdfCopyHref(f), f.src === 'turned' ? `sub-${f.raw.revision}-${f.raw.id}${classPdf(f) ? '' : '-pdf'}` : '');
   function thumb(f) {
-    if (PREVIEWS && (classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" data-pthumb="${esc(classPdf(f) ? viewHref(f) : pdfCopyHref(f))}"></span>`; }
+    if (PREVIEWS && (classPdf(f) || officePdf(f)) && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<span class="fl-pth" ${pthumbAttrs(f)}></span>`; }
     // class and turned-in pictures: the drawn tile stays under the picture while it loads, and shows if it can't
     if (PREVIEWS && f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') && !thumb.plain) { thumb.plain = true; const d = thumb(f); thumb.plain = false; return `${d}<img class="fl-img fl-cimg fl-own" src="${esc(viewHref(f))}" alt="" loading="lazy" onload="this.classList.add('ld')" data-thumb-fallback>`; }
     // Google Drive and Canva send their own preview picture; the drawn one stays under it in case the link has run out
@@ -4473,7 +4475,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const PAGE_BOX = { doc: '40 14 80 106', slides: '16 22 128 76', sheet: '18 16 124 100', image: '0 0 160 120', design: '46 8 68 104' };
   const drawn = f => { thumb.plain = true; try { return thumb(f); } finally { thumb.plain = false; } };
   function thumbAt(u, px) { return /googleusercontent\.com\//i.test(u) ? u.replace(/=[sw]\d+[^/=]*$/i, '') + '=s' + px : u; }
-  const bigPage = f => classPdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(viewHref(f))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : officePdf(f) ? `<span class="fl-bigpdf" data-pthumb="${esc(pdfCopyHref(f))}" data-pthumb-w="1100">${bigPage0(f)}</span>` : bigPage0(f);
+  const bigPage = f => classPdf(f) || officePdf(f) ? `<span class="fl-bigpdf" ${pthumbAttrs(f)} data-pthumb-w="1100">${bigPage0(f)}</span>` : bigPage0(f);
   const bigPage0 = f => f.item && f.item.thumb ? `<img class="fl-bigimg" src="${esc(thumbAt(f.item.thumb, 1600))}" alt="${esc(f.name)}" referrerpolicy="no-referrer" data-thumb-fallback>` : f.kind === 'image' && f.raw && (f.src === 'class' || f.src === 'turned') ? `<img class="fl-bigimg" src="${esc(viewHref(f))}" alt="${esc(f.name)}" data-thumb-fallback>` : drawn(f).replace('viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"', `viewBox="${PAGE_BOX[f.kind]}" preserveAspectRatio="xMidYMid meet"`).replace('height="120" rx="4" fill="#ffffff"', 'height="106" rx="0" fill="#ffffff"').replace(/filter="drop-shadow[^"]*"/, '');
   const srcTag = f => f.src === 'turned' ? `<span class="fl-src turned">${ico('ok')}Turned in</span>` : SOURCES[f.src] ? `<span class="fl-src">${srcMark(f.src)}${esc(SOURCES[f.src].name)}</span>` : '';
   const whoLine = f => `${f.c === APP_CLASS ? '' : badge(C[f.c])}<span>${[f.src === 'class' ? f.who : '', f.when].filter(Boolean).map(esc).join(' · ')}</span>`;
