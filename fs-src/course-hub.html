@@ -5573,6 +5573,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const stepsHTML = R => `<div class="ti-steps" role="progressbar" aria-label="Turning in" aria-valuemin="0" aria-valuemax="${R.steps.length}" aria-valuenow="0">${R.steps.map((x, i) => `<div class="ti-step${i ? '' : ' now'}" style="flex:${x.ms} 1 0;--ms:${x.ms}ms" title="${esc(x.label)}"><span class="ti-track"><i></i></span><span class="ti-slab">${stepIco(i ? x.k : 'spin')}<span>${esc(x.short)}</span></span></div>`).join('')}</div>`;
   let tiHL = null, tiShown = null, tiReady = {};
+  // the picked row's highlight is exactly as wide as the row (the hover color is the row's own): the rows can be wider
+  // than the list's padding box when its scrollbar shows, and the highlight used to stop short of them
+  const tiHlFit = (hl, r) => { hl.style.left = r.offsetLeft + 'px'; hl.style.width = r.offsetWidth + 'px'; hl.style.right = 'auto'; };
   function tiRender(keepFocus) {
     if (!ti) return;
     const [todo, done] = tiList(), list = ti.querySelector('.ti-list'), all = todo.concat(done);
@@ -5588,6 +5591,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!list._hlro && window.ResizeObserver) {
       list._hlro = new ResizeObserver(() => {
         const h2 = list.querySelector('.ti-hl'), r = list.querySelector('.ti-row.on'); if (!h2 || !r || !tiHL) return;
+        tiHlFit(h2, r);
         const t = { top: r.offsetTop, h: r.offsetHeight }; if (t.top === tiHL.top && t.h === tiHL.h) return;
         Object.assign(h2.style, { transform: `translateY(${t.top}px)`, height: t.h + 'px' }); tiHL = t;
       });
@@ -5602,6 +5606,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       hl.style.transition = '';
       if (from !== to && (from.top !== to.top || from.h !== to.h)) Object.assign(hl.style, { transform: `translateY(${to.top}px)`, height: to.h + 'px' });
       tiHL = to;
+      tiHlFit(hl, on);
     } else hl.hidden = true;
     const main = ti.querySelector('.ti-main');
     // Only the first view (and the moment right after turning in) plays its entrance. After that, switching

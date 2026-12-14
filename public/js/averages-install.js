@@ -283,7 +283,11 @@
   // (Windowed: the bell becomes the arrow), and it loads the page again, on the new version. Looked for a few
   // seconds after a page opens, every 2 minutes while it's showing, and when the window comes back or is clicked back
   // into (a minute apart at most). /version.json is a tiny static file, so this costs nothing.
-  var UPD = { on: false, at: 0 };
+  // The installed app's own details (its manifest: the shortcuts, Open with, the title bar, its name) only change once
+  // every window of the app is closed (Chrome's rule), so when those changed (version.json "app"), Finish updating
+  // closes the window instead. A page can only close its own window when it hasn't gone to other pages (Chrome's rule
+  // for window.close), so if it's still open a moment later, it says to close Averages and open it again.
+  var UPD = { on: false, at: 0, restart: false };
   var UPD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9"/><path d="M8.2 11.2 12 7.4l3.8 3.8"/></svg>';
   var UPD_CSS = 'html.avi-upd:not(.avi-off) #ntBtn{display:none!important}'
@@ -298,13 +302,27 @@
     f.call(window, '/version.json?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       var live = j && typeof j.build === 'string' ? j.build : '';
       if (!live || live === 'local' || live === updMine()) return;
+      var app = j && typeof j.app === 'string' ? j.app : '', mineApp = typeof window.AVG_APP === 'string' ? window.AVG_APP : '';
+      UPD.restart = installed() && !!app && app !== 'local' && !!mineApp && mineApp !== 'local' && app !== mineApp;
       UPD.on = true;
       document.documentElement.classList.add('avi-upd');
       updPlace();
       try { window.dispatchEvent(new Event('avi:update')); } catch (e) { /* fine */ }
     }).catch(function () { /* offline: next time */ });
   }
-  function updGo() { location.reload(); }
+  function updGo() {
+    if (!UPD.restart) { location.reload(); return; }
+    try { window.close(); } catch (e) { /* not this window's to close */ }
+    // still here: the student closes it
+    setTimeout(function () {
+      if (document.getElementById('aviNote') || !document.body) return;
+      var d = document.createElement('div'); d.id = 'aviNote'; d.setAttribute('role', 'status');
+      d.style.cssText = 'position:fixed;z-index:2147483001;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:12px 16px;border-radius:14px;background:rgba(20,21,31,.92);color:#fff;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.3)';
+      d.textContent = tr('To finish updating, close Averages and open it again.');
+      document.body.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 9000);
+    }, 400);
+  }
   var updEl = null;
   function updPlace() {
     if (!UPD.on || !document.body) return;
@@ -316,7 +334,7 @@
       if (bell) {
         updEl = document.createElement('button'); updEl.type = 'button'; updEl.className = 'nt-btn avi-upd-pill'; updEl.id = 'aviUpd';
         updEl.innerHTML = UPD_ICON + '<span></span>'; updEl.lastChild.textContent = label;
-        updEl.title = tr('A new version of Averages is ready. This loads it.');
+        updEl.title = tr(UPD.restart ? 'A new version of Averages is ready. Close it and open it again to finish.' : 'A new version of Averages is ready. This loads it.');
         updEl.addEventListener('click', updGo);
       } else {
         updEl = document.createElement('div'); updEl.className = 'avb-wrap avi-upd-w';

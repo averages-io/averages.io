@@ -472,7 +472,14 @@ if (failures > 0) {
   [APP_DIR, SRC_DIR, path.resolve(HERE, "../fs-src"), JS_DIR].forEach(walk);
   ["../public/sw.js", "../public/manifest.webmanifest", "../package.json"].forEach((f) => { const full = path.resolve(HERE, f); if (fs.existsSync(full)) h.update(fs.readFileSync(full)); });
   const APP_BUILD = process.env.WORKERS_CI ? h.digest("hex").slice(0, 12) : "local";
-  fs.appendFileSync(path.resolve(HERE, "../app/lib/js-version.ts"), `// This build's id ("Finish updating", public/js/averages-install.js); "local" off Cloudflare.\nexport const APP_BUILD = ${JSON.stringify(APP_BUILD)};\n`);
-  fs.writeFileSync(path.resolve(HERE, "../public/version.json"), JSON.stringify({ build: APP_BUILD }) + "\n");
+  // The installed app's own details (the manifest and the pictures it names): Chrome only takes new ones once every
+  // window of the app is closed, so when these change, Finish updating closes the app instead of loading the page again.
+  const m = crypto.createHash("sha256"), PUB = path.resolve(HERE, "../public");
+  const manifestText = fs.readFileSync(path.join(PUB, "manifest.webmanifest"), "utf8");
+  m.update(manifestText);
+  for (const src of new Set([...manifestText.matchAll(/"src"\s*:\s*"(\/[^"?#]+)"/g)].map((x) => x[1]))) { const f = path.join(PUB, src); if (f.startsWith(PUB) && fs.existsSync(f)) m.update(fs.readFileSync(f)); }
+  const APP_MANIFEST = process.env.WORKERS_CI ? m.digest("hex").slice(0, 12) : "local";
+  fs.appendFileSync(path.resolve(HERE, "../app/lib/js-version.ts"), `// This build's id ("Finish updating", public/js/averages-install.js); "local" off Cloudflare.\nexport const APP_BUILD = ${JSON.stringify(APP_BUILD)};\n// Its installed-app details' id (the manifest and its pictures).\nexport const APP_MANIFEST = ${JSON.stringify(APP_MANIFEST)};\n`);
+  fs.writeFileSync(path.resolve(HERE, "../public/version.json"), JSON.stringify({ build: APP_BUILD, app: APP_MANIFEST }) + "\n");
 }
 console.log("\nAll pages ported.");
