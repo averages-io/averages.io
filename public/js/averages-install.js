@@ -281,7 +281,8 @@
   // Every build has an id (scripts/port-pages.mjs): pages carry theirs (window.AVG_BUILD) and /version.json says
   // which one is live. When they differ, the Notifications button becomes "Finish updating" with the update arrow
   // (Windowed: the bell becomes the arrow), and it loads the page again, on the new version. Looked for a few
-  // seconds after a page opens, every 30 minutes while it's showing, and when it comes back (5 minutes apart at most).
+  // seconds after a page opens, every 2 minutes while it's showing, and when the window comes back or is clicked back
+  // into (a minute apart at most). /version.json is a tiny static file, so this costs nothing.
   var UPD = { on: false, at: 0 };
   var UPD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9"/><path d="M8.2 11.2 12 7.4l3.8 3.8"/></svg>';
@@ -291,7 +292,7 @@
     + 'html.avi-off .avi-upd-pill,html.avi-off .avi-upd-w{display:none!important}';
   function updMine() { var b = window.AVG_BUILD; return typeof b === 'string' && b && b !== 'local' ? b : ''; }
   function updCheck(force) {
-    if (!updMine() || UPD.on || offline.on || (!force && Date.now() - UPD.at < 5 * 60000)) return;
+    if (!updMine() || UPD.on || offline.on || (!force && Date.now() - UPD.at < 60000)) return;
     UPD.at = Date.now();
     var f = typeof netFetch === 'function' ? netFetch : window.fetch;
     f.call(window, '/version.json?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -329,8 +330,10 @@
   // pages draw (and redraw) their top bar after this script: it follows the bell
   if (window.MutationObserver) new MutationObserver(function () { if (UPD.on && (!updEl || !updEl.isConnected)) updPlace(); }).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('load', function () { setTimeout(function () { updCheck(true); }, 4000); });
-  setInterval(function () { if (document.visibilityState === 'visible') updCheck(true); }, 30 * 60000);
+  setInterval(function () { if (document.visibilityState === 'visible') updCheck(true); }, 2 * 60000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') updCheck(false); });
+  // the app's window brought back from behind another one (it was never hidden, so no visibilitychange)
+  window.addEventListener('focus', function () { updCheck(false); });
   window.AVI.update = function () { return UPD.on; };
 
 
