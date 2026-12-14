@@ -11,6 +11,7 @@
 //   - chat history: each chat is saved in this browser only (IndexedDB "averages_ask_history"), filed by student, until
 //     it's deleted. Nothing about it goes to our servers. Signing out deletes it (fs-src/signin.html), and so does
 //     another student signing in on this computer, turning the setting off, or Incognito.
+//     Saved chats are found in the history switcher and in search anything (a "Saved chats" group); either opens one.
 //   - on-device prep: when A.I. search is already running on this device (averages-ai.js), it looks a question up
 //     the way search anything does, and the items it finds go with the question (`rows`). The API checks each one
 //     against the student's Schoology data and writes the answer from them, skipping its own lookup: fewer neurons.
@@ -64,6 +65,7 @@
   var I_OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4);
   var I_HIST = ic('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/>');
   var I_EDIT = ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>');
+  var I_CHAT = ic('<path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1-4.4A7.5 7.5 0 1 1 20 12.5z"/>');
   var I_FIND = ic('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>');
   var I_DEL = ic('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>');
   var I_COPY = ic('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/>', 2);
@@ -245,6 +247,7 @@
     '.ask-hq{flex:1;min-width:0;font-size:13px;font-weight:800;color:var(--ink)}',
     '.ask-he{margin:auto;text-align:center;color:var(--muted);font-size:13.5px;font-weight:700;padding:20px;display:grid;gap:4px}.ask-he small{font-size:12px}',
     // a chat opened from a search: the message that matched, for a moment
+    '.av-chat-ic{flex:none;width:22px;height:22px;margin:0 7px;display:grid;place-items:center;color:var(--ink-2)}.av-chat-ic svg{width:20px;height:20px}',
     '.ask-flash{animation:askFlash 1.8s ease-out}.ask-a.ask-flash{border-radius:12px}',
     '@keyframes askFlash{0%,45%{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 14%,transparent)}100%{background:transparent;box-shadow:0 0 0 6px transparent}}',
     'body.potato-mode .ask-qs,body.potato-mode .ask-flash{animation:none}',
@@ -843,6 +846,47 @@
     q.addEventListener('input', fit);
     return { ask: ask, reset: reset, take: take, adopt: adopt, open: open, jump: jump, id: function () { return meta.id; }, focus: function () { q.focus(); } };
   }
+  // ---------- saved chats: search ----------
+  // what search looks through, lower-cased once a load
+  function chatPrep(c) {
+    var ts = (c.turns || []).map(function (tn) { return { q: String(tn.q || ''), a: ((tn.res && tn.res.parts) || []).map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ') }; });
+    var nr = (c.turns || []).reduce(function (s, tn) { return s + ((tn.res && tn.res.neurons && Number(tn.res.neurons.question)) || 0); }, 0);
+    return { c: c, title: String(c.title || ''), lt: String(c.title || '').toLowerCase(), ts: ts.map(function (x) { return { q: x.q, a: x.a, lq: x.q.toLowerCase(), la: x.a.toLowerCase() }; }), nr: nr };
+  }
+  function chatNeurons(n) { return (n ? (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString()) : '0') + ' ' + t('neurons'); }
+  function chatWhen(c) { var at = c.up || c.at; return groupOf(at) === 'Today' ? clock(at) : dayLabel(at); }
+  function chatWords(v) { return v.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); }
+  function chatHasAll(s, ws) { for (var i = 0; i < ws.length; i++) if (s.indexOf(ws[i]) < 0) return false; return true; }
+  // text with the searched words marked (escaped first, so a saved chat's text is only ever text)
+  function chatMarked(s, ws) {
+    if (!ws.length) return esc(s);
+    var low = s.toLowerCase(), hits = [];
+    ws.forEach(function (w) { var i = 0; while ((i = low.indexOf(w, i)) >= 0) { hits.push([i, i + w.length]); i += w.length; } });
+    hits.sort(function (a, b) { return a[0] - b[0]; });
+    var out = '', at = 0;
+    hits.forEach(function (h) { if (h[0] < at) { if (h[1] > at) { out += '<mark>' + esc(s.slice(at, h[1])) + '</mark>'; at = h[1]; } return; } out += esc(s.slice(at, h[0])) + '<mark>' + esc(s.slice(h[0], h[1])) + '</mark>'; at = h[1]; });
+    return out + esc(s.slice(at));
+  }
+  // the part of a question or answer around the first word found
+  function chatAround(s, ws) {
+    var low = s.toLowerCase(), i = Math.min.apply(null, ws.map(function (w) { var k = low.indexOf(w); return k < 0 ? Infinity : k; }));
+    if (!isFinite(i)) return s.slice(0, 80);
+    var from = i > 24 ? i - 20 : 0, to = Math.min(s.length, from + 80);   // the word found stays in sight in a narrow row
+    if (from > 0) { var sp = s.indexOf(' ', from); if (sp > 0 && sp < i) from = sp + 1; }
+    return (from > 0 ? '…' : '') + s.slice(from, to).trim() + (to < s.length ? '…' : '');
+  }
+  /** Saved chats for a search (the switcher's and search anything's): chats whose name has every word first, then a question, then an answer; newest first within each. */
+  function chatFind(items, v) {
+    var ws = chatWords(v);
+    if (!ws.length) return items.map(function (it) { return { it: it, turn: -1, line: '', ws: ws }; });
+    var out = [];
+    items.forEach(function (it) {
+      if (chatHasAll(it.lt, ws)) { out.push({ it: it, rank: 0, turn: -1, line: '', ws: ws }); return; }
+      for (var i = 0; i < it.ts.length; i++) if (chatHasAll(it.ts[i].lq, ws)) { out.push({ it: it, rank: 1, turn: i, part: 'q', line: chatAround(it.ts[i].q, ws), ws: ws }); return; }
+      for (var j = 0; j < it.ts.length; j++) if (chatHasAll(it.ts[j].la, ws)) { out.push({ it: it, rank: 2, turn: j, part: 'a', line: chatAround(it.ts[j].a, ws), ws: ws }); return; }
+    });
+    return out.sort(function (a, b) { return a.rank - b.rank || (b.it.c.up || 0) - (a.it.c.up || 0); });
+  }
   /**
    * The saved chats of a window or the page, as a quick switcher over the chat: type to search them (names, questions
    * and answers, on this device), ↑↓ to move, Enter to open (at the message that matched), Ctrl R to rename, Ctrl
@@ -858,52 +902,14 @@
       ov.hidden = true; hb.setAttribute('aria-pressed', 'false'); sure = false; asking = ''; naming = '';
       if (focus) chat.focus();
     }
-    function open() {
-      ov.hidden = false; hb.setAttribute('aria-pressed', 'true'); find.value = ''; sel = 0; sure = false; asking = ''; naming = '';
+    function open(q) {
+      ov.hidden = false; hb.setAttribute('aria-pressed', 'true'); find.value = q || ''; sel = 0; sure = false; asking = ''; naming = '';
       find.focus();
       load();
     }
     function load() { return H.all().then(function (l) { items = l.map(prepItem); failed = false; draw(); }, function () { items = []; failed = true; draw(); }); }
-    // what search looks through, lower-cased once a load
-    function prepItem(c) {
-      var ts = (c.turns || []).map(function (tn) { return { q: String(tn.q || ''), a: ((tn.res && tn.res.parts) || []).map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ') }; });
-      var nr = (c.turns || []).reduce(function (s, tn) { return s + ((tn.res && tn.res.neurons && Number(tn.res.neurons.question)) || 0); }, 0);
-      return { c: c, title: String(c.title || ''), lt: String(c.title || '').toLowerCase(), ts: ts.map(function (x) { return { q: x.q, a: x.a, lq: x.q.toLowerCase(), la: x.a.toLowerCase() }; }), nr: nr };
-    }
-    function neurons(n) { return (n ? (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString()) : '0') + ' ' + t('neurons'); }
-    function when(c) { var at = c.up || c.at; return groupOf(at) === 'Today' ? clock(at) : dayLabel(at); }
-    function words(v) { return v.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); }
-    function hasAll(s, ws) { for (var i = 0; i < ws.length; i++) if (s.indexOf(ws[i]) < 0) return false; return true; }
-    // text with the searched words marked (escaped first, so a saved chat's text is only ever text)
-    function marked(s, ws) {
-      if (!ws.length) return esc(s);
-      var low = s.toLowerCase(), hits = [];
-      ws.forEach(function (w) { var i = 0; while ((i = low.indexOf(w, i)) >= 0) { hits.push([i, i + w.length]); i += w.length; } });
-      hits.sort(function (a, b) { return a[0] - b[0]; });
-      var out = '', at = 0;
-      hits.forEach(function (h) { if (h[0] < at) { if (h[1] > at) { out += '<mark>' + esc(s.slice(at, h[1])) + '</mark>'; at = h[1]; } return; } out += esc(s.slice(at, h[0])) + '<mark>' + esc(s.slice(h[0], h[1])) + '</mark>'; at = h[1]; });
-      return out + esc(s.slice(at));
-    }
-    // the part of a question or answer around the first word found
-    function around(s, ws) {
-      var low = s.toLowerCase(), i = Math.min.apply(null, ws.map(function (w) { var k = low.indexOf(w); return k < 0 ? Infinity : k; }));
-      if (!isFinite(i)) return s.slice(0, 80);
-      var from = i > 24 ? i - 20 : 0, to = Math.min(s.length, from + 80);   // the word found stays in sight in a narrow row
-      if (from > 0) { var sp = s.indexOf(' ', from); if (sp > 0 && sp < i) from = sp + 1; }
-      return (from > 0 ? '…' : '') + s.slice(from, to).trim() + (to < s.length ? '…' : '');
-    }
-    /** Chats whose name has every word first, then a question, then an answer; newest first within each. */
-    function search(v) {
-      var ws = words(v);
-      if (!ws.length) return items.map(function (it) { return { it: it, turn: -1, line: '', ws: ws }; });
-      var out = [];
-      items.forEach(function (it) {
-        if (hasAll(it.lt, ws)) { out.push({ it: it, rank: 0, turn: -1, line: '', ws: ws }); return; }
-        for (var i = 0; i < it.ts.length; i++) if (hasAll(it.ts[i].lq, ws)) { out.push({ it: it, rank: 1, turn: i, part: 'q', line: around(it.ts[i].q, ws), ws: ws }); return; }
-        for (var j = 0; j < it.ts.length; j++) if (hasAll(it.ts[j].la, ws)) { out.push({ it: it, rank: 2, turn: j, part: 'a', line: around(it.ts[j].a, ws), ws: ws }); return; }
-      });
-      return out.sort(function (a, b) { return a.rank - b.rank || (b.it.c.up || 0) - (a.it.c.up || 0); });
-    }
+    var prepItem = chatPrep, neurons = chatNeurons, when = chatWhen, marked = chatMarked;
+    function search(v) { return chatFind(items, v); }
     function rowHtml(r, i, cur) {
       var c = r.it.c, id = esc(c.id);
       if (asking === c.id) return '<div class="ask-qr ask" id="' + uid + i + '" role="option" aria-selected="' + (i === sel) + '" data-id="' + id + '"><span class="ask-hq">' + esc(t('Delete this chat?')) + '</span><button type="button" class="ask-hb dng" data-h="delok" tabindex="-1">' + esc(t('Delete')) + '</button><button type="button" class="ask-hb" data-h="delno" tabindex="-1">' + esc(t('Cancel')) + '</button></div>';
@@ -1018,7 +1024,7 @@
     });
     // saved or deleted somewhere else (the other window, another tab): the list follows
     window.addEventListener('askai:history', function () { if (isOpen() && !naming) load(); });
-    return { toggle: function () { if (isOpen()) close(true); else open(); }, close: close, isOpen: isOpen };
+    return { toggle: function () { if (isOpen()) close(true); else open(); }, close: close, isOpen: isOpen, show: function (q) { open(q); } };
   }
   function shell(cls, label) {
     var d = document.createElement('div'); d.className = cls; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', label);
@@ -1056,6 +1062,60 @@
     if (q) pgChat.ask(q); else pgChat.focus();
   }
   function pageClose() { if (pg.hidden) return; pg.hidden = true; document.body.classList.remove('ask-on'); if (link) link.classList.remove('on'); if (pgHist) pgHist.close(); pgChat.reset(); }
+  /** A saved chat on the page (from search anything), at the message that matched when there is one. */
+  function pageOpenChat(id, turn, inAnswer) {
+    if (!on() || !pg || !labsOn()) return;
+    H.get(id).then(function (c) {
+      pageOpen();
+      if (!c) { pgHist.show(''); return; }   // deleted meanwhile: the saved chats instead
+      pgChat.open(c); pgChat.focus();
+      if (turn >= 0) pgChat.jump(turn, inAnswer);
+    }, function () { pageOpen(); });
+  }
+  /** The page's saved chats, searched for q. */
+  function pageChats(q) { if (!on() || !pg || !labsOn()) return; pageOpen(); pgHist.show(q); }
+
+  // ---------- saved chats in search anything ----------
+  // A "Saved chats" group in search anything (Ctrl K, and Home's search box), when chat history is on: up to 3 chats
+  // that match, found the way the switcher finds them. Picking one opens it on the page.
+  var SA = null, SA_AT = 0, SA_BUSY = false, saT = 0;
+  function saChats() {
+    if ((!SA || Date.now() - SA_AT > 20000) && !SA_BUSY) {   // read again now and then: another tab may have saved one
+      SA_BUSY = true;
+      H.all().then(function (l) { SA = l.map(chatPrep); }, function () { SA = []; }).then(function () { SA_AT = Date.now(); SA_BUSY = false; saSoon(); });
+    }
+    return SA;
+  }
+  window.addEventListener('askai:history', function () { SA = null; });
+  function saRow(r) {
+    var c = r.it.c;
+    return '<button type="button" class="mi av-chat-row" data-avchat="' + esc(c.id) + '" data-turn="' + r.turn + '" data-part="' + (r.part || '') + '"><span class="av-chat-ic">' + I_CHAT + '</span>' +
+      '<span class="tx"><b data-no-t>' + chatMarked(c.title || t('Chat'), r.turn < 0 ? r.ws : []) + '</b><small data-no-t>' + (r.line ? chatMarked(r.line, r.ws) : esc(chatWhen(c) + ' · ' + chatNeurons(r.it.nr))) + '</small></span></button>';
+  }
+  function saInject() {
+    if (!built || !labsOn()) return;
+    var boxes = [], cm = document.querySelector('.cmdk .cmdk-res'), hp = document.querySelector('.pop.spop'), big = document.getElementById('bigInput');
+    if (cm) boxes.push({ res: cm, input: document.querySelector('.cmdk input') });
+    if (hp && big) boxes.push({ res: hp, input: big, home: true });
+    boxes.forEach(function (b) {
+      if (!b.input || b.res.querySelector('.av-chat-lbl')) return;
+      var q = (b.input.value || '').trim(); if (q.length < 2) return;
+      var tabs = b.res.querySelector(':scope > .s-tabs');
+      if (tabs && !tabs.querySelector('.s-tab.on[data-arg="all"]')) return;   // Home: only under All
+      var items = saChats(); if (!items) return;
+      var hits = chatFind(items, q); if (!hits.length) return;
+      var html = '<div class="lbl av-chat-lbl">' + esc(t('Saved chats')) + (b.home ? '<span class="ct">' + hits.length + '</span>' : '') + '</div>' + hits.slice(0, 3).map(saRow).join('') +
+        (hits.length > 3 ? '<button type="button" class="mi more-res av-chat-row" data-avchats="' + esc(q.slice(0, 200)) + '">' + esc(t('See all') + ' ' + hits.length + ' ' + t('saved chats')) + '</button>' : '');
+      var foot = b.res.querySelector(':scope > .pop-foot'), tmp = document.createElement('div'); tmp.innerHTML = html;
+      while (tmp.firstChild) b.res.insertBefore(tmp.firstChild, foot || null);
+      // nothing else matched: the "No results" line (and Home's tabs, all 0) give way to the chats
+      var empty = b.res.querySelector(':scope > .cmdk-empty, :scope > .s-empty'); if (empty) empty.remove();
+      if (tabs && ![].some.call(tabs.querySelectorAll('.ct'), function (x) { return +x.textContent > 0; })) tabs.remove();
+      if (!b.res.querySelector('.mi.sel')) { var f = b.res.querySelector('.av-chat-row'); if (f) f.classList.add('sel'); }
+    });
+  }
+  function saSoon() { if (!saT) saT = requestAnimationFrame(function () { saT = 0; saInject(); }); }
+
   function build() {
     if (built) return; built = true;
     var st = document.createElement('style'); st.id = 'askCss'; st.textContent = CSS; document.head.appendChild(st);
@@ -1073,6 +1133,7 @@
       link.addEventListener('click', function (e) { e.preventDefault(); pg && !pg.hidden ? pageClose() : pageOpen(); });
     }
     window.addEventListener('resize', function () { if (pg && !pg.hidden) place(); });
+    if (window.MutationObserver) new MutationObserver(saSoon).observe(document.documentElement, { childList: true, subtree: true });
     if (scroller && window.ResizeObserver) new ResizeObserver(function () { if (pg && !pg.hidden) place(); }).observe(scroller);
     btn.addEventListener('click', function () { pop.hidden ? popOpen() : popClose(); });
     pop.addEventListener('click', function (e) {
@@ -1093,6 +1154,16 @@
     document.addEventListener('pointerdown', function (e) { if (pop && !pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) popClose(); }, true);
     // the "Ask A.I." row in search anything (averages-ai.js draws it)
     document.addEventListener('click', function (e) {
+      var ch = e.target.closest && e.target.closest('.av-chat-row');
+      if (ch) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        var box = document.querySelector('.cmdk input') || document.getElementById('bigInput'), typed = box ? box.value.trim() : '';
+        if (typed && window.FSX && window.FSX.recentAdd) window.FSX.recentAdd(typed);
+        if (box) box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (ch.hasAttribute('data-avchats')) pageChats(ch.getAttribute('data-avchats'));
+        else pageOpenChat(ch.getAttribute('data-avchat'), +ch.getAttribute('data-turn'), ch.getAttribute('data-part') === 'a');
+        return;
+      }
       var row = e.target.closest && e.target.closest('.av-ai-row[data-avask]'); if (!row) return;
       e.preventDefault(); e.stopImmediatePropagation();
       var q = row.getAttribute('data-q') || '', inp = document.querySelector('.cmdk input') || document.getElementById('bigInput');
