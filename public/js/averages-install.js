@@ -57,6 +57,52 @@
   }
   var offline = { on: false, at: 0, used: false };
   window.AVI = { kind: kind, prompt: prompt, installed: installed, desktop: function () { return DESKTOP; }, offline: function () { return offline.on ? { at: offline.at } : null; } };
+
+  // ---------- Sync Across Devices: merging a device's changes (averages-fs-data.js, Windowed Settings) ----------
+  // A device saves with the copy it last had (PUT /sync/settings base). If another device saved since, the API
+  // answers 409 with the account's newer copy, and merge() puts this device's own changes on top of it: each setting
+  // that differs from the copy this device last agreed with ("base", kept here) is this device's, every other one is
+  // the account's. An old copy on one device can't write over settings changed on another.
+  var SYNC_BASE = 'averages_sync_base', SYNC_DIRTY = 'averages_sync_dirty';
+  var BY_SETTING = { settingsOptions: 1, appearance: 1, profile: 1 };   // merged one setting at a time; the rest whole
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function stable(v) {
+    if (v === undefined) return '~';
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+    return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + stable(v[k]); }).join(',') + '}';
+  }
+  function same(a, b) { return stable(a) === stable(b); }
+  function keysOf() { var out = []; [].forEach.call(arguments, function (o) { Object.keys(o || {}).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); }); return out; }
+  function merge(base, mine, theirs) {
+    mine = isObj(mine) ? mine : {}; theirs = isObj(theirs) ? theirs : {};
+    if (!isObj(base)) return theirs;   // nothing to tell this device's changes by: the account's copy
+    var out = {};
+    keysOf(theirs, mine).forEach(function (k) {
+      var b = base[k], m = mine[k], t = theirs[k], v;
+      if (BY_SETTING[k] && isObj(m) && isObj(t)) {
+        var bo = isObj(b) ? b : {}, o = {};
+        keysOf(t, m).forEach(function (f) { var x = same(m[f], bo[f]) ? t[f] : m[f]; if (x !== undefined) o[f] = x; });
+        out[k] = o; return;
+      }
+      v = same(m, b) ? t : m;
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage off */ } }
+  window.AvSync = {
+    merge: merge,
+    same: same,
+    /** The account's copy as this device last agreed with it. */
+    base: function () { try { var v = JSON.parse(lsGet(SYNC_BASE) || 'null'); return isObj(v) ? v : null; } catch (e) { return null; } },
+    setBase: function (settings) { if (isObj(settings)) lsSet(SYNC_BASE, JSON.stringify(settings)); },
+    /** A change on this device not saved to the account yet (when it was made, or ''). */
+    dirty: function () { return lsGet(SYNC_DIRTY) || ''; },
+    setDirty: function (on) { lsSet(SYNC_DIRTY, on ? String(Date.now()) : null); },
+    clean: function (mark) { if (!mark || lsGet(SYNC_DIRTY) === mark) lsSet(SYNC_DIRTY, null); },
+  };
   if (!DESKTOP) return;
 
   // A saved copy of this page (the app's offline mode, sw.js) opened in a browser tab instead of the app window:
@@ -83,6 +129,154 @@
   });
   window.addEventListener('appinstalled', function () { saved = null; justInstalled = true; fire(); });
 
+  // ---------- The app's icon: the number of new notifications (the installed app only) ----------
+  // The same number as the bell: Fullscreen's #ntCt, Windowed's bell (averages-bell.js calls AVI.badge). sw.js puts
+  // a dot on it when a notification comes in with no window showing; the next page puts the number back. Signing out
+  // clears it (fs-src/signin.html).
+  var badgeLast = -1;
+  window.AVI.badge = function (n) {
+    n = Math.max(0, Math.floor(Number(n) || 0));
+    if (!installed() || !navigator.setAppBadge || n === badgeLast) return;
+    badgeLast = n;
+    try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {}); } catch (e) { /* not here */ }
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    var ct = document.getElementById('ntCt');
+    if (!ct || !installed() || !window.MutationObserver) return;
+    var read = function () { window.AVI.badge(parseInt(ct.textContent, 10) || 0); };
+    new MutationObserver(read).observe(ct, { childList: true, characterData: true, subtree: true });
+    read();
+  });
+
+  // ---------- Files from outside the app: "Open with Averages" and Share (the installed app only) ----------
+  // Kept for a few minutes in this browser (Cache Storage "averages-inbox", sw.js keeps shared ones the same way) and
+  // taken by Turn in on the Fullscreen Assignments page (AVI.inbox.take). Signing out deletes them with every cache.
+  var INBOX = 'averages-inbox', INBOX_MS = 10 * 60000, INBOX_MAX = 10, INBOX_BYTES = 95 * 1024 * 1024;
+  window.AVI.inbox = {
+    put: function (files) {
+      if (!window.caches) return Promise.resolve(0);
+      var list = [].slice.call(files || []).filter(function (f) { return f && f.size > 0 && f.size <= INBOX_BYTES; }).slice(0, INBOX_MAX), at = Date.now();
+      return caches.open(INBOX).then(function (c) {
+        return Promise.all(list.map(function (f, i) {
+          return c.put(new Request(location.origin + '/__inbox/' + at + '-' + i), new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(String(f.name || 'file').slice(0, 200)), 'X-At': String(at) } }));
+        }));
+      }).then(function () { return list.length; }, function () { return 0; });
+    },
+    /** The files waiting (oldest first), now out of the inbox. */
+    take: function () {
+      if (!window.caches) return Promise.resolve([]);
+      return caches.open(INBOX).then(function (c) {
+        return c.keys().then(function (ks) {
+          ks.sort(function (a, b) { return a.url < b.url ? -1 : 1; });
+          return Promise.all(ks.map(function (k) {
+            return c.match(k).then(function (r) {
+              c.delete(k);
+              if (!r || Date.now() - (Number(r.headers.get('X-At')) || 0) > INBOX_MS) return null;
+              var name = 'file'; try { name = decodeURIComponent(r.headers.get('X-Name') || 'file'); } catch (e) { /* keep "file" */ }
+              return r.blob().then(function (b) { return new File([b], name, { type: r.headers.get('Content-Type') || b.type || '' }); });
+            });
+          }));
+        });
+      }).then(function (l) { return l.filter(Boolean).slice(0, INBOX_MAX); }, function () { return []; });
+    },
+    clear: function () { return window.caches ? caches.delete(INBOX).catch(function () {}) : Promise.resolve(); },
+  };
+  function fullscreenLook() {
+    try { var o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; return o.windowType === 'fullscreen'; } catch (e) { return false; }
+  }
+  // The Windowed look has no Turn in for these: what to do instead, and the files go
+  function inboxNotWindowed() {
+    window.AVI.inbox.clear();
+    var show = function () {
+      if (document.getElementById('aviNote') || !document.body) return;
+      var d = document.createElement('div'); d.id = 'aviNote'; d.setAttribute('role', 'status');
+      d.style.cssText = 'position:fixed;z-index:2147483001;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:12px 16px;border-radius:14px;background:rgba(20,21,31,.92);color:#fff;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.3)';
+      d.textContent = tr('Turning in a file from outside the app works in the Fullscreen look. You can switch in Settings > General > Window Type.');
+      document.body.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 9000);
+    };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  if (/[?&](inbox|open)=1\b/.test(location.search) && location.pathname.indexOf('/IS/') !== 0) inboxNotWindowed();
+
+  // ---------- Opening the app: a file, a shortcut on its icon, or the icon itself ----------
+  // The manifest's launch_handler keeps one window (focus-existing): a launch comes to the window that's open.
+  //   - files (file_handlers, "Open with Averages"): to Turn in, where the student picks the assignment
+  //   - a shortcut on the icon (Grades, Turn in...): that page, in this window
+  //   - the icon itself (start_url "/"): just this window, as it is
+  if ('launchQueue' in window && installed()) {
+    window.launchQueue.setConsumer(function (p) {
+      if (p && p.files && p.files.length) {
+        Promise.all([].map.call(p.files, function (h) { return h && h.getFile ? h.getFile().catch(function () { return null; }) : null; })).then(function (files) {
+          files = files.filter(Boolean); if (!files.length) return;
+          if (!fullscreenLook()) { inboxNotWindowed(); return; }
+          return window.AVI.inbox.put(files).then(function (n) {
+            if (!n) return;
+            if (location.pathname === '/IS/assignments') window.dispatchEvent(new Event('avi:inbox'));
+            else location.assign('/IS/assignments?turnin=1&inbox=1');
+          });
+        });
+        return;
+      }
+      var t; try { t = new URL(p && p.targetURL); } catch (e) { return; }
+      if (t.origin !== location.origin || t.pathname === '/') return;
+      // the shortcuts name the Windowed pages: in Fullscreen, its own page straight away (no second redirect)
+      if (fullscreenLook() && /^\/(home|grades|assignments|courses|calendar|messages|files|contacts|settings)$/.test(t.pathname)) t.pathname = '/IS' + t.pathname;
+      if (t.pathname + t.search === location.pathname + location.search) return;
+      location.assign(t.href);
+    });
+  }
+
+  // ---------- The top bar in the title bar (the installed app's window-controls-overlay) ----------
+  // Fullscreen: the top bar is the title bar. It's where the window is dragged from; its buttons stay buttons, and the
+  // ones at the end make room for the window's own (right on Windows and Chromebooks, left on a Mac).
+  // Windowed (and sign-in, onboarding): a plain strip like the usual title bar, with the page under it.
+  var WCO_CSS = ''
+    + 'html.avi-wco header.top{padding-left:var(--wco-l,0px)!important;padding-right:calc(var(--wco-r,0px) + 16px)!important;-webkit-app-region:drag;app-region:drag}'
+    + 'html.avi-wco header.top :is(a,button,input,label,select,textarea,[role=button],[tabindex],.qbox){-webkit-app-region:no-drag;app-region:no-drag}'
+    + 'html.avi-wco body>:not(#app):not(#aviBar){-webkit-app-region:no-drag;app-region:no-drag}'
+    + '#aviBar{display:none}'
+    + 'html.avi-wco.avi-wco-plain #aviBar{display:flex;position:fixed;z-index:2147483000;top:0;left:0;right:0;height:var(--wco-h,33px);align-items:center;gap:8px;'
+    + 'padding-left:calc(var(--wco-l,0px) + 12px);box-sizing:border-box;font:400 12px/1 "Segoe UI",system-ui,-apple-system,sans-serif;background:var(--avi-bar,#e4e4e9);color:var(--avi-bar-ink,#1b1c22);'
+    + '-webkit-app-region:drag;app-region:drag;user-select:none;pointer-events:none}'
+    + 'html.avi-wco.avi-wco-plain #aviBar img{width:16px;height:16px;border-radius:4px}'
+    + 'html.avi-wco.avi-wco-plain body{padding-top:var(--wco-h,33px)!important;box-sizing:border-box}';
+  var wco = navigator.windowControlsOverlay, wcoT = 0;
+  function barInk(c) {
+    var m = /^#([0-9a-f]{6})$/i.exec(String(c || '').trim()) || null, r, g, b;
+    if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4), 16); }
+    else { var q = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(c || '')); if (!q) return '#1b1c22'; r = +q[1]; g = +q[2]; b = +q[3]; }
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 140 ? '#1b1c22' : '#e8e9f0';
+  }
+  function wcoPaint() {
+    var root = document.documentElement, on = !!(wco && wco.visible);
+    root.classList.toggle('avi-wco', on);
+    if (!on) return;
+    if (!document.getElementById('aviWcoCss')) { var st = document.createElement('style'); st.id = 'aviWcoCss'; st.textContent = WCO_CSS; head.appendChild(st); }
+    var r = wco.getTitlebarAreaRect ? wco.getTitlebarAreaRect() : null;
+    if (r && r.width) {
+      root.style.setProperty('--wco-l', Math.max(0, r.x) + 'px');
+      root.style.setProperty('--wco-r', Math.max(0, window.innerWidth - r.x - r.width) + 'px');
+      root.style.setProperty('--wco-h', Math.max(24, r.height) + 'px');
+    }
+    // the Fullscreen pages (their top bar) or a plain strip
+    var top = document.querySelector('header.top'), plain = document.readyState === 'loading' ? location.pathname.indexOf('/IS/') !== 0 : !top;
+    root.classList.toggle('avi-wco-plain', plain);
+    if (plain && document.body && !document.getElementById('aviBar')) {
+      var bar = document.createElement('div'); bar.id = 'aviBar'; bar.setAttribute('aria-hidden', 'true');
+      bar.innerHTML = '<img src="/app-icon-192.png" alt=""><span>Averages</span>';
+      document.body.appendChild(bar);
+    }
+    var c = (document.querySelector('meta[name="theme-color"]') || {}).content || '';
+    if (c) { root.style.setProperty('--avi-bar', c); root.style.setProperty('--avi-bar-ink', barInk(c)); }
+  }
+  if (wco && installed()) {
+    // it moves a lot while the window is resized: once a frame is plenty
+    wco.addEventListener('geometrychange', function () { if (!wcoT) wcoT = requestAnimationFrame(function () { wcoT = 0; wcoPaint(); }); });
+    wcoPaint();
+    document.addEventListener('DOMContentLoaded', wcoPaint);
+    window.addEventListener('load', wcoPaint);
+  }
   // ---------- Finish updating: a newer version of Averages is out than this page has ----------
   // Every build has an id (scripts/port-pages.mjs): pages carry theirs (window.AVG_BUILD) and /version.json says
   // which one is live. When they differ, the Notifications button becomes "Finish updating" with the update arrow
@@ -139,6 +333,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') updCheck(false); });
   window.AVI.update = function () { return UPD.on; };
 
+
   // The same worker push notifications use (averages-push.js registers it too); registering again is a no-op.
   function register() {
     if (!window.isSecureContext || !('serviceWorker' in navigator)) return;
@@ -163,7 +358,7 @@
   var last = '';
   function paint() {
     var c = frameColor();
-    if (c && c !== last) { last = c; meta.content = c; }
+    if (c && c !== last) { last = c; meta.content = c; if (typeof wcoPaint === 'function' && wco && wco.visible) wcoPaint(); }
   }
   paint();
   var watch = { attributes: true, attributeFilter: ['data-theme', 'class', 'style', 'data-wtheme'] }, mo = null;

@@ -586,6 +586,8 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
   }
   ls.setItem("averages_sync_media", JSON.stringify(media));
   ls.setItem("averages_sync_meta", JSON.stringify({ settingsUpdatedAt: stamp }));
+  // the copy this device now agrees with: its later changes are told apart from it (AvSync, averages-install.js)
+  (window as any).AvSync?.setBase(remote);
   return changed;
 }
 
@@ -769,10 +771,11 @@ export async function seedSyncedRecord(opts: { replace?: boolean } = {}): Promis
     // the dates added from the school's calendar, when this device has them (without the field the API keeps the account's)
     const dates = read("averages_calendar_dates");
     if (Array.isArray(dates)) settings.calendarDates = dates.slice(-600);
-    const put = await fetch(`${API_BASE}/sync/settings`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings }) });
+    // base "": only while the account has no copy (another device may have just made one); onboarding's replace sends none
+    const put = await fetch(`${API_BASE}/sync/settings`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(opts.replace ? { settings } : { settings, base: "" }) });
     if (!put.ok) return;
     const saved = await put.json().catch(() => null);
-    if (saved && typeof saved.settingsUpdatedAt === "string") ls.setItem("averages_sync_meta", JSON.stringify({ settingsUpdatedAt: saved.settingsUpdatedAt }));
+    if (saved && typeof saved.settingsUpdatedAt === "string") { ls.setItem("averages_sync_meta", JSON.stringify({ settingsUpdatedAt: saved.settingsUpdatedAt })); (window as any).AvSync?.setBase(settings); }
   } catch {
     /* the next page tries again */
   }

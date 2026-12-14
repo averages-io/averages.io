@@ -176,8 +176,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// ---------- Share to Averages (the installed app's share_target) ----------
+// Files shared from another app arrive here as a form. They're kept like "Open with Averages" files
+// (averages-install.js AVI.inbox: Cache Storage "averages-inbox", a few minutes at most) and Turn in opens to take them.
+const INBOX = 'averages-inbox';
+const INBOX_MAX = 10;
+const INBOX_BYTES = 95 * 1024 * 1024;
+async function takeShare(req) {
+  const to = (q) => Response.redirect(new URL('/IS/assignments?' + q, self.location.origin).href, 303);
+  try {
+    const form = await req.formData();
+    const files = form.getAll('files').filter((f) => f && typeof f === 'object' && typeof f.name === 'string' && f.size > 0 && f.size <= INBOX_BYTES).slice(0, INBOX_MAX);
+    if (!files.length) return to('turnin=1');
+    const cache = await caches.open(INBOX), at = Date.now();
+    await Promise.all(files.map((f, i) => cache.put(new Request(self.location.origin + '/__inbox/' + at + '-' + i), new Response(f, {
+      headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(String(f.name || 'file').slice(0, 200)), 'X-At': String(at) },
+    }))));
+    return to('turnin=1&inbox=1');
+  } catch (e) {
+    return to('turnin=1');
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method === 'POST') {
+    let u = null;
+    try { u = new URL(req.url); } catch (e) { return; }
+    if (u.origin === self.location.origin && u.pathname === '/share-target') event.respondWith(takeShare(req));
+    return;
+  }
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
@@ -248,6 +276,15 @@ self.addEventListener('push', (event) => {
   const tag = typeof data.tag === 'string' && /^[a-z0-9-]{1,40}$/.test(data.tag) ? data.tag : 'averages';
   // Every push must show a notification (userVisibleOnly), so a malformed one
   // still shows something plain rather than the browser's own generic text.
+  // the installed app's icon gets a dot when no window is showing (the next page puts the bell's number on it)
+  const dot = (async () => {
+    try {
+      if (!self.navigator || !self.navigator.setAppBadge) return;
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (!wins.some((c) => c.visibilityState === 'visible')) await self.navigator.setAppBadge();
+    } catch (e) {}
+  })();
+  event.waitUntil(dot);
   event.waitUntil(
     self.registration.showNotification(text(data.title, 'Averages', 60), {
       body: text(data.body, 'Something changed. Open Averages to see it.', 200),

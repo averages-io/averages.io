@@ -4917,20 +4917,39 @@
     async function pushSyncSettingsOnce() {
       if (!isSyncOn()) return;
       try {
-        const settings = await syncedSettingsForServer(true);
+        const mine = await syncedSettingsForServer(true);
         if (!isSyncOn()) return;
-        const res = await fetch(averagesApiBase() + '/sync/settings', {
-          method: 'PUT',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ settings }),
-        });
-        if (res.ok) {
+        // Sent with the copy this device last had (base). If another device saved since, the API answers 409 with
+        // the newer copy: this device's own changes go on top of it (AvSync.merge, averages-install.js) and it's
+        // sent again, so a page left open with old settings can't write over newer ones.
+        const S = window.AvSync;
+        const meta = loadSyncMeta();
+        let settings = mine, base = (meta && meta.settingsUpdatedAt) || '';
+        for (let i = 0; i < 4; i++) {
+          const res = await fetch(averagesApiBase() + '/sync/settings', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(S ? { settings, base } : { settings }),
+          });
+          if (res.status === 409 && S) {
+            const newer = await res.json().catch(() => null);
+            if (!newer || !newer.settings || typeof newer.settingsUpdatedAt !== 'string') return;
+            settings = S.merge(S.base(), mine, newer.settings); base = newer.settingsUpdatedAt;
+            // nothing of this device's own on top of it: only taken here, nothing sent
+            if (S.same(settings, newer.settings)) { saveSyncMeta(base); S.setBase(settings); if (!S.same(settings, mine)) { await applySyncedSettings(settings); window.location.reload(); } return; }
+            continue;
+          }
+          if (!res.ok) return;
           const record = await res.json();
           // Remember the timestamp the server just stamped this push with,
           // so the next pull can tell "server unchanged since I pushed"
           // apart from "someone else changed it after me."
           if (record && typeof record.settingsUpdatedAt === 'string') saveSyncMeta(record.settingsUpdatedAt);
+          if (S) S.setBase(settings);
+          // another device's changes came with it: on this one too, and the page shows them
+          if (S && !S.same(settings, mine)) { await applySyncedSettings(settings); window.location.reload(); }
+          return;
         }
       } catch {
         // Offline or the API's unreachable — this device's own localStorage
@@ -4992,6 +5011,7 @@
         }
         const meta = loadSyncMeta();
         if (meta && meta.settingsUpdatedAt === remoteStamp) {
+          if (window.AvSync && !window.AvSync.base()) window.AvSync.setBase(record.settings);
           // The server hasn't moved since this device last agreed with it.
           // Any difference between remote and local right now is this
           // device's own not-yet-pushed edit, not something to overwrite —
@@ -5010,11 +5030,13 @@
         const local = JSON.stringify(await syncedSettingsForServer(false));
         if (remote === local) {
           saveSyncMeta(remoteStamp);
+          if (window.AvSync) window.AvSync.setBase(record.settings);
           migrateInlinePictures(record.settings);
           return;
         }
         await applySyncedSettings(record.settings);
         saveSyncMeta(remoteStamp);
+        if (window.AvSync) window.AvSync.setBase(record.settings);
         window.location.reload();
         return true;
       } catch {

@@ -173,6 +173,11 @@ export default {
       const go = schoologyLaunch(new URLSearchParams({ SAMLResponse: url.searchParams.get("SAMLResponse") || "" }).toString());
       return launchRedirect(request, go);
     }
+    // Share to Averages reaching here means the app's service worker (public/sw.js), which takes the files, wasn't
+    // running: Turn in opens without them instead of an error page
+    if (request.method === "POST" && url.pathname === "/share-target") {
+      return new Response(null, { status: 303, headers: { Location: "/IS/assignments?turnin=1", "Cache-Control": "no-store" } });
+    }
     if (request.method === "POST" && url.pathname === "/") {
       let body = "";
       try { body = (request.headers.get("Content-Type") || "").includes("form") ? await request.text() : ""; } catch { body = ""; }

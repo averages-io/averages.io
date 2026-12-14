@@ -1255,14 +1255,30 @@
     if (changed) lset('averages_seen', v);
   }
   var seenPushT = 0;
+  function seenSend(keepalive) {
+    seenPushT = 0;
+    seenTrim();
+    fetch(API + '/sync/seen', { method: 'POST', credentials: 'include', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seenOut(lget('averages_seen'), lget('averages_seen_at'))) }).catch(function () {});
+  }
   function seenPush() {
     if (seenSyncOff()) return;
     clearTimeout(seenPushT);
-    seenPushT = setTimeout(function () {
-      seenTrim();
-      fetch(API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seenOut(lget('averages_seen'), lget('averages_seen_at'))) }).catch(function () {});
-    }, 1500);
+    seenPushT = setTimeout(seenSend, 1500);
   }
+  // Leaving the page (or the app going to the background) right after marking something seen, or changing a
+  // setting: it's sent now, not lost with the page. "Mark all as seen" and then switching devices used to leave the
+  // other device showing them all.
+  function flushSync() {
+    if (seenPushT) { clearTimeout(seenPushT); seenSend(true); }
+    if (FSX._syncT) {
+      clearTimeout(FSX._syncT); FSX._syncT = 0;
+      var mine = FSX._syncOn() && FSX._syncMine(), meta = (FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt;
+      // with the copy this device had: refused if another device saved since, and the next page puts the two together (AvSync.dirty stays)
+      if (mine && meta) fetch(API + '/sync/settings', { method: 'PUT', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: mine, base: meta }) }).catch(function () {});
+    }
+  }
+  window.addEventListener('pagehide', flushSync);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushSync(); });
   function seenPull(me) {
     seenTrim();   // this device's list: the last 15 days only
     if (!me || me.incognito || seenSyncOff()) return Promise.resolve();
@@ -1616,9 +1632,9 @@
         if (!Object.keys(add).length) return;
         var mine = (FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === rec.settingsUpdatedAt;
         var next = Object.assign({}, st, { settingsOptions: Object.assign({}, so, add) });
-        return FSX.api('/sync/settings', { method: 'PUT', json: { settings: next } }).then(function (r) {
+        return FSX.api('/sync/settings', { method: 'PUT', json: { settings: next, base: rec.settingsUpdatedAt } }).then(function (r) {
           // this device agreed with the account's copy before: it still does
-          if (mine && r && typeof r.settingsUpdatedAt === 'string') FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt });
+          if (mine && r && typeof r.settingsUpdatedAt === 'string') { FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt }); if (window.AvSync) window.AvSync.setBase(next); }
         });
       }).catch(function () {});
     },
@@ -1630,8 +1646,9 @@
       var settings = { settingsOptions: opts, appearance: FSX.lget('averages_appearance'), darkMode: raw('averages_dark_mode') || 'auto', profile: FSX.lget('averages_profile') };
       var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
       var ask = FSX.askSync(); if (ask) settings.askAi = ask;
-      FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings } }).then(function (r) {
-        if (r && typeof r.settingsUpdatedAt === 'string') FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt });
+      // base '': only while the account has no copy (another device may have just made one)
+      FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings, base: '' } }).then(function (r) {
+        if (r && typeof r.settingsUpdatedAt === 'string') { FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt }); if (window.AvSync) window.AvSync.setBase(settings); }
       }).catch(function () {});
     },
     /**
@@ -1655,32 +1672,63 @@
       try { LS.setItem('fsmock_srecent', JSON.stringify([q].concat(FSX.recentSearches().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); })).slice(0, 8))); } catch (e) { /* storage off */ }
     },
     recentRemove: function (q) { try { LS.setItem('fsmock_srecent', JSON.stringify(FSX.recentSearches().filter(function (x) { return x !== q; }))); } catch (e) { /* storage off */ } },
+    /** This device's settings, as the account's copy holds them; null while a picture waits to be uploaded (Windowed Settings sends it). */
+    _syncMine: function () {
+      var raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
+      var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications;
+      var media = FSX.lget('averages_sync_media') || {}, ok = true;
+      var ref = function (kind, v) {
+        if (typeof v !== 'string' || !/^data:image\//.test(v)) return v;
+        var k = media[kind]; if (k && k.v) return 'r2:' + kind + ':' + k.v;
+        ok = false; return v;
+      };
+      var ap = FSX.lget('averages_appearance'), pr = FSX.lget('averages_profile');
+      if (ap && typeof ap === 'object') ap = Object.assign({}, ap, { background: ref('background', ap.background) });
+      if (pr && typeof pr === 'object') pr = Object.assign({}, pr, { photo: ref('photo', pr.photo) });
+      if (!ok) return null;
+      var settings = { settingsOptions: opts, appearance: ap, darkMode: raw('averages_dark_mode') || 'auto', profile: pr };   // 'auto' = System, so it syncs too
+      // the dates added from the school's calendar, when this device has them (none: the API keeps the account's)
+      var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
+      // Ask A.I.'s Authorize choices, when this device has them (none: the API keeps the account's)
+      var ask = FSX.askSync(); if (ask) settings.askAi = ask;
+      return settings;
+    },
+    _syncOn: function () {
+      var me = window.FSD && window.FSD.me, raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
+      return !!me && !me.incognito && raw('averages_account_mode') !== 'incognito' && (FSX.lget('averages_settings_options') || {}).syncAcrossDevices !== false;
+    },
+    /** A setting changed on this device: saved to the account's copy shortly (several changes go as one). */
     syncPush: function () {
+      if (FSX._adopting || !window.AvSync) return;   // the account's copy being put on this device isn't a change of its own
+      var me = window.FSD && window.FSD.me;
+      if (me && !FSX._syncOn()) return;
+      window.AvSync.setDirty(true);
       clearTimeout(FSX._syncT);
-      FSX._syncT = setTimeout(function () {
-        var me = window.FSD && window.FSD.me;
-        var raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
-        if (!me || me.incognito || raw('averages_account_mode') === 'incognito') return;
-        var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications;
-        var media = FSX.lget('averages_sync_media') || {}, ok = true;
-        var ref = function (kind, v) {
-          if (typeof v !== 'string' || !/^data:image\//.test(v)) return v;
-          var k = media[kind]; if (k && k.v) return 'r2:' + kind + ':' + k.v;
-          ok = false; return v;
-        };
-        var ap = FSX.lget('averages_appearance'), pr = FSX.lget('averages_profile');
-        if (ap && typeof ap === 'object') ap = Object.assign({}, ap, { background: ref('background', ap.background) });
-        if (pr && typeof pr === 'object') pr = Object.assign({}, pr, { photo: ref('photo', pr.photo) });
-        if (!ok) return;
-        var settings = { settingsOptions: opts, appearance: ap, darkMode: raw('averages_dark_mode') || 'auto', profile: pr };   // 'auto' = System, so it syncs too
-        // the dates added from the school's calendar, when this device has them (none: the API keeps the account's)
-        var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
-        // Ask A.I.'s Authorize choices, when this device has them (none: the API keeps the account's)
-        var ask = FSX.askSync(); if (ask) settings.askAi = ask;
-        FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings } }).then(function (r) {
-          if (r && typeof r.settingsUpdatedAt === 'string') FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt });
-        }).catch(function () {});
-      }, 800);
+      FSX._syncT = setTimeout(function () { FSX._syncT = 0; FSX._syncSave(0); }, 800);
+    },
+    /**
+     * Saves this device's changes on top of the copy it last had (base). If another device saved since, the API says
+     * so (409) with the newer copy: this device's own changes go on top of that one (AvSync.merge) and it's sent
+     * again, and whatever the other device changed comes to this one.
+     */
+    _syncSave: function (tries, theirs) {
+      var S = window.AvSync, mark = S && S.dirty();
+      if (!S || !mark || !FSX._syncOn()) return Promise.resolve(false);
+      var mine = FSX._syncMine(); if (!mine) return Promise.resolve(false);
+      var meta = (FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt || '';
+      var next = theirs ? S.merge(S.base(), mine, theirs.settings) : mine, base = theirs ? theirs.settingsUpdatedAt : meta;
+      // nothing of this device's own on top of the newer copy (an automatic save from an old one): only taken here
+      if (theirs && S.same(next, theirs.settings)) { S.clean(mark); return FSX._adopt(theirs.settings, theirs.settingsUpdatedAt); }
+      return FSX.api('/sync/settings', { method: 'PUT', json: { settings: next, base: base } }).then(function (r) {
+        var at = r && r.settingsUpdatedAt; if (typeof at !== 'string' || !at) return false;
+        S.clean(mark);
+        if (S.same(next, mine)) { S.setBase(next); FSX.lset('averages_sync_meta', { settingsUpdatedAt: at }); return false; }
+        return FSX._adopt(next, at);
+      }, function (e) {
+        var b = e && e.body;
+        if (e && e.status === 409 && b && b.settings && typeof b.settingsUpdatedAt === 'string' && tries < 3) return FSX._syncSave(tries + 1, { settings: b.settings, settingsUpdatedAt: b.settingsUpdatedAt });
+        return false;
+      });
     },
     /**
      * Sync across devices, the other way:
@@ -1696,13 +1744,22 @@
       if ((FSX.lget('averages_settings_options') || {}).syncAcrossDevices === false) return Promise.resolve(false);
       var SS = window.sessionStorage, last = 0;
       try { last = Number(SS.getItem('averages_fs_sync_pulled') || 0); } catch (e) { /* none */ }
-      if (!force && Date.now() - last < 5 * 60 * 1000) return Promise.resolve(false);
+      if (!force && !(window.AvSync && window.AvSync.dirty()) && Date.now() - last < 5 * 60 * 1000) return Promise.resolve(false);
       try { SS.setItem('averages_fs_sync_pulled', String(Date.now())); } catch (e) { /* fine */ }
       if (FSX._syncPulling) return FSX._syncPulling;
+      // a change of this device's that wasn't saved yet (the page closed first): saved now, on top of the newest copy
+      if (window.AvSync && window.AvSync.dirty() && !FSX._syncT) return (FSX._syncPulling = FSX._syncSave(0).then(function (x) { FSX._syncPulling = null; return x; }));
       return (FSX._syncPulling = FSX.api('/sync/settings').then(function (rec) {
         var st = rec && rec.settings, stamp = rec && rec.settingsUpdatedAt;
         if (!st || typeof st !== 'object' || typeof stamp !== 'string' || !stamp) return false;
-        if ((FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === stamp) return false;
+        if ((FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === stamp) { if (window.AvSync && !window.AvSync.base()) window.AvSync.setBase(st); return false; }
+        if (window.AvSync && window.AvSync.dirty()) return false;   // a change on its way (FSX._syncSave) puts the two together
+        return FSX._adopt(st, stamp);
+      }).catch(function () { return false; }).then(function (x) { FSX._syncPulling = null; return x; }));
+    },
+    /** The account's copy (st, saved at stamp), put on this device. Resolves true when something here changed. */
+    _adopt: function (st, stamp) {
+      return Promise.resolve().then(function () {
         var known = FSX.lget('averages_sync_media') || {}, media = Object.assign({}, known), REF = /^r2:(photo|background):([A-Za-z0-9._-]{1,128})$/;
         var isImg = function (v) { return typeof v === 'string' && /^data:image\//.test(v); };
         var hashOf = function (t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (d) { return Array.from(new Uint8Array(d).slice(0, 12), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }); };
@@ -1723,6 +1780,7 @@
         var apP = st.appearance && typeof st.appearance === 'object' ? picture('background', st.appearance.background, localAp && localAp.background) : Promise.resolve(null);
         var prP = st.profile && typeof st.profile === 'object' ? picture('photo', st.profile.photo, localPr && localPr.photo) : Promise.resolve(null);
         return Promise.all([apP, prP]).then(function (pics) {
+          FSX._adopting = true;   // these writes are the account's, not changes to send back (FSX.syncPush)
           var put = function (k, v) { try { if (LS.getItem(k) !== v) { LS.setItem(k, v); return true; } } catch (e) { /* storage off */ } return false; };
           var changed = false;
           if (st.settingsOptions && typeof st.settingsOptions === 'object') {
@@ -1763,11 +1821,13 @@
           if (JSON.stringify(fsset) !== before) { changed = true; try { LS.setItem('fsset', JSON.stringify(fsset)); } catch (e) { /* storage off */ } }
           FSX.lset('averages_sync_media', media);
           FSX.lset('averages_sync_meta', { settingsUpdatedAt: stamp });
+          if (window.AvSync) window.AvSync.setBase(st);
+          FSX._adopting = false;
           if (redAgain) FSX.syncPush();
           if (changed) try { window.dispatchEvent(new CustomEvent('fs:synced-settings')); } catch (e) { /* fine */ }
           return changed;
         });
-      }).catch(function () { return false; }).then(function (x) { FSX._syncPulling = null; return x; }));
+      }).catch(function () { FSX._adopting = false; return false; });
     },
     /**
      * The last step of centering a count's number in its bubble (the pages' centerInk): draws it once where the

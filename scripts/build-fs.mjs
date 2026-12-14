@@ -465,6 +465,9 @@ function buildSignin() {
   if (/__AVERAGES_|__SIGNIN_ERRORS__|__SCHOOLOGY_ERRORS__/.test(s)) throw new Error("signin.html: a placeholder was left");
   s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
   s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
+  // the installed app with the page in its title bar (the manifest's window-controls-overlay): a strip across the top
+  // to drag the window by, and nothing under the window's own buttons. No scripts of the app's here (signed out).
+  s = s.replace(/<\/head>/, `<style>@media (display-mode: window-controls-overlay){html::before{content:"";position:fixed;z-index:2147483000;top:0;left:env(titlebar-area-x,0);width:env(titlebar-area-width,100%);height:env(titlebar-area-height,33px);-webkit-app-region:drag;app-region:drag}a,button,input,select,textarea,label{-webkit-app-region:no-drag;app-region:no-drag}}</style>\n</head>`);
   s = charsetFirst(s, "signin.html");
   fs.writeFileSync(path.join(OUT, "signin.html"), s);
 }

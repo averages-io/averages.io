@@ -63,13 +63,19 @@
   const seenBase = (id) => { const s = String(id), at = s.indexOf('@'); return at < 0 ? s : s.slice(0, at); };
   function seenOut(v) { const out = {}; Object.keys(v).forEach((k) => { if (Array.isArray(v[k])) out[k] = [...new Set(v[k].map(seenBase))]; }); return out; }
   let seenPushT = 0;
+  function seenSend(keepalive) {
+    seenPushT = 0;
+    fetch(SYNC_API + '/sync/seen', { method: 'POST', credentials: 'include', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: seenOut(readSeen()) }) }).catch(() => {});
+  }
   function seenPush() {
     if (seenSyncOff()) return;
     clearTimeout(seenPushT);
-    seenPushT = setTimeout(() => {
-      fetch(SYNC_API + '/sync/seen', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: seenOut(readSeen()) }) }).catch(() => {});
-    }, 1500);
+    seenPushT = setTimeout(seenSend, 1500);
   }
+  // leaving right after marking something seen: sent now, not lost with the page
+  const seenFlush = () => { if (seenPushT) { clearTimeout(seenPushT); seenSend(true); } };
+  window.addEventListener('pagehide', seenFlush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') seenFlush(); });
   function seenPull() {
     if (seenSyncOff()) return;
     fetch(SYNC_API + '/sync/seen', { credentials: 'include', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -432,6 +438,7 @@
     badge.replaceChildren(n);
     if (unread > lastUnread && lastUnread !== -1) { badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop'); }
     lastUnread = unread;
+    if (window.AVI && window.AVI.badge) window.AVI.badge(unread);   // the installed app's icon shows the same number
     btn.setAttribute('aria-label', unread ? `Notifications, ${unread} new` : 'Notifications');
     ringIfNew(unreadItems.filter((i) => i.id).map((i) => i.kind + ':' + i.id));
     popNew(unreadItems);

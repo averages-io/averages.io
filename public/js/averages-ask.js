@@ -1236,11 +1236,20 @@
     return fetch(API + '/ai/perms', { method: 'DELETE', credentials: 'include', headers: { 'content-type': 'application/json' } })
       .then(function (r) { if (r.ok) LS.set('averages_ask_gone', '1'); return r.ok; }).catch(function () { return false; });
   }
+  // ?ask=1 (the "Ask A.I." shortcut on the installed app's icon): the page opens once the page is ready. Used once,
+  // then off the address. Without Ask A.I. it's the page it was on.
+  function askFromAddress() {
+    var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    if (q.get('ask') !== '1') return;
+    try { q.delete('ask'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { /* stays */ }
+    var go = function () { if (on() && pg) pageOpen(); };
+    if (document.querySelector('.fs-wait')) window.addEventListener('fs:ready', function () { setTimeout(go, 50); }, { once: true }); else go();
+  }
   function start() {
     if (incog()) { if (LS.get('averages_ask_gone') !== '1') forget(); }
     else if (LS.get('averages_ask_gone')) { try { localStorage.removeItem('averages_ask_gone'); } catch (e) { /* storage off */ } }
     build();
-    check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); });
+    check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); askFromAddress(); });
     window.addEventListener('fs:ready', show);
     // saved chats of another student who used this computer before (signed out elsewhere, so this one wasn't wiped)
     window.addEventListener('fs:ready', function () { if (LS.get('averages_ask_hist') === '1') H.purgeOthers().catch(function () { /* storage off */ }); });
