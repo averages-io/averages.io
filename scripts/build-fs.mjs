@@ -22,6 +22,8 @@ const AVATAR_FILE = path.resolve(HERE, "../public/js/averages-avatar.js");
 const AI_FILE = path.resolve(HERE, "../public/js/averages-ai.js");
 // Ask A.I. (server answers, Plus): the top-bar button, its window and page, the sidebar link
 const ASK_FILE = path.resolve(HERE, "../public/js/averages-ask.js");
+// A.I. agents in the student's browser: read-only tools for Chrome's WebMCP (off unless the "webmcp" switch is on)
+const WEBMCP_FILE = path.resolve(HERE, "../public/js/averages-webmcp.js");
 // Other languages: the word lists in public/i18n and the script that uses them, first in <head> so the page draws in the student's language
 const I18N_FILE = path.resolve(HERE, "../public/js/averages-i18n.js");
 // The time zone picked in Settings > General (Windowed loads it in app/layout.tsx): dates and times follow it here too
@@ -287,7 +289,7 @@ function build() {
   const JSV_TAG = `<script>window.AVG_JSV=${JSON.stringify(JSV)};window.AVG_BUILD=${JSON.stringify(APP_BUILD)};window.AVG_APP=${JSON.stringify(APP_MANIFEST)};</script>`;
   const I18NV = fs.existsSync(I18N_DIR) ? Object.fromEntries(fs.readdirSync(I18N_DIR).filter((f) => /^[a-z]{2}\.json$/.test(f)).sort().map((f) => [f.slice(0, 2), ver(path.join(I18N_DIR, f))])) : {};
   const I18N_TAG = `<script>window.AVG_I18NV=${JSON.stringify(I18NV)};</script>\n<script src="/js/averages-i18n.js?v=${ver(I18N_FILE)}"></script>`;
-  const tag = `<script src="/js/averages-tz.js?v=${ver(TZ_FILE)}"></script>\n<script src="/js/averages-install.js?v=${ver(INSTALL_FILE)}"></script>\n${JSV_TAG}\n${I18N_TAG}\n${SPLASH_TAG}\n<script src="/js/averages-avatar.js?v=${ver(AVATAR_FILE)}"></script>\n<script src="/js/averages-note.js?v=${ver(NOTE_FILE)}"></script>\n<script src="/js/averages-fs.js?v=${ver(JS_FILE)}"></script>\n<script src="/js/averages-fs-data.js?v=${ver(DATA_FILE)}"></script>\n<script src="/js/averages-live.js?v=${ver(LIVE_FILE)}" defer></script>\n<script src="/js/averages-gpa.js?v=${ver(GPA_FILE)}" defer></script>\n<script src="/js/averages-preview.js?v=${ver(PREVIEW_FILE)}" defer></script>\n<script src="/js/averages-ai.js?v=${ver(AI_FILE)}" defer></script>\n<script src="/js/averages-ask.js?v=${ver(ASK_FILE)}" defer></script>`;
+  const tag = `<script src="/js/averages-tz.js?v=${ver(TZ_FILE)}"></script>\n<script src="/js/averages-install.js?v=${ver(INSTALL_FILE)}"></script>\n${JSV_TAG}\n${I18N_TAG}\n${SPLASH_TAG}\n<script src="/js/averages-avatar.js?v=${ver(AVATAR_FILE)}"></script>\n<script src="/js/averages-note.js?v=${ver(NOTE_FILE)}"></script>\n<script src="/js/averages-fs.js?v=${ver(JS_FILE)}"></script>\n<script src="/js/averages-fs-data.js?v=${ver(DATA_FILE)}"></script>\n<script src="/js/averages-live.js?v=${ver(LIVE_FILE)}" defer></script>\n<script src="/js/averages-gpa.js?v=${ver(GPA_FILE)}" defer></script>\n<script src="/js/averages-preview.js?v=${ver(PREVIEW_FILE)}" defer></script>\n<script src="/js/averages-ai.js?v=${ver(AI_FILE)}" defer></script>\n<script src="/js/averages-ask.js?v=${ver(ASK_FILE)}" defer></script>\n<script src="/js/averages-webmcp.js?v=${ver(WEBMCP_FILE)}" defer></script>`;
   let n = 0;
   const LIGHT_CSS = [
     ".sum-view{transition:opacity 150ms ease!important}.sum-view.switching{filter:none!important}",
@@ -418,7 +420,12 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
 // The tab icon, the home-screen icon and the link preview (what a shared link to the app, or to averages.app, shows),
 // on every Fullscreen page and on the sign-in page at "/". The same words and picture as the Next pages (app/layout.tsx).
 const DESCRIPTION = "Because schoolwork should be simple. Grades, assignments and class files in one place.";
+// Chrome's WebMCP origin trial for app.averages.io (registered 2026-12-14, ends 2027-03-29): lets Chrome 149 to 162
+// use the read-only agent tools (public/js/averages-webmcp.js) without a flag. Not a secret: it's in every page.
+// A new token goes here when the trial is renewed or Chrome ships WebMCP for everyone (then this line can go).
+const WEBMCP_TRIAL = "AoqWlzJK7wLUmHigvUa36dWu7XNdqyJzC4Yzm4cgjzySgGLNZzB8ga0pz1TATuMHGmEkspNDkkzBxayqpC276QAAAABPeyJvcmlnaW4iOiJodHRwczovL2FwcC5hdmVyYWdlcy5pbzo0NDMiLCJmZWF0dXJlIjoiV2ViTUNQIiwiZXhwaXJ5IjoxODA2MzY0ODAwfQ==";
 const HEAD_META = [
+  `<meta http-equiv="origin-trial" content="${WEBMCP_TRIAL}">`,
   '<link rel="icon" href="/favicon.ico" sizes="48x48">',
   '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
   '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
