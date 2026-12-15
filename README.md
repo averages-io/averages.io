@@ -28,7 +28,7 @@ customize.
   OneDrive.
 - **And much more.** Gradebook breakdowns, a grade calculator, calendar, course
   materials, messages and dark mode.
-- **Google Classroom is coming later.**
+- **The IOS app is coming later.**
 
 ## Averages Plus
 
