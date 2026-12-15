@@ -750,6 +750,9 @@
     seenPulledAt = Date.now();   // the page's own pull just ran
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') seenRefresh(); });
     window.addEventListener('focus', seenRefresh);
+    // and every minute while it's on screen: a device left in front (a phone on the page, a second screen) never gets
+    // a focus or visibility event, so what was opened on another device stayed New there until a reload
+    setInterval(function () { if (document.visibilityState === 'visible') seenRefresh(); }, 60 * 1000);
   });
   // the synced settings: on open, every 5 minutes, and when the tab comes back (FSX.syncPull)
   window.addEventListener('fs:ready', function () {

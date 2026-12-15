@@ -4251,7 +4251,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (ok(m)) {
       const list = MATERIALS.filter(x => ok(x) && (x.unit || null) === (m.unit || null));
       if (!list.includes(m)) list.unshift(m);
-      P.open(list.map(x => ({ name: x.name, url: FSX.fileUrl(x.f, true), download: FSX.fileUrl(x.f, false), sub: [kindL(x), x.who || ''].filter(Boolean).join(' · ') })), list.indexOf(m));
+      // each file's New goes once it's on screen: the one opened, and the next ones paged to
+      P.open(list.map(x => ({ name: x.name, url: FSX.fileUrl(x.f, true), download: FSX.fileUrl(x.f, false), sub: [kindL(x), x.who || ''].filter(Boolean).join(' · '), onShow: () => { if (x.isNew) mpSeen(x); } })), list.indexOf(m));
       return;
     }
     mpOpenItem(m.id); // anything else opens in the Materials tab too, selected and in preview
@@ -7180,7 +7181,10 @@ window.AveragesHelp = {
   // Clears the New sticker everywhere it shows (Materials, the Overview card, pins, quick facts) and its notification
   function mpSeen(m) {
     m.isNew = false;
-    if (m.f) SEEN_FILES.add(m.f.id);
+    if (m.f) {
+      SEEN_FILES.add(m.f.id);
+      const id = String(m.f.id); if ((FSD.NT || []).some(it => it.kind === 'f' && String(it.raw) === id) && !FSX.seen.has('f', id)) FSX.seen.mark('f', id);
+    }
     renderList(); renderPins(); mpStats();
   }
   function mpRender(anim) {

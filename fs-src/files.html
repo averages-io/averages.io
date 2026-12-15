@@ -5215,7 +5215,8 @@ window.AveragesHelp = {
         const list = (inRecent ? sorted(FILES).slice(0, 10) : sorted(FILES.filter(f => matches(f)))).filter(ok);
         if (!list.includes(f0)) list.unshift(f0);
         seeFile(id);
-        P.open(list.map(f => ({ name: f.name, url: officePdf(f) ? pdfCopyHref(f) : f.src === 'turned' ? viewHref(f) : FSX.fileUrl(f.raw, true), ...(officePdf(f) ? { kind: 'pdf' } : {}), download: fileHref(f), sub: [kindLabel(f), f.size, f.c === APP_CLASS ? '' : (C[f.c] || {}).name].filter(Boolean).join(' · ') })), list.indexOf(f0));
+        // each file's New goes once it's on screen, the next ones paged to as well (onShow)
+        P.open(list.map(f => ({ name: f.name, onShow: () => seeFile(f.id), url: officePdf(f) ? pdfCopyHref(f) : f.src === 'turned' ? viewHref(f) : FSX.fileUrl(f.raw, true), ...(officePdf(f) ? { kind: 'pdf' } : {}), download: fileHref(f), sub: [kindLabel(f), f.size, f.c === APP_CLASS ? '' : (C[f.c] || {}).name].filter(Boolean).join(' · ') })), list.indexOf(f0));
         return;
       }
     }

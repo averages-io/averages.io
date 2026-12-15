@@ -4,6 +4,7 @@
  * AveragesPreview.open(files, at, page) with files = [{ name, url, download?, sub?, kind? }] (url: the address that shows it;
  * kind: 'pdf' when url is a PDF copy of a file whose name says otherwise, like Schoology's copy of a .docx).
  * page: a PDF page to start on (0 is the first; past the end shows the last).
+ * onShow (on a file, optional): called each time that file comes on screen, so the page can mark it seen (its New goes).
  * AveragesPreview.kind(name): 'pdf' | 'image' | 'text' | 'audio' | 'video' | '' (no preview).
  * PDFs draw with the app's own pdf.js (/vendor), like the Messages previewer.
  */
@@ -68,6 +69,7 @@
   }
   function draw(d) {
     var f = L.list[L.at], k = f.kind || kind(f.name), my = ++L.n;
+    if (typeof f.onShow === 'function') { try { f.onShow(); } catch (e) { /* the page's own business */ } }
     var had = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.go;
     var fig = k === 'image' ? '<img class="avp-pg" src="' + esc(f.url) + '" alt="' + esc(f.name) + '" title="Open in a new tab">' : k === 'video' ? '<video class="avp-pg" controls src="' + esc(f.url) + '"></video>'
       : k === 'audio' ? '<div class="avp-none"><b>' + esc(f.name) + '</b><audio controls src="' + esc(f.url) + '"></audio></div>'
