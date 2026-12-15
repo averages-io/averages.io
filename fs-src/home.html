@@ -4952,7 +4952,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return [a.filter(m => !m.turned && !m.locked).sort((x, y) => (x.due ?? 99) - (y.due ?? 99)), a.filter(m => m.turned && m.got == null).sort((x, y) => x.ago - y.ago)]; // turned in and still waiting for a grade; graded work leaves the list
   };
   function tiRow(m) {
-    const sub = m.turned ? `Turned in ${esc(m.turned)}` : m.due < 0 ? `Missing · was due ${esc(m.dueTxt.split(' · ')[0])}` : m.dueTxt ? `Due ${esc(m.dueTxt.split(' · ')[0])}` : 'No due date';
+    const sub = m.turned ? `${esc(FSX.turnedIn(m.turned))}` : m.due < 0 ? `Missing · was due ${esc(m.dueTxt.split(' · ')[0])}` : m.dueTxt ? `Due ${esc(m.dueTxt.split(' · ')[0])}` : 'No due date';
     return `<button class="ti-row avfi-host${m.id === tiSel ? ' on' : ''}" data-ti="${m.id}" role="option" aria-selected="${m.id === tiSel}">${tile(m)}<span class="tx"><b>${esc(m.name)}</b><small>${sub}</small></span>${status(m)}</button>`;
   }
   const subUrl = (m, rev, file) => /^\d+$/.test(String(rev)) && /^\d+$/.test(String(file)) ? `${FSX.API}/data/submission-file?section=${encodeURIComponent(m.c)}&assignment=${encodeURIComponent(m.id)}&revision=${encodeURIComponent(rev)}&file=${encodeURIComponent(file)}` : '';
@@ -4966,7 +4966,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const what = v => { const fs = (v.sent || []).filter(f => !f.write); return [fs.length ? plural(fs.length, 'file') : v.answerSent ? 'Written answer' : '', v.note ? 'with a note' : ''].filter(Boolean).join(' · '); };
     const one = n === 1 && !older;
     return `<div class="ti-lbl">${older ? 'Past submissions' : one ? 'Your submission' : 'Your submissions'}${one || list.length < 2 ? '' : ` <span>(${list.length})</span>`}</div><div class="aw-subs">${list.map(([v, k]) => {
-      const on = one || open.has(k), latest = k === n, sub = `Turned in ${esc(v.turned)}${what(v) ? ' · ' + what(v) : ''}`;
+      const on = one || open.has(k), latest = k === n, sub = `${esc(FSX.turnedIn(v.turned))}${what(v) ? ' · ' + what(v) : ''}`;
       const title = `${one ? 'Version 1' : 'Version ' + k}${latest ? ' <em class="aw-latest">Latest</em>' : ''}`;
       const head = `<span class="aw-vt" aria-hidden="true">V${k}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>`;
       return `<section class="aw-sub${on ? ' open' : ''}${latest ? ' latest' : ''}">${one ? `<div class="aw-sub-h">${head}</div>` : `<button class="aw-sub-h" data-awsub="${k}" aria-expanded="${on}" aria-controls="awSub${m.id}_${k}">${head}${ico('chev-r')}</button>`}
@@ -4980,7 +4980,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function tiDetailBase() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
     const gp = m.got != null ? m.got / m.pts * 100 : null;
-    let head = `<div class="ti-head">${tile(m)}<div><h3>${esc(m.name)}</h3><small>${m.turned ? `Turned in ${esc(m.turned)}` : m.dueTxt ? `Due ${esc(m.dueTxt)}` : 'No due date'} · ${m.pts} points</small></div>${gp != null ? `<span class="ti-grade" aria-label="Graded ${letter(gp)}, ${m.got} of ${m.pts}"><b class="${gcls(gp)}">${letter(gp)}</b><small>${m.got} / ${m.pts}</small></span>` : ''}${tiFull ? '' : `<button class="btn sm ti-openas" data-go="${FSX.hubUrl(m.c, 'assignments', { a: m.id })}">Open assignment</button>`}</div>
+    let head = `<div class="ti-head">${tile(m)}<div><h3>${esc(m.name)}</h3><small>${m.turned ? `${esc(FSX.turnedIn(m.turned))}` : m.dueTxt ? `Due ${esc(m.dueTxt)}` : 'No due date'} · ${m.pts} points</small></div>${gp != null ? `<span class="ti-grade" aria-label="Graded ${letter(gp)}, ${m.got} of ${m.pts}"><b class="${gcls(gp)}">${letter(gp)}</b><small>${m.got} / ${m.pts}</small></span>` : ''}${tiFull ? '' : `<button class="btn sm ti-openas" data-go="${FSX.hubUrl(m.c, 'assignments', { a: m.id })}">Open assignment</button>`}</div>
       <p class="ti-desc">${esc(m.desc)}</p>`;
     if (tiInline) head = '';
     if (tiDone(m)) {
@@ -5352,7 +5352,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           const row = ti.querySelector(`[data-ti="${id}"]`); if (row && !calm()) row.classList.add('moved');
         };
         // a new version: what's turned in now moves into the history, and the new one opens when it lands
-        if (m.turned) { const t = m.turned === 'just now' ? `today, ${m.turnedClock || 'earlier'}` : m.turned; m.prev = (m.prev || []).concat([{ turned: t, sent: m.sent, answerSent: m.answerSent, note: m.note, sentLog: m.sentLog }]); delete m.answerSent; delete m.note; delete m.sentLog; }
+        if (m.turned) { const t = m.turned === 'just now' ? (m.turnedClock ? `today, ${m.turnedClock}` : 'today') : m.turned; m.prev = (m.prev || []).concat([{ turned: t, sent: m.sent, answerSent: m.answerSent, note: m.note, sentLog: m.sentLog }]); delete m.answerSent; delete m.note; delete m.sentLog; }
         // the footer becomes a step bar; Cancel, the close button and Escape are off until it's done
         tiSending = { steps: stepsFor(m) }; ti.classList.add('busy');
         ti.querySelector('.ti-foot').innerHTML = tiFoot();

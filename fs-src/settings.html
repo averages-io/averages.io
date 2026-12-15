@@ -4935,7 +4935,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function sgNav() {
     const q = SGV.q;
     if (!q) { $('sgNav').innerHTML = SECS.filter(secOn).map(s => `<button class="sg-nr${s.id === 'plan' ? ' sg-nsep' : ''}" data-sec="${s.id}"${SG.sec === s.id ? ' aria-current="true"' : ''}>${tile(s)}<span class="tx"><b>${s.t}</b><small>${summary(s.id)}</small></span>${ico('chev-r', 'i chev')}</button>`).join(''); return; }
-    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && (x.id !== 'askLabs' || askShown()) && (x.id !== 'agentGuide' || agentsShown()) && (x.id !== 'install' || instKind() !== 'none') && (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
+    const hits = IDX.filter(x => secOn(SEC[x.s]) && (x.id !== 'aitools' || (AIX.st && AIX.st.any)) && (x.id !== 'askLabs' || (askShown() && !!(window.AvAsk && window.AvAsk.labs && window.AvAsk.labs.available()))) && (x.id !== 'agentGuide' || agentsShown()) && (x.id !== 'install' || instKind() !== 'none') && (x.id !== 'avemail' || !incog()) && chit(q, x.t + ' ' + x.k + ' ' + SEC[x.s].t));
     $('sgNav').innerHTML = hits.length ? `<p class="sg-lbl">${hits.length} ${hits.length === 1 ? 'setting' : 'settings'}</p>` + hits.map(x => `<button class="sg-nr" data-go="${x.s}|${x.id}">${tile(SEC[x.s])}<span class="tx"><b>${cmark(x.t, q)}</b><small>${SEC[x.s].t}</small></span>${ico('chev-r', 'i chev')}</button>`).join('')
       : `<div class="sg-none"><b>No settings match</b>Try a word like "dark", "Canva" or "block".</div>`;
   }
@@ -5056,8 +5056,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       };
       // Chat history and on-device prep (averages-ask.js AvAsk.labs): one switch, only in the Averages app on a computer
       const askLabsGrp = () => {
-        const L = window.AvAsk && window.AvAsk.labs; if (!L) return '';
-        const app = L.available(), authd = !!SGV.askAuth && !SGV.askSetup && askOk(), want = L.wanted(), live = app && authd && want;
+        // only in the Averages app on a computer: in a browser tab there's nothing here to turn on, so it isn't shown
+        const L = window.AvAsk && window.AvAsk.labs; if (!L || !L.available()) return '';
+        const app = true, authd = !!SGV.askAuth && !SGV.askSetup && askOk(), want = L.wanted(), live = app && authd && want;
         if (live && SGV.askHistN === undefined) { SGV.askHistN = null; L.count().then(n => { SGV.askHistN = n; if (SGV.aiModel === 'ask') sgPane(); }); }
         const sub = !app ? 'Only in the Averages app on a computer. Install it in Settings > About > Install app, then turn this on in the app.'
           : !authd ? 'Turn on Ask A.I. first.'

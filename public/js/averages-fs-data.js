@@ -206,8 +206,12 @@
    *      swap (graded: show the percent instead of the points when Settings > Appearance says so) }
    * Settings > Appearance can also leave the letter off graded stickers (stickerLetters: false).
    */
+  // "Turned in earlier" (when Schoology doesn't say when) reads as plain "Turned in"
+  function turnedIn(t) { t = String(t == null ? '' : t).trim(); return t && t !== 'earlier' ? 'Turned in ' + t : 'Turned in'; }
+  function noEarlier(s) { return s == null ? s : String(s).replace(/^(Turned in(?: late)?) earlier$/, '$1'); }
   function fsSt(kind, o) {
     o = o || {};
+    if (o.text || o.title) o = Object.assign({}, o, { text: noEarlier(o.text), title: noEarlier(o.title) });
     var sz = o.size ? ' f-' + o.size : '', id = o.id != null ? String(o.id) : '', h = stHash(id + ':' + kind);
     var lean = ((h & 1) ? 1 : -1) * (2 + (h >>> 1) % 41 / 10);   // 2 to 6 degrees, either way
     var t = o.title ? ' title="' + stEsc(o.title) + '"' : '';
@@ -2159,6 +2163,8 @@
     },
   };
   FSX.st = fsSt;
+  /** "Turned in" and when ("Turned in today"), or just "Turned in" when the time isn't known. */
+  FSX.turnedIn = turnedIn;
   // Settings > Appearance: decimals on grades (97.3% or 97%), the calendar's first day, 12- or 24-hour time, due dates as countdowns
   FSX.dp = function () { return fsOpt().gradeDecimals === 'none' ? 0 : 1; };
   FSX.pf = function (v) { return (+v).toFixed(FSX.dp()); };
