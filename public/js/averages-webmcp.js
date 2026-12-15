@@ -6,7 +6,9 @@
 //
 // Read-only on Schoology: nothing here turns in, messages, comments, posts or changes a setting. Two tools act on the
 // student's own computer (download_file, download_class_files) and one moves this tab (open_page): those are marked
-// for the agent to ask the student first (consequentialHint). Other people's information stays out: classmates,
+// for the agent to ask the student first (consequentialHint). show_file and close_file only open and close the file
+// previewer over the page, for agents that look at the screen (tool results can only be text).
+// read_file reads the words in pictures and scanned pages on this device (Tesseract.js in /vendor), never elsewhere. Other people's information stays out: classmates,
 // what messages say, contact lists.
 //
 // On when: the browser has WebMCP (Chrome's origin trial, or chrome://flags/#enable-webmcp-testing), the "webmcp"
@@ -464,7 +466,7 @@
     return Promise.all([g, cv]).then(function () { if (out.google == null) out.google_note = 'Google Drive isn\'t connected (or couldn\'t be read).'; if (out.canva == null) out.canva_note = 'Canva isn\'t connected (or couldn\'t be read).'; return out; });
   });
 
-  tool('list_files', "Files the student can see: files teachers posted in their classes, and the files the student turned in. Name, type, size, class, where it's posted and when. Use the id with read_file or download_file.", {
+  tool('list_files', "Files the student can see: files teachers posted in their classes, and the files the student turned in. Name, type, size, class, where it's posted and when. Use the id with read_file, show_file or download_file.", {
     class: CLASS, from: { type: 'string', enum: ['any', 'teacher', 'student'], description: 'Teachers\' files, the student\'s turned-in files, or both (default).' },
   }, [], function (a) {
     var cls = null; if (a.class) { var k = needClass(a.class); if (k.err) return k.err; cls = k.c; }
@@ -476,32 +478,150 @@
 
   // a file's words: PDFs (and Word, PowerPoint and Excel files Schoology has a PDF copy of) read here with the pages'
   // own PDF reader, text files as they are. Pictures and the rest: not read.
-  tool('read_file', "The text of one file (its words, not pictures): PDFs, and Word, PowerPoint or Excel files Schoology made a PDF copy of (first 20 pages), or text files (txt, csv, md). Not over 10 MB. Reads Schoology once.", {
-    file: { type: 'string', description: 'Its id from list_files or find, or part of its name.' },
-  }, ['file'], function (a) {
+  // ---------- words in pictures (text recognition, on this device) ----------
+  // Tesseract.js (/vendor, Apache-2.0), loaded the first time an agent reads a picture or a scanned page: about 7 MB
+  // once, then the browser's cache. Nothing is sent anywhere and nothing is kept in storage (cacheMethod none). One
+  // worker at a time, closed after 2 minutes unused so its memory comes back.
+  var OCR_DIR = '/vendor/', OCR = null, OCR_IDLE = 0, MAX_OCR_PAGES = 5, PIC_RE = /^(png|jpe?g|gif|webp|bmp)$/;
+  function ocrLib() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (ok, no) { var el = document.createElement('script'); el.src = OCR_DIR + 'tesseract-7.0.0/tesseract.min.js'; el.onload = function () { window.Tesseract ? ok(window.Tesseract) : no(new Error('no_ocr')); }; el.onerror = function () { no(new Error('no_ocr')); }; document.head.appendChild(el); });
+  }
+  function ocrWorker() {
+    clearTimeout(OCR_IDLE);
+    if (!OCR) OCR = ocrLib().then(function (TS) {
+      return TS.createWorker('eng', 1, { workerPath: OCR_DIR + 'tesseract-7.0.0/worker.min.js', corePath: OCR_DIR + 'tesseract-core-7.0.0/', langPath: OCR_DIR + 'tesseract-data-eng-1.0.0', workerBlobURL: false, cacheMethod: 'none', gzip: true });
+    });
+    OCR.catch(function () { OCR = null; });
+    return OCR;
+  }
+  function ocrDone() { clearTimeout(OCR_IDLE); OCR_IDLE = setTimeout(function () { var w = OCR; OCR = null; if (w) w.then(function (x) { x.terminate(); }, function () {}); }, 120000); }
+  /** The words in a picture (a canvas): { text, confidence } */
+  function ocr(canvas) {
+    return ocrWorker().then(function (w) { return w.recognize(canvas); }).then(function (r) {
+      ocrDone(); var t = String(r && r.data && r.data.text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      return { text: t, confidence: r && r.data && typeof r.data.confidence === 'number' ? Math.round(r.data.confidence) : undefined };
+    }, function (e) { ocrDone(); throw e; });
+  }
+  // a picture file onto a canvas, at most 3000 px on its longest side (bigger only slows recognition down)
+  function picCanvas(blob) {
+    return createImageBitmap(blob).then(function (bm) {
+      var k = Math.min(1, 3000 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close(); return c;
+    });
+  }
+  // one PDF page drawn at about 2x, for the pages with no text in them (scans, photos of worksheets)
+  function pageCanvas(pg) {
+    var v1 = pg.getViewport({ scale: 1 }), k = Math.min(2.5, 2400 / Math.max(v1.width, v1.height)), vp = pg.getViewport({ scale: k }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    return pg.render({ canvasContext: g, viewport: vp }).promise.then(function () { return c; });
+  }
+  var PIC_NOTE = 'Read from a picture on this device: words can be misread, and drawings, graphs and handwriting may be missed. show_file opens it on screen to look at.';
+  function readFileOf(a) {
     return allFiles().then(function (fs) {
       var f = fileOf(a.file, fs);
-      if (!f) return fail('No file matches "' + a.file + '".', 'Use list_files or find to get its id.');
-      if (f.many) return fail('More than one file matches: ' + f.many.map(function (x) { return x.name + ' (' + x.id + ')'; }).join('; ') + '.', 'Use its id.');
-      if (f.size > MAX_FILE) return fail(f.name + ' is over 10 MB, too big to read here.', 'download_file can save it to the computer.');
-      var x = extOf(f.name), pdfCopy = f.src === 'class' && f.raw.preview === true && x !== 'pdf';
+      if (!f) return { err: fail('No file matches "' + a.file + '".', 'Use list_files or find to get its id.') };
+      if (f.many) return { err: fail('More than one file matches: ' + f.many.map(function (x) { return x.name + ' (' + x.id + ')'; }).join('; ') + '.', 'Use its id.') };
+      return { f: f };
+    });
+  }
+  // how the app shows a file: the address, and 'pdf' for Schoology's PDF copy of an Office file
+  function viewOf(f) {
+    var x = extOf(f.name), pdfCopy = f.src === 'class' && f.raw.preview === true && x !== 'pdf';
+    return { x: x, pdfCopy: pdfCopy, url: pdfCopy ? window.FSX.fileUrl(f.raw, false) + '&as=pdf' : fileUrl(f, true) };
+  }
+
+  tool('read_file', "The words in one file. PDFs (20 pages at a time) and Word, PowerPoint or Excel files Schoology made a PDF copy of; text files (txt, csv, md); and pictures (png, jpg, gif, webp) and scanned PDF pages, whose words are read on this device (slower, and can misread). Not drawings or graphs: show_file puts a file on screen to look at. Not over 10 MB. Reads Schoology once.", {
+    file: { type: 'string', description: 'Its id from list_files or find, or part of its name.' },
+    from_page: { type: 'number', description: 'For a PDF: the first page to read (default 1). Use it to read past page 20.' },
+  }, ['file'], function (a) {
+    return readFileOf(a).then(function (o) {
+      if (o.err) return o.err; var f = o.f;
+      if (f.size > MAX_FILE) return fail(f.name + ' is over 10 MB, too big to read here.', 'show_file can put it on screen, or download_file can save it.');
+      var v = viewOf(f), x = v.x;
       if (/^(txt|csv|md|json)$/.test(x)) return window.FSX.prev.text(fileUrl(f, true)).then(function (t) { return { file: fileLine(f), text: String(t).slice(0, MAX_TEXT), cut: String(t).length > MAX_TEXT || undefined }; });
-      if (x !== 'pdf' && !pdfCopy) return fail(f.name + ' isn\'t a kind of file that can be read here (PDFs, Office files with a PDF copy, and text files can).', 'download_file can save it to the computer.');
-      var url = f.raw && f.raw.t ? API + '/data/preview?t=' + encodeURIComponent(f.raw.t) : pdfCopy ? window.FSX.fileUrl(f.raw, false) + '&as=pdf' : fileUrl(f, true);
-      return window.FSX.prev.pdf(url).catch(function (e) { if (url.indexOf('/data/preview') >= 0) return window.FSX.prev.pdf(pdfCopy ? window.FSX.fileUrl(f.raw, false) + '&as=pdf' : fileUrl(f, true)); throw e; }).then(function (doc) {
-        var n = Math.min(doc.numPages, MAX_PAGES), out = [], i = 1;
+      if (PIC_RE.test(x)) {
+        return fetch(fileUrl(f, true), { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('http_' + r.status); return r.blob(); }).then(picCanvas).then(ocr).then(function (r) {
+          return { file: fileLine(f), text: r.text.slice(0, MAX_TEXT) || undefined, no_text: r.text ? undefined : 'No words found in this picture.', read_by: 'text recognition', confidence: r.confidence, note: PIC_NOTE };
+        }, function () { return fail('Couldn\'t read the words in ' + f.name + ' just now.', 'show_file can put it on screen to look at.'); });
+      }
+      if (x !== 'pdf' && !v.pdfCopy) return fail(f.name + ' isn\'t a kind of file that can be read here (PDFs, pictures, Office files with a PDF copy, and text files can).', 'download_file can save it to the computer.');
+      var url = f.raw && f.raw.t ? API + '/data/preview?t=' + encodeURIComponent(f.raw.t) : v.url;
+      return window.FSX.prev.pdf(url).catch(function (e) { if (url.indexOf('/data/preview') >= 0) return window.FSX.prev.pdf(v.url); throw e; }).then(function (doc) {
+        var first = Math.max(1, Math.min(doc.numPages, Math.floor(+a.from_page || 1))), last = Math.min(doc.numPages, first + MAX_PAGES - 1), out = [], i = first, ocrN = 0, ocrSkipped = 0;
         var next = function () {
-          if (i > n) return out;
-          return doc.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { out.push({ page: i, text: tc.items.map(function (t) { return t.str + (t.hasEOL ? '\n' : ''); }).join('').replace(/[ \t]+\n/g, '\n').trim() }); i++; return next(); });
+          if (i > last) return out;
+          var n = i++;
+          return doc.getPage(n).then(function (pg) {
+            return pg.getTextContent().then(function (tc) {
+              var t = tc.items.map(function (it) { return it.str + (it.hasEOL ? '\n' : ''); }).join('').replace(/[ \t]+\n/g, '\n').trim();
+              if (t.replace(/\s/g, '').length >= 20) { out.push({ page: n, text: t }); return; }
+              // almost no text: a scanned or photographed page, so read its picture (a few pages per call: it's slow)
+              // the page's own text stays as it is; the words read from its picture come next to it (picture_text)
+              if (ocrN >= MAX_OCR_PAGES) { ocrSkipped++; out.push({ page: n, text: t, scanned: true, not_read: true }); return; }
+              ocrN++;
+              return pageCanvas(pg).then(ocr).then(function (r) { out.push({ page: n, text: t, picture_text: r.text, scanned: true, confidence: r.confidence }); }, function () { out.push({ page: n, text: t, scanned: true, not_read: true }); });
+            });
+          }).then(next);
         };
         return next().then(function (pages) {
           var total = 0, kept = [];
-          pages.forEach(function (p) { if (total < MAX_TEXT) { kept.push({ page: p.page, text: p.text.slice(0, MAX_TEXT - total) }); total += p.text.length; } });
-          return { file: fileLine(f), pages: doc.numPages, read_pages: kept.length, text: kept, cut: doc.numPages > MAX_PAGES || total > MAX_TEXT || undefined, no_text: total === 0 ? 'No text in it: it may be a scan or pictures.' : undefined };
+          pages.forEach(function (p) {
+            if (total >= MAX_TEXT) return;
+            var k = { page: p.page, text: p.text.slice(0, MAX_TEXT - total) || undefined }; total += p.text.length;
+            if (p.scanned) { k.scanned = true; k.not_read = p.not_read; if (p.picture_text) { k.picture_text = p.picture_text.slice(0, Math.max(0, MAX_TEXT - total)); total += p.picture_text.length; k.confidence = p.confidence; } }
+            kept.push(k);
+          });
+          var more = last < doc.numPages ? last + 1 : null, any = kept.some(function (p) { return p.scanned; });
+          return { file: fileLine(f), pages: doc.numPages, read: first === last ? 'page ' + first : 'pages ' + first + ' to ' + (kept.length ? kept[kept.length - 1].page : last), text: kept,
+            cut: total > MAX_TEXT || undefined, next_from_page: more || undefined,
+            scanned_pages: any ? (ocrSkipped ? ocrN + ' scanned pages were read from their pictures; ' + ocrSkipped + ' more weren\'t (5 per call): call again with from_page.' : PIC_NOTE) : undefined,
+            no_text: total === 0 ? 'No words found: it may be drawings or pictures.' : undefined };
         });
       }, function () { return fail('Couldn\'t open ' + f.name + ' just now.', 'Try again in a moment, or download_file.'); });
     }, function () { return fail('Couldn\'t read the files just now.', 'Try again in a moment.'); });
   }, { untrustedContentHint: true });
+
+  // ---------- showing a file on screen, for agents that look at the page ----------
+  // Agents that see the screen (screenshots) can look at drawings, graphs and handwriting this way. The file opens in
+  // Averages' own previewer over the page (Escape or close_file closes it), so nothing the student was doing is lost.
+  tool('show_file', "Put one file on the screen in Averages' previewer, in this tab, so an agent that can see the page (screenshots) can look at it: pictures, drawings, graphs, handwriting, a PDF page. It waits until the file is drawn. Close it with close_file (or Escape).", {
+    file: { type: 'string', description: 'Its id from list_files or find, or part of its name.' },
+    page: { type: 'number', description: 'For a PDF: which page to show (default 1).' },
+  }, ['file'], function (a) {
+    var P = window.AveragesPreview;
+    if (!P) return fail('The previewer isn\'t on this page.', 'Try again after open_page.');
+    return readFileOf(a).then(function (o) {
+      if (o.err) return o.err; var f = o.f, v = viewOf(f), k = v.pdfCopy ? 'pdf' : P.kind(f.name);
+      if (!k || k === 'audio' || k === 'video') return fail(f.name + ' can\'t be shown here (PDFs, pictures, Office files with a PDF copy, and text files can).', 'download_file can save it to the computer.');
+      var pg = Math.max(1, Math.floor(+a.page || 1));
+      P.open([{ name: f.name, url: v.url, kind: v.pdfCopy ? 'pdf' : undefined, download: fileUrl(f, false), sub: [(D().C[f.c] || {}).name, f.where].filter(Boolean).join(' · ') }], 0, pg - 1);
+      // wait for it to be drawn (at most 20 seconds), so a screenshot right after shows it
+      return new Promise(function (done) {
+        var t0 = Date.now();
+        (function check() {
+          var box = document.querySelector('.avp .avp-fig'), cv = box && box.querySelector('canvas.avp-pg'), img = box && box.querySelector('img.avp-pg'), none = box && box.querySelector('.avp-none');
+          var ov = document.querySelector('.avp'), still = ov && ov.getAnimations && ov.getAnimations({ subtree: true }).some(function (x) { return x.playState === 'running'; });   // the fade-in done too, so a screenshot isn't see-through
+          var ready = box && !still && !box.classList.contains('loading') && (none || (img && img.complete && img.naturalWidth) || (cv && cv.width > 0 && cv.style.width) || box.querySelector('.avp-txt'));
+          if (ready || Date.now() - t0 > 20000) {
+            var shown = cv ? +((cv.getAttribute('aria-label') || '').match(/page (\d+) of/) || [, pg])[1] : undefined;
+            var of = cv ? +((cv.getAttribute('aria-label') || '').match(/of (\d+)/) || [, 0])[1] : 0;
+            return done(none ? fail('The previewer couldn\'t show ' + f.name + '.', 'download_file can save it to the computer.') : !ready ? { ok: true, showing: f.name, note: 'It\'s still loading. Look again in a few seconds.' }
+              : { ok: true, showing: f.name, page: shown, pages: of || undefined, note: 'It\'s on the screen now.' + (of > 1 ? ' For another page, call show_file again with page.' : '') + ' When you\'re done, use close_file.' });
+          }
+          setTimeout(check, 150);
+        })();
+      });
+    }, function () { return fail('Couldn\'t find the files just now.', 'Try again in a moment.'); });
+  }, { readOnlyHint: false, untrustedContentHint: true });
+
+  tool('close_file', "Close the file show_file put on the screen, back to the page that was there.", {}, [], function () {
+    var P = window.AveragesPreview, open = !!document.querySelector('.avp');
+    if (P && open) P.close();
+    return { ok: true, closed: open };
+  }, { readOnlyHint: false });
 
   // saving files: at most 10 a minute, so an agent can't fill up the Downloads folder or Schoology's limits
   var saves = [];

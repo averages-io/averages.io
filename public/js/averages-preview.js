@@ -1,8 +1,9 @@
 /*
  * The file previewer, everywhere (both looks): a dark full-window popup with the file's name on top, Open in a new
  * tab and Download, and arrows at the sides that go page by page through a PDF, then on to the next file.
- * AveragesPreview.open(files, at) with files = [{ name, url, download?, sub?, kind? }] (url: the address that shows it;
+ * AveragesPreview.open(files, at, page) with files = [{ name, url, download?, sub?, kind? }] (url: the address that shows it;
  * kind: 'pdf' when url is a PDF copy of a file whose name says otherwise, like Schoology's copy of a .docx).
+ * page: a PDF page to start on (0 is the first; past the end shows the last).
  * AveragesPreview.kind(name): 'pdf' | 'image' | 'text' | 'audio' | 'video' | '' (no preview).
  * PDFs draw with the app's own pdf.js (/vendor), like the Messages previewer.
  */
@@ -135,7 +136,7 @@
   }
   var rt = 0;
   function resize() { clearTimeout(rt); rt = setTimeout(function () { if (L && (L.list[L.at].kind || kind(L.list[L.at].name)) === 'pdf') draw(0); }, 150); }
-  function open(files, at) {
+  function open(files, at, page) {
     var list = (files || []).filter(function (f) { return f && f.name && f.url; });
     if (!list.length) return false;
     if (!document.getElementById('avpCss')) { var st = document.createElement('style'); st.id = 'avpCss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -143,7 +144,7 @@
     var el = document.createElement('div');
     el.className = 'avp' + (calm() ? '' : ' in'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'avpT');
     document.body.appendChild(el); document.documentElement.style.overflow = 'hidden';
-    L = { el: el, from: document.activeElement, list: list, at: Math.max(0, Math.min(list.length - 1, at || 0)), page: 0, pages: {}, n: 0 };
+    L = { el: el, from: document.activeElement, list: list, at: Math.max(0, Math.min(list.length - 1, at || 0)), page: Math.max(0, Math.floor(+page || 0)), pages: {}, n: 0 };
     el.addEventListener('click', function (e) {
       if (e.target.closest('[data-avp="x"]') || e.target === el || e.target.classList.contains('avp-stage') || e.target.classList.contains('avp-fig')) { close(); return; }
       var g = e.target.closest('[data-go]'); if (g && !g.disabled) { go(+g.dataset.go); return; }

@@ -204,6 +204,25 @@ grade report PDF on the student's device. Loaded only when the button is used.
 
 ---
 
+## Tesseract.js (reading words in pictures for A.I. agents)
+
+**Files:** `public/vendor/tesseract-7.0.0/` (`tesseract.min.js`, `worker.min.js`),
+`public/vendor/tesseract-core-7.0.0/` (`tesseract-core-lstm.wasm.js`, `tesseract-core-simd-lstm.wasm.js`,
+`tesseract-core-relaxedsimd-lstm.wasm.js`), `public/vendor/tesseract-data-eng-1.0.0/eng.traineddata.gz`
+
+Used by the A.I. agent tools (`public/js/averages-webmcp.js`, 2026-12-15): `read_file` reads the words in pictures and
+scanned PDF pages on the student's device. Loaded only when an agent reads one. The browser picks one core file.
+
+- **Tesseract.js:** https://github.com/naptha/tesseract.js. npm's `tesseract.js@7.0.0` (`dist/`), unmodified.
+  **Apache-2.0**. Full text: `public/vendor/tesseract-7.0.0/LICENSE`. The bundled pieces it lists (regenerator-runtime,
+  buffer, ieee754, zlib.js; MIT or BSD-3-Clause) are in `public/vendor/tesseract-7.0.0/*.LICENSE.txt`.
+- **Tesseract.js-core:** https://github.com/naptha/tesseract.js-core (Tesseract OCR and Leptonica compiled to
+  WebAssembly). npm's `tesseract.js-core@7.0.0`, unmodified. **Apache-2.0**. Full text: `public/vendor/tesseract-core-7.0.0/LICENSE`.
+- **English language data:** npm's `@tesseract.js-data/eng@1.0.0` (**MIT**), the `4.0.0_best_int` file, unmodified,
+  made from Google's tessdata_best (**Apache-2.0**). See `public/vendor/tesseract-data-eng-1.0.0/LICENSE`.
+
+---
+
 ## A.I. search: the model, transformers.js, ONNX Runtime and the word list
 
 **Files:** `public/vendor/transformers-4.3.2/transformers.min.js`, `public/vendor/transformers-4.3.2/ort-wasm-simd-threaded.asyncify.mjs`,

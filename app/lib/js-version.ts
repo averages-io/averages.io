@@ -20,12 +20,12 @@ export const JS = {
   "averages-install.js": "/js/averages-install.js?v=f14bbfaf3e",
   "averages-live.js": "/js/averages-live.js?v=e169e8fe9f",
   "averages-note.js": "/js/averages-note.js?v=fd2c90c5ca",
-  "averages-preview.js": "/js/averages-preview.js?v=ce2bb14a2f",
+  "averages-preview.js": "/js/averages-preview.js?v=ec87174561",
   "averages-push.js": "/js/averages-push.js?v=597a06bf6b",
   "averages-report.js": "/js/averages-report.js?v=4fdad0951a",
   "averages-submit.js": "/js/averages-submit.js?v=fb2ad0dc8e",
   "averages-tz.js": "/js/averages-tz.js?v=f21240922c",
-  "averages-webmcp.js": "/js/averages-webmcp.js?v=90871a0420"
+  "averages-webmcp.js": "/js/averages-webmcp.js?v=8b24956a9a"
 } as const;
 // This build's id ("Finish updating", public/js/averages-install.js); "local" off Cloudflare.
 export const APP_BUILD = "local";
