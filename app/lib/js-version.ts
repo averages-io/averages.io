@@ -25,7 +25,7 @@ export const JS = {
   "averages-report.js": "/js/averages-report.js?v=4fdad0951a",
   "averages-submit.js": "/js/averages-submit.js?v=fb2ad0dc8e",
   "averages-tz.js": "/js/averages-tz.js?v=f21240922c",
-  "averages-webmcp.js": "/js/averages-webmcp.js?v=8b24956a9a"
+  "averages-webmcp.js": "/js/averages-webmcp.js?v=1e862ea3be"
 } as const;
 // This build's id ("Finish updating", public/js/averages-install.js); "local" off Cloudflare.
 export const APP_BUILD = "local";

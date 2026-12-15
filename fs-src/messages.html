@@ -3301,11 +3301,6 @@
   .ms-cblock { display: block; width: 100%; height: 34px; margin-top: 8px; border-radius: 10px; font-size: 14px; font-weight: 800; color: var(--bad); transition: background-color .15s ease; }
   .ms-cblock:hover { background: var(--panel); }
 
-  /* the logo opens your plan and settings */
-  #msLogo { cursor: pointer; }
-  /* the hint is wider than the emoji, so center it on the emoji (not from its left edge) */
-  .ms-h .hub-tip { left: 50%; right: auto; margin: 0; transform: translateX(-50%); }
-  #msLogo:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   .ms-sgy { flex: none; gap: 6px; }
   .ms-sgy svg.i, .ms-sgy2 svg.i, .ms-sgyf svg.i { width: 15px; height: 15px; }
   .ms-sgy2 { margin-top: 8px; gap: 6px; }
@@ -3392,9 +3387,6 @@
   .ms-plan .ft small { font-size: 12px; font-weight: 700; color: var(--muted); }
   .ms-plan .ft .btn { background: var(--panel); }
   .ms-plan .ft .btn:hover { background: var(--inner); }
-  .ms-st { flex: none; height: 24px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 800; }
-  .ms-st.on { background: color-mix(in srgb, var(--good, #2f7d54) 15%, transparent); color: var(--good, #2f7d54); }
-  .ms-st.off { background: var(--inner); color: var(--muted); }
   .ms-sgrp { display: flex; flex-direction: column; border-radius: 16px; background: var(--field); overflow: hidden; }
   .ms-srow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px 8px 16px; }
   .ms-srow + .ms-srow::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; border-top: 2px solid var(--panel); }
@@ -3404,8 +3396,6 @@
   .ms-srow .ms-av { width: 36px; height: 36px; font-size: 12px; }
   .ms-srow .btn { flex: none; background: var(--panel); }
   .ms-srow .btn:hover { background: var(--inner); }
-  .ms-sgrp:has(> .ms-sfine) { background: none; }
-  .ms-sfine { margin: 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.45; }
   .ms-sfoot { display: flex; justify-content: flex-end; padding: 12px 16px 16px; flex: none; border-top: 2px solid color-mix(in srgb, var(--field) 50%, var(--panel)); }
   .ms-sfoot .btn { min-width: 104px; }
   .ms-card .hd .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -3521,7 +3511,7 @@
   <div class="body" id="scroller">
     <div class="wrap ms-page">
       <div class="hub-h ms-h">
-        <span class="hub-logo-w"><span class="hub-logo ms-logo" id="msLogo" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Your Messages plan and settings"></span><span class="hub-tip" aria-hidden="true">Plan and settings</span></span>
+        <span class="hub-logo-w"><span class="hub-logo ms-logo" id="msLogo" aria-hidden="true"></span></span>
         <div class="hub-t">
           <h1>Messages</h1>
           <div class="hub-meta" id="msMeta"></div>
@@ -5149,7 +5139,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function findShow() {
     const c = MS.compose, q = (c.q || '').trim().toLowerCase(), box = $('msTo'); findHide();
     if (!q) return; // nobody's suggested until you type a letter
-    const pool = Object.values(PEOPLE).filter(p => !c.to.includes(p.id) && !BLOCKED.some(b => b.id === p.id) && (!q || (p.name + ' ' + (p.role === 'Teacher' ? C[p.c].name : p.cls.map(id => C[id].name).join(' '))).toLowerCase().includes(q)));
+    const pool = Object.values(PEOPLE).filter(p => !c.to.includes(p.id) && (!q || (p.name + ' ' + (p.role === 'Teacher' ? C[p.c].name : p.cls.map(id => C[id].name).join(' '))).toLowerCase().includes(q)));
     const t = pool.filter(p => p.role === 'Teacher'), s = pool.filter(p => p.role !== 'Teacher');
     const opt = (p, i) => `<button class="ms-opt${i === 0 ? ' on' : ''}" role="option" data-msto="${p.id}">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? esc(C[p.c].name) + ' teacher' : 'In ' + esc(p.cls.map(id => C[id].name).join(' and '))}</small></span></button>`;
     let k = 0; const html = (t.length ? `<div class="ms-lbl lbl">Teachers</div>` + t.map(p => opt(p, k++)).join('') : '') + (s.length ? `<div class="ms-lbl lbl">Classmates</div>` + s.map(p => opt(p, k++)).join('') : '');
@@ -5294,7 +5284,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     el.style.left = Math.max(16, Math.min(r.right - w, innerWidth - w - 16)) + 'px'; el.style.top = (r.bottom + 8) + 'px';
     card = { el, from }; (el.querySelector('.btn, button') || el).focus && (el.querySelector('.btn, button') || el).focus({ preventScroll: true });
     el.addEventListener('click', e => {
-      const bl = e.target.closest('[data-msblock]'); if (bl) { cardClose(); blockP(bl.dataset.msblock); return; }
       const b = e.target.closest('[data-mscard]'); if (b) { cardOpen(b.dataset.mscard === 'group' ? null : b.dataset.mscard); return; }
       const dm = e.target.closest('[data-msdm]'); if (dm) { cardClose(); dmTo(dm.dataset.msdm); }
     });
@@ -5392,43 +5381,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); infoClose(); return; }
     if (e.key === 'Tab') { const f = [...info.el.querySelectorAll('button, a[href]')]; if (!f.length) return; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
   }, true);
-
-  const BLOCKED = (store.get('fsmsg_blocked') || []).filter(b => b && b.id !== 'x-tr');
-  const saveBlocked = () => store.set('fsmsg_blocked', BLOCKED);
-  function blockP(id) {
-    const p = P(id); if (!p || BLOCKED.some(b => b.id === id)) return;
-    BLOCKED.unshift({ id, name: p.name, when: 'Today' }); saveBlocked();
-    toast(`Blocked ${p.name}. They can't message you, and you can unblock them from the Messages logo.`);
-    if (set) setDraw();
-  }
-  let set = null;
-  const onOff = (on, txt) => `<span class="ms-st ${on ? 'on' : 'off'}">${txt || (on ? 'On' : 'Off')}</span>`;
-  function setDraw() {
-    $('msSetBody').innerHTML = `
-      <section class="ms-ssec"><h3>How messages work here</h3>
-        <div class="ms-sgrp">
-          <div class="ms-srow"><span class="tx"><b>Message your teachers</b><small>Sent through Schoology, so they're in Schoology too</small></span>${onOff(true)}</div>
-          <div class="ms-srow"><span class="tx"><b>Message classmates</b><small>When your school lets students write to each other</small></span>${onOff(true)}</div>
-          <div class="ms-srow"><span class="tx"><b>Attach files</b><small>Not yet. Attach them in Schoology</small></span>${onOff(false)}</div>
-        </div>
-        <p class="ms-sfine">${FSD.me.school ? esc(FSD.me.school) + ' decides' : 'Your school decides'} who can message whom in Schoology. <a href="${FSX.schoology('/messages')}" target="_blank" rel="noopener">Open your Schoology messages</a></p></section>`;
-  }
-  function setOpen() {
-    if (set) return; menuClose(); cardClose();
-    document.body.insertAdjacentHTML('beforeend', `<div class="ms-sscrim${calm() ? '' : ' in'}" id="msSet"><div class="ms-sbox" role="dialog" aria-modal="true" aria-labelledby="msSetT">
-      <div class="ms-shd"><span class="emo" aria-hidden="true">${EMOJI_SVG['💬'] || ''}</span><span class="tx"><h2 id="msSetT">Messages</h2><small>How they work here</small></span></div>
-      <div class="ms-sbody" id="msSetBody"></div><div class="ms-sfoot"><button class="btn primary" id="msSetDone">Done</button></div></div></div>`);
-    set = { el: $('msSet'), from: document.activeElement }; setDraw(); $('msSetDone').focus({ preventScroll: true });
-    set.el.addEventListener('click', e => {
-      if (e.target === set.el || e.target.closest('#msSetDone')) { setClose(); return; }
-      const u = e.target.closest('[data-msunblock]'); if (u) { const i = BLOCKED.findIndex(b => b.id === u.dataset.msunblock); if (i >= 0) { const [b] = BLOCKED.splice(i, 1); saveBlocked(); setDraw(); toast(`Unblocked ${b.name}.`); } }
-    });
-    set.el.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = [...set.el.querySelectorAll('button')], i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } });
-  }
-  function setClose() { if (!set) return; const { el, from } = set; set = null; el.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && set) { e.preventDefault(); e.stopImmediatePropagation(); setClose(); } }, true);
-  $('msLogo').addEventListener('click', setOpen);
-  $('msLogo').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(); } });
 
   // ---------- wiring ----------
   $('msRows').addEventListener('click', e => {
