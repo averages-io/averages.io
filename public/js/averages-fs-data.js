@@ -1692,7 +1692,7 @@
         ok = false; return v;
       };
       var ap = FSX.lget('averages_appearance'), pr = FSX.lget('averages_profile');
-      if (ap && typeof ap === 'object') ap = Object.assign({}, ap, { background: ref('background', ap.background) });
+      if (ap && typeof ap === 'object') { ap = Object.assign({}, ap); delete ap.background; }   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
       if (pr && typeof pr === 'object') pr = Object.assign({}, pr, { photo: ref('photo', pr.photo) });
       if (!ok) return null;
       var settings = { settingsOptions: opts, appearance: ap, darkMode: raw('averages_dark_mode') || 'auto', profile: pr };   // 'auto' = System, so it syncs too
@@ -1788,8 +1788,8 @@
               .then(function (url) { if (!isImg(url)) return undefined; return hashOf(url).then(function (h) { media[kind] = { v: v, h: h }; return url; }); });
           }).catch(function () { return undefined; });
         };
-        var localAp = FSX.lget('averages_appearance'), localPr = FSX.lget('averages_profile');
-        var apP = st.appearance && typeof st.appearance === 'object' ? picture('background', st.appearance.background, localAp && localAp.background) : Promise.resolve(null);
+        var localPr = FSX.lget('averages_profile');
+        var apP = Promise.resolve(null);   // (the appearance has no picture any more: Windowed's old backgrounds are gone)
         var prP = st.profile && typeof st.profile === 'object' ? picture('photo', st.profile.photo, localPr && localPr.photo) : Promise.resolve(null);
         return Promise.all([apP, prP]).then(function (pics) {
           FSX._adopting = true;   // these writes are the account's, not changes to send back (FSX.syncPush)
@@ -1806,7 +1806,7 @@
             // Fullscreen has seven colors: anything else (a Windowed one) comes in as its default red, and goes back up so
             // every device agrees (same rule as averages-fs.js)
             if (ap.accent && ['#b8352f', '#2f5fb3', '#2e7d4f', '#7a3fa0', '#b25600', '#0f7470', '#44465a'].indexOf(String(ap.accent).toLowerCase()) < 0) { ap.accent = '#b8352f'; redAgain = true; }
-            if (pics[0] === undefined) { if (localAp && localAp.background != null) ap.background = localAp.background; else delete ap.background; } else ap.background = pics[0];
+            delete ap.background;   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
             changed = put('averages_appearance', JSON.stringify(ap)) || changed;
           }
           if (st.profile && typeof st.profile === 'object') {

@@ -521,7 +521,7 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
       r.readAsDataURL(blob);
     });
   // undefined = leave this device's picture as it is.
-  const picture = async (kind: "photo" | "background", ref: unknown, local: unknown): Promise<unknown> => {
+  const picture = async (kind: "photo", ref: unknown, local: unknown): Promise<unknown> => {
     if (typeof ref !== "string" || !ref.startsWith("r2:")) return ref;
     const m = MEDIA_REF.exec(ref);
     if (!m || m[1] !== kind) return undefined;
@@ -538,7 +538,6 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
       return undefined;
     }
   };
-  const localAppearance = readJson("averages_appearance");
   const localProfile = readJson("averages_profile");
   const next: Record<string, string> = {};
   if (remote.settingsOptions && typeof remote.settingsOptions === "object") {
@@ -551,11 +550,7 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
   }
   if (remote.appearance && typeof remote.appearance === "object") {
     const appearance = { ...remote.appearance };
-    const bg = await picture("background", appearance.background, localAppearance && localAppearance.background);
-    if (bg === undefined) {
-      if (localAppearance && localAppearance.background != null) appearance.background = localAppearance.background;
-      else delete appearance.background;
-    } else appearance.background = bg;
+    delete appearance.background;   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
     next.averages_appearance = JSON.stringify(appearance);
   }
   if (remote.darkMode === "dark" || remote.darkMode === "light") next.averages_dark_mode = remote.darkMode;
@@ -700,7 +695,7 @@ async function pictureHash(text: string): Promise<string> {
  * one replaces the old for them at once. No photo: the stored one goes too (its classmates' markers with it), so an
  * old photo can't stay behind. If storage can't be reached, the picture goes as it is (Settings moves it later).
  */
-async function seedPicture(kind: "photo" | "background", value: unknown, media: Record<string, unknown>): Promise<unknown> {
+async function seedPicture(kind: "photo", value: unknown, media: Record<string, unknown>): Promise<unknown> {
   const isImage = typeof value === "string" && /^data:image\//.test(value);
   try {
     if (!isImage) {
@@ -710,7 +705,7 @@ async function seedPicture(kind: "photo" | "background", value: unknown, media: 
       }
       return value;
     }
-    const body = kind === "photo" ? await photoUploadBlob(value as string) : dataUrlBlob(value as string);
+    const body = await photoUploadBlob(value as string);
     const res = await fetch(`${API_BASE}/media/${kind}`, { method: "PUT", credentials: "include", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
     if (!res.ok) return value;
     const data = await res.json().catch(() => null);
@@ -767,7 +762,7 @@ export async function seedSyncedRecord(opts: { replace?: boolean } = {}): Promis
     const profile = read("averages_profile");
     const appearance = read("averages_appearance");
     if (profile && typeof profile === "object") profile.photo = await seedPicture("photo", profile.photo, media);
-    if (appearance && typeof appearance === "object" && appearance.background) appearance.background = await seedPicture("background", appearance.background, media);
+    if (appearance && typeof appearance === "object") delete appearance.background;   // old uploaded backgrounds are gone
     ls.setItem("averages_sync_media", JSON.stringify(media));
     const settings: Record<string, unknown> = { settingsOptions: options, appearance, darkMode: ls.getItem("averages_dark_mode") || "auto", profile };
     // the dates added from the school's calendar, when this device has them (without the field the API keeps the account's)

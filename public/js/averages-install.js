@@ -104,6 +104,19 @@
     clean: function (mark) { if (!mark || lsGet(SYNC_DIRTY) === mark) lsSet(SYNC_DIRTY, null); },
   };
 
+  // Windowed's old uploaded backgrounds were removed (its themes replaced them): what a device still keeps of one
+  // (the picture itself, often a big data: address, and its sync version) goes, once, on any page of either look.
+  (function dropOldBackground() {
+    try {
+      var ap = JSON.parse(lsGet('averages_appearance') || 'null');
+      if (isObj(ap) && 'background' in ap) { delete ap.background; lsSet('averages_appearance', JSON.stringify(ap)); }
+      var md = JSON.parse(lsGet('averages_sync_media') || 'null');
+      if (isObj(md) && 'background' in md) { delete md.background; lsSet('averages_sync_media', JSON.stringify(md)); }
+      var b = JSON.parse(lsGet(SYNC_BASE) || 'null');
+      if (isObj(b) && isObj(b.appearance) && 'background' in b.appearance) { delete b.appearance.background; lsSet(SYNC_BASE, JSON.stringify(b)); }
+    } catch (e) { /* storage off */ }
+  })();
+
   // ---------- Sync Across Devices: choices the pages keep on the device (settings.prefs) ----------
   // Home's layout and shortcut tiles, keyboard shortcuts, "Open in", the course page's cards, the grading term picked,
   // Files' own folders (and which files are in them), stars and folder colors, and pinned and muted conversations.

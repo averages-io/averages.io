@@ -126,18 +126,9 @@ export const THEME_BOOT_JS = STORAGE_RENAME_JS + `(function () {
         root.setProperty("--accent", saved.accent);
         root.setProperty("--accent-dark", saved.accentDark || darken(saved.accent, 0.22));
       }
-      if (saved && saved.background === "white") background("none", "#f4f4f6", "light");
-      else if (saved && saved.background === "black") background("none", "#0c0c0e", "dark");
-      else if (saved && saved.background) {
-        // A wallpaper image. Its average brightness is unknown, so the browser
-        // UI follows the dark-mode preference rather than guessing.
-        background('url("' + saved.background + '")', null, isDark ? "dark" : "light");
-      } else {
-        // Nothing saved: the page's own CSS default (the near-black #0c0c0e)
-        // is what's showing, so tell the browser that's what it's theming
-        // against.
-        background(null, null, "dark");
-      }
+      // The page's own CSS default (the near-black #0c0c0e) is what's showing (the old uploaded backgrounds are
+      // gone; a theme draws its own), so tell the browser that's what it's theming against.
+      background(null, null, "dark");
     } catch (e) {
       // Malformed JSON or private browsing — the page's own default look
       // stands, which is exactly what every page shipped with.
