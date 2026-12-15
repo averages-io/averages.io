@@ -574,6 +574,8 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
   // the dates added from the school's calendar: the account's list, when it has one
   if (Array.isArray(remote.calendarDates)) next.averages_calendar_dates = JSON.stringify(remote.calendarDates.slice(-600));
   const changed: string[] = [];
+  // the pages' own choices made on another device (Home layout, shortcuts, "Open in", folders, pins: AvPrefs, averages-install.js)
+  if (remote.prefs && typeof remote.prefs === "object") changed.push(...((window as any).AvPrefs?.apply(remote.prefs) ?? []));
   if (followSystem && ls.getItem("averages_dark_mode") !== null) {
     ls.removeItem("averages_dark_mode");
     changed.push("averages_dark_mode");
@@ -771,6 +773,8 @@ export async function seedSyncedRecord(opts: { replace?: boolean } = {}): Promis
     // the dates added from the school's calendar, when this device has them (without the field the API keeps the account's)
     const dates = read("averages_calendar_dates");
     if (Array.isArray(dates)) settings.calendarDates = dates.slice(-600);
+    const prefs = (window as any).AvPrefs?.collect();
+    if (prefs) settings.prefs = prefs;
     // base "": only while the account has no copy (another device may have just made one); onboarding's replace sends none
     const put = await fetch(`${API_BASE}/sync/settings`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(opts.replace ? { settings } : { settings, base: "" }) });
     if (!put.ok) return;

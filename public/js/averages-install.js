@@ -64,7 +64,7 @@
   // that differs from the copy this device last agreed with ("base", kept here) is this device's, every other one is
   // the account's. An old copy on one device can't write over settings changed on another.
   var SYNC_BASE = 'averages_sync_base', SYNC_DIRTY = 'averages_sync_dirty';
-  var BY_SETTING = { settingsOptions: 1, appearance: 1, profile: 1 };   // merged one setting at a time; the rest whole
+  var BY_SETTING = { settingsOptions: 1, appearance: 1, profile: 1, prefs: 1 };   // merged one setting at a time; the rest whole
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function stable(v) {
     if (v === undefined) return '~';
@@ -102,6 +102,78 @@
     dirty: function () { return lsGet(SYNC_DIRTY) || ''; },
     setDirty: function (on) { lsSet(SYNC_DIRTY, on ? String(Date.now()) : null); },
     clean: function (mark) { if (!mark || lsGet(SYNC_DIRTY) === mark) lsSet(SYNC_DIRTY, null); },
+  };
+
+  // ---------- Sync Across Devices: choices the pages keep on the device (settings.prefs) ----------
+  // Home's layout and shortcut tiles, keyboard shortcuts, "Open in", the course page's cards, the grading term picked,
+  // Files' own folders (and which files are in them), stars and folder colors, and pinned and muted conversations.
+  // Each is one entry in the synced record, named by its key here, and merged on its own (BY_SETTING). The API keeps
+  // the account's entries when a save leaves some out (a page that doesn't know them, a device that never set them).
+  var PREFS = ['fsmock_order', 'fsmock_hidden2', 'fsmock_charts', 'fsmock_sumfirst', 'fsmock_shortcuts2', 'fsmock_sc_edit', 'fsmock_sc_ask',
+    'averages_shortcuts', 'averages_default_editor', 'fshub_cards', 'averages_term',
+    'fsfiles_myfolders', 'fsfiles_infolder', 'fsfiles_stars', 'fshub_foldercolors', 'fsmsg_pins', 'fsmsg_muted'];
+  var PREF_RAW = { averages_default_editor: 1 };   // a plain word, not JSON
+  var PREF_MAX = 100000;
+  // Lists a student builds up (stars, pins, their own folders): the first time a device syncs them, its own join the
+  // account's instead of being replaced (two computers that each had starred folders keep both). After that, a change
+  // is the whole new list, so taking a star off works.
+  var PREF_JOIN = { fsfiles_stars: 'list', fsmsg_pins: 'list', fsmsg_muted: 'list', fsfiles_myfolders: 'byId', fsfiles_infolder: 'map', fshub_foldercolors: 'map' };
+  function joinPref(kind, mine, theirs) {
+    if (kind === 'map') return isObj(mine) && isObj(theirs) ? Object.assign({}, mine, theirs) : theirs;
+    if (!Array.isArray(mine) || !Array.isArray(theirs)) return theirs;
+    var out = theirs.slice(), seen = {};
+    var id = function (x) { return kind === 'byId' ? (Array.isArray(x) ? String(x[0]) : stable(x)) : stable(x); };
+    out.forEach(function (x) { seen[id(x)] = 1; });
+    mine.forEach(function (x) { if (!seen[id(x)]) { seen[id(x)] = 1; out.push(x); } });
+    return out;
+  }   // one entry's most (a Files folder list with thousands of files is still well under)
+  window.AvPrefs = {
+    keys: PREFS.slice(),
+    /** This device's entries, for the synced record; undefined when it has none (the account's are kept). */
+    collect: function () {
+      var out = {}, any = false;
+      PREFS.forEach(function (k) {
+        var s = lsGet(k), v; if (s == null || s.length > PREF_MAX) return;
+        if (PREF_RAW[k]) v = s; else { try { v = JSON.parse(s); } catch (e) { return; } }
+        if (v === null || v === undefined) return;
+        out[k] = v; any = true;
+      });
+      return any ? out : undefined;
+    },
+    /**
+     * The account's entries, put on this device. Returns the keys that changed here. join: this device's first sync of
+     * them (no agreed copy yet): its own lists join the account's, and those keys are in .joined (to send back up).
+     */
+    apply: function (p, join) {
+      var changed = []; changed.joined = []; if (!isObj(p)) return changed;
+      var mine = join ? (window.AvPrefs.collect() || {}) : {};
+      PREFS.forEach(function (k) {
+        if (!(k in p) || p[k] === null || p[k] === undefined) return;
+        var val = p[k];
+        if (join && PREF_JOIN[k] && k in mine) { val = joinPref(PREF_JOIN[k], mine[k], p[k]); if (!same(val, p[k])) changed.joined.push(k); }
+        var v = PREF_RAW[k] ? (typeof val === 'string' ? val : null) : JSON.stringify(val);
+        if (v == null || v.length > PREF_MAX || lsGet(k) === v) return;
+        lsSet(k, v); changed.push(k);
+      });
+      return changed;
+    },
+    /** Whether this device has never agreed on these with the account (its first sync of them: lists join, apply). */
+    firstTime: function () { var b = window.AvSync.base(); return !(b && isObj(b.prefs)); },
+    /** Entries this device has that the account's copy doesn't: sent up once, so choices made before syncing aren't lost. */
+    missing: function (theirs) {
+      var mine = window.AvPrefs.collect() || {}, t = isObj(theirs) ? theirs : {};
+      return Object.keys(mine).filter(function (k) { return !(k in t); });
+    },
+    /** A page saved one of its own choices: it goes to the account's copy shortly (Fullscreen), or with the next save. */
+    changed: function (k) {
+      if (PREFS.indexOf(k) < 0) return;
+      // pages save some of these as they draw (Home its layout, every time): the same as the account's copy is no change
+      var base = window.AvSync.base(), bp = base && isObj(base.prefs) ? base.prefs : null, now = (window.AvPrefs.collect() || {})[k];
+      if (bp && (k in bp) && same(bp[k], now)) return;
+      if (window.FSX && typeof window.FSX.syncPush === 'function') { window.FSX.syncPush(); return; }
+      window.AvSync.setDirty(true);
+      try { window.dispatchEvent(new CustomEvent('averages:prefs-changed', { detail: { key: k } })); } catch (e) { /* fine */ }
+    },
   };
   if (!DESKTOP) return;
 

@@ -4194,7 +4194,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const ico = (n, cls = 'i') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
-  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.AvPrefs) window.AvPrefs.changed(k); } };   // AvPrefs: the choices that sync go up
   if (store.get('fsmock_potato') === true) document.body.classList.add('potato-mode');
   const calm = () => document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Incognito: the default name and photo, locked (nothing about you is kept, so there's nothing to change them to)
@@ -6023,7 +6023,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         location.replace('/settings');
       }
       if (k === 'theme') { sgPane(); FSX.syncPush(); toast(v === 'dark' ? 'Dark colors on.' : v === 'auto' ? 'Pages follow your device now.' : 'Light colors on.'); }
-      if (k === 'openIn') { try { localStorage.setItem('averages_default_editor', v === 'onedrive' ? 'onedrive' : v === 'drive' ? 'gdrive' : 'canva'); } catch (_) {} toast(`Office files open in ${APPS[v]}.`); }
+      if (k === 'openIn') { try { localStorage.setItem('averages_default_editor', v === 'onedrive' ? 'onedrive' : v === 'drive' ? 'gdrive' : 'canva'); } catch (_) {} if (window.AvPrefs) window.AvPrefs.changed('averages_default_editor'); toast(`Office files open in ${APPS[v]}.`); }
       return;
     }
     const sw = e.target.closest('[data-accent]');

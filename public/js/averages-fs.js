@@ -334,7 +334,7 @@
     defaults: KB_DEFAULT,
     get: function (a) { return kbAll()[a] || KB_DEFAULT[a]; },
     changed: function (a) { return !!kbAll()[a]; },
-    set: function (a, c) { var s = json('averages_shortcuts') || {}; if (c) s[a] = c; else delete s[a]; try { localStorage.setItem('averages_shortcuts', JSON.stringify(s)); } catch (e) { /* storage off */ } },
+    set: function (a, c) { var s = json('averages_shortcuts') || {}; if (c) s[a] = c; else delete s[a]; try { localStorage.setItem('averages_shortcuts', JSON.stringify(s)); if (window.AvPrefs) window.AvPrefs.changed('averages_shortcuts'); } catch (e) { /* storage off */ } },
     label: function (c) { var out = []; if (c.mod) out.push(IS_MAC ? '⌘' : 'Ctrl'); if (c.alt) out.push(IS_MAC ? '⌥' : 'Alt'); if (c.shift) out.push('Shift'); out.push(c.k === ' ' ? 'Space' : c.k.length === 1 ? c.k.toUpperCase() : c.k); return out; },
   };
 

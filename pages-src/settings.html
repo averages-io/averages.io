@@ -2532,7 +2532,7 @@
         editorOpts.forEach(o => o.setAttribute('aria-selected', String(o.dataset.value === v)));
         const o = editorOpts.find(x => x.dataset.value === v);
         if (o) setEditorLabel(o);
-        if (save) { try { localStorage.setItem(EDITOR_KEY, v); } catch {} }
+        if (save) { try { localStorage.setItem(EDITOR_KEY, v); } catch {} if (window.AvPrefs) window.AvPrefs.changed(EDITOR_KEY); if (typeof schedulePushSyncSettings === 'function') schedulePushSyncSettings(); }
         syncEditorHint();
       }
       function placeEditorMenu() {
@@ -4657,6 +4657,9 @@
       // without the field the API keeps the account's list
       const dates = readJSON('averages_calendar_dates');
       if (Array.isArray(dates)) out.calendarDates = dates.slice(-600);
+      // the pages' own choices (Home layout, shortcuts, "Open in", folders, pins: AvPrefs, averages-install.js), the ones this device has
+      const prefs = window.AvPrefs && window.AvPrefs.collect();
+      if (prefs) out.prefs = prefs;
       return out;
     }
     async function applySyncedSettings(remote) {
@@ -4683,6 +4686,7 @@
         else if (remote.darkMode === 'dark' || remote.darkMode === 'light') localStorage.setItem(AVERAGES_DARK_MODE_KEY, remote.darkMode);
         if (profile) localStorage.setItem(AVERAGES_PROFILE_KEY, JSON.stringify(profile));
         if (Array.isArray(remote.calendarDates)) localStorage.setItem('averages_calendar_dates', JSON.stringify(remote.calendarDates.slice(-600)));
+        if (remote.prefs && window.AvPrefs) window.AvPrefs.apply(remote.prefs);
       } catch {}
     }
 

@@ -1418,6 +1418,7 @@
     var auto = id === 'auto'; if (auto) id = termOf(D.TERM) ? D.TERM : D.TERMS[0].id;
     if (!termOf(id) || (id === D.term && auto === !!D.termAuto)) return;
     lset('averages_term', { who: (D.me && D.me.uid) || '', id: auto ? 'auto' : id, now: D.TERM, at: Date.now() });
+    if (window.AvPrefs) window.AvPrefs.changed('averages_term');   // the term picked goes to the student's other devices too
     if (id === D.term) { D.termAuto = auto; try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ } return; }   // same term: only the setting changed
     var fresh = window.FSA.adapt(D.raw), was = {};
     var ids = function (l) { return (l || []).map(function (x) { return String(x.id); }); }, both = function (a, b) { b.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; };
@@ -1653,6 +1654,7 @@
       var settings = { settingsOptions: opts, appearance: FSX.lget('averages_appearance'), darkMode: raw('averages_dark_mode') || 'auto', profile: FSX.lget('averages_profile') };
       var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
       var ask = FSX.askSync(); if (ask) settings.askAi = ask;
+      var pf = window.AvPrefs && window.AvPrefs.collect(); if (pf) settings.prefs = pf;
       // base '': only while the account has no copy (another device may have just made one)
       FSX.api('/sync/settings', { method: 'PUT', json: { settings: settings, base: '' } }).then(function (r) {
         if (r && typeof r.settingsUpdatedAt === 'string') { FSX.lset('averages_sync_meta', { settingsUpdatedAt: r.settingsUpdatedAt }); if (window.AvSync) window.AvSync.setBase(settings); }
@@ -1698,6 +1700,8 @@
       var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
       // Ask A.I.'s Authorize choices, when this device has them (none: the API keeps the account's)
       var ask = FSX.askSync(); if (ask) settings.askAi = ask;
+      // the pages' own choices (Home layout, shortcuts, folders, pins...: AvPrefs), the ones this device has
+      var pf = window.AvPrefs && window.AvPrefs.collect(); if (pf) settings.prefs = pf;
       return settings;
     },
     _syncOn: function () {
@@ -1759,9 +1763,11 @@
       return (FSX._syncPulling = FSX.api('/sync/settings').then(function (rec) {
         var st = rec && rec.settings, stamp = rec && rec.settingsUpdatedAt;
         if (!st || typeof st !== 'object' || typeof stamp !== 'string' || !stamp) return false;
-        if ((FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === stamp) { if (window.AvSync && !window.AvSync.base()) window.AvSync.setBase(st); return false; }
+        // choices this device made before they synced (AvPrefs) that the account doesn't have: they go up once
+        var upMine = window.AvPrefs && window.AvPrefs.missing(st.prefs).length > 0;
+        if ((FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === stamp) { if (window.AvSync && !window.AvSync.base()) window.AvSync.setBase(st); if (upMine) FSX.syncPush(); return false; }
         if (window.AvSync && window.AvSync.dirty()) return false;   // a change on its way (FSX._syncSave) puts the two together
-        return FSX._adopt(st, stamp);
+        return FSX._adopt(st, stamp).then(function (x) { if (upMine) FSX.syncPush(); return x; });
       }).catch(function () { return false; }).then(function (x) { FSX._syncPulling = null; return x; }));
     },
     /** The account's copy (st, saved at stamp), put on this device. Resolves true when something here changed. */
@@ -1819,6 +1825,9 @@
             var askPerms = put('averages_ask_perms', JSON.stringify(aa.on && Array.isArray(aa.perms) ? aa.perms.slice(0, 32).map(function (x) { return x === true; }) : []));
             if (askOn || askPerms) { changed = true; try { window.dispatchEvent(new CustomEvent('askai:synced')); } catch (e) { /* fine */ } }
           }
+          // the pages' own choices made on another device (AvPrefs): each page reads them when it opens
+          var prefJoined = [];
+          if (window.AvPrefs && st.prefs) { var pc = window.AvPrefs.apply(st.prefs, window.AvPrefs.firstTime()); prefJoined = pc.joined || []; if (pc.length) { changed = true; try { window.dispatchEvent(new CustomEvent('fs:synced-prefs', { detail: { keys: pc } })); } catch (e) { /* fine */ } } }
           // the theme and accent on this page now: averages-fs.js turns fsset into both (and back into averages_*)
           var dm = st.darkMode === 'dark' || st.darkMode === 'light' || st.darkMode === 'auto' ? st.darkMode : null;
           var fsset = FSX.lget('fsset') || {}, before = JSON.stringify(fsset);
@@ -1831,6 +1840,8 @@
           if (window.AvSync) window.AvSync.setBase(st);
           FSX._adopting = false;
           if (redAgain) FSX.syncPush();
+          // this device's own stars, pins and folders joined the account's on its first sync: they go up too
+          prefJoined.forEach(function (k) { window.AvPrefs.changed(k); });
           if (changed) try { window.dispatchEvent(new CustomEvent('fs:synced-settings')); } catch (e) { /* fine */ }
           return changed;
         });
