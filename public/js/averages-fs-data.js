@@ -1210,8 +1210,8 @@
   }
   function seenSyncOff() {
     var o = lget('averages_settings_options') || {};
-    try { if (LS.getItem('averages_account_mode') === 'incognito') return true; } catch (e) { return true; }
-    return o.syncAcrossDevices === false;
+    // Classic always syncs; Incognito never does (there's no switch of its own)
+    try { return LS.getItem('averages_account_mode') === 'incognito'; } catch (e) { return true; }
   }
   /* Seen ids are kept for 15 days (the API's sync.ts SEEN_DAYS): averages_seen_at holds the day each
      was marked seen. Anything posted more than 15 days ago counts as seen anyway (FSX.seen.has), so older ids go. */
@@ -1627,7 +1627,7 @@
       var me = window.FSD && window.FSD.me, LSs = window.sessionStorage;
       try { if (LSs.getItem('averages_fs_wt') === '1') return; LSs.setItem('averages_fs_wt', '1'); } catch (e) { return; }
       var opts = FSX.lget('averages_settings_options') || {};
-      if (!me || me.incognito || opts.syncAcrossDevices === false) return;
+      if (!me || me.incognito) return;
       if (opts.windowType !== 'fullscreen' && typeof opts.language !== 'string') return;
       try { if (LS.getItem('averages_account_mode') === 'incognito') return; } catch (e) { return; }
       FSX.api('/sync/settings').then(function (rec) {
@@ -1650,7 +1650,7 @@
     seedSync: function () {
       var me = window.FSD && window.FSD.me, raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
       if (!me || me.incognito || raw('averages_account_mode') === 'incognito' || raw('averages_onboarded') !== '1') return;
-      var opts = FSX.lget('averages_settings_options') || {}; if (opts.syncAcrossDevices === false) return; delete opts.browserNotifications;
+      var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications; delete opts.syncAcrossDevices;   // per browser / not a setting (Classic always syncs)
       var settings = { settingsOptions: opts, appearance: FSX.lget('averages_appearance'), darkMode: raw('averages_dark_mode') || 'auto', profile: FSX.lget('averages_profile') };
       var cd = FSX.lget('averages_calendar_dates'); if (Array.isArray(cd)) settings.calendarDates = cd.slice(-600);
       var ask = FSX.askSync(); if (ask) settings.askAi = ask;
@@ -1684,7 +1684,7 @@
     /** This device's settings, as the account's copy holds them; null while a picture waits to be uploaded (Windowed Settings sends it). */
     _syncMine: function () {
       var raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
-      var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications;
+      var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications; delete opts.syncAcrossDevices;   // per browser / not a setting (Classic always syncs)
       var media = FSX.lget('averages_sync_media') || {}, ok = true;
       var ref = function (kind, v) {
         if (typeof v !== 'string' || !/^data:image\//.test(v)) return v;
@@ -1706,7 +1706,7 @@
     },
     _syncOn: function () {
       var me = window.FSD && window.FSD.me, raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
-      return !!me && !me.incognito && raw('averages_account_mode') !== 'incognito' && (FSX.lget('averages_settings_options') || {}).syncAcrossDevices !== false;
+      return !!me && !me.incognito && raw('averages_account_mode') !== 'incognito';   // Classic always syncs
     },
     /** A setting changed on this device: saved to the account's copy shortly (several changes go as one). */
     syncPush: function () {
@@ -1752,7 +1752,6 @@
       var me = window.FSD && window.FSD.me;
       var raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
       if (!me || me.incognito || raw('averages_account_mode') === 'incognito') return Promise.resolve(false);
-      if ((FSX.lget('averages_settings_options') || {}).syncAcrossDevices === false) return Promise.resolve(false);
       var SS = window.sessionStorage, last = 0;
       try { last = Number(SS.getItem('averages_fs_sync_pulled') || 0); } catch (e) { /* none */ }
       if (!force && !(window.AvSync && window.AvSync.dirty()) && Date.now() - last < 5 * 60 * 1000) return Promise.resolve(false);
@@ -1798,7 +1797,7 @@
           var changed = false;
           if (st.settingsOptions && typeof st.settingsOptions === 'object') {
             var o = Object.assign({}, st.settingsOptions), mine = (FSX.lget('averages_settings_options') || {}).browserNotifications;
-            delete o.browserNotifications; if (mine !== undefined) o.browserNotifications = mine;
+            delete o.browserNotifications; delete o.syncAcrossDevices; if (mine !== undefined) o.browserNotifications = mine;
             changed = put('averages_settings_options', JSON.stringify(o)) || changed;
           }
           var redAgain = false;

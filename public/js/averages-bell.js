@@ -54,9 +54,7 @@
   const SYNC_API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
   function seenSyncOff() {
     try {
-      if (localStorage.getItem('averages_account_mode') === 'incognito') return true;
-      const o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}');
-      return !!o && o.syncAcrossDevices === false;
+      return localStorage.getItem('averages_account_mode') === 'incognito';   // Classic always syncs
     } catch { return true; }
   }
   // Grades are never stored on our servers: a grade's score stays on this device ("9@18/20" goes as "9").

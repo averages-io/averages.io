@@ -1132,6 +1132,16 @@
       nav.appendChild(link);
       link.addEventListener('click', function (e) { e.preventDefault(); pg && !pg.hidden ? pageClose() : pageOpen(); });
     }
+    // With the page open, the page it covers is still there underneath: clicking that page's own link again (the
+    // sidebar's current item, its class, or any link to this same address) closes Ask A.I. instead of reloading it.
+    window.addEventListener('click', function (e) {
+      if (!pg || pg.hidden || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest && e.target.closest('a'); if (!a || a === link || pg.contains(a) || (pop && pop.contains(a))) return;
+      var here = a.getAttribute('aria-current') === 'page';
+      if (!here) { var h = a.getAttribute('href') || ''; if (!h || h.charAt(0) === '#' || a.target === '_blank') return; try { var u = new URL(a.href, location.href); here = u.origin === location.origin && u.pathname === location.pathname && u.search === location.search; } catch (x) { return; } }
+      if (!here) return;
+      e.preventDefault(); e.stopImmediatePropagation(); pageClose();
+    }, true);
     window.addEventListener('resize', function () { if (pg && !pg.hidden) place(); });
     if (window.MutationObserver) new MutationObserver(saSoon).observe(document.documentElement, { childList: true, subtree: true });
     if (scroller && window.ResizeObserver) new ResizeObserver(function () { if (pg && !pg.hidden) place(); }).observe(scroller);

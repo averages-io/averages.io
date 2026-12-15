@@ -754,8 +754,8 @@ export async function seedSyncedRecord(opts: { replace?: boolean } = {}): Promis
     };
     const options = read("averages_settings_options");
     if (options && typeof options === "object") {
-      if (options.syncAcrossDevices === false) return;
       delete options.browserNotifications;   // per browser, never synced
+      delete options.syncAcrossDevices;   // not a setting: Classic always syncs, Incognito never has a synced copy
     }
     if (!opts.replace) {
       const res = await apiAsk(6000)("/sync/settings");
