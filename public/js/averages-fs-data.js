@@ -1784,7 +1784,7 @@
       var D = window.FSD || {}, out = [], have = {}, cname = function (id) { return D.C && D.C[id] ? D.C[id].name : ''; };
       ((D.people && D.people.CONTACTS) || []).forEach(function (p) {
         if (!p || !p.id || have[p.id]) return; have[p.id] = 1;
-        out.push({ id: String(p.id), name: p.name || 'Teacher', teacher: true, sub: (p.role || 'Teacher') + ((p.courses || []).length ? ' · ' + (p.courses || []).map(cname).filter(Boolean).slice(0, 2).join(', ') : ''), photo: p.picture || '' });
+        out.push({ id: String(p.id), name: p.name || 'Teacher', teacher: true, sub: (p.role || 'Teacher') + ((p.courses || []).length ? ' · ' + (p.courses || []).map(cname).filter(Boolean).slice(0, 2).join(', ') : ''), photo: FSX.facultyPhoto(p.photo) });
       });
       var mates = D.classmates;
       if (!mates || !Object.keys(mates).length) { try { var c = JSON.parse(sessionStorage.getItem('averages_extras_fs_classmates') || 'null'); mates = c && c.data && c.data.CLASSMATES || {}; } catch (e) { mates = {}; } }
@@ -1813,9 +1813,19 @@
         window.dispatchEvent(new CustomEvent('fs:people'));
       }).catch(function () { /* search still finds your teachers */ });
     },
+    /**
+     * A faculty member's Schoology picture to show, or '': only a real upload on Schoology's picture server (the API
+     * already drops defaults and Schoology's built-in avatars, and sends none without Plus while billing is on), and
+     * only while Settings > Privacy > Contacts > Faculty photos is on.
+     */
+    facultyPhoto: function (url) {
+      if ((FSX.lget('averages_settings_options') || {}).facultyPhotos === false) return '';
+      var u = typeof url === 'string' ? url : '';
+      return /^https:\/\/([a-z0-9-]+\.)*schoology\.com\/[^?#"'<>\s]*\/pictures\/picture-[A-Za-z0-9_.-]+\.(png|jpe?g|gif|webp)$/i.test(u) ? u : '';
+    },
     /** A small picture of a person for lists: square for teachers, round for students. */
     personAv: function (p) {
-      var A = window.AveragesAvatar, st = p.photo ? 'background-image:url(&quot;' + String(p.photo).replace(/["<>&]/g, '') + '&quot;);background-size:cover' : A ? 'background:' + A.background(p.name) : '';
+      var A = window.AveragesAvatar, st = p.photo ? 'background-image:url(&quot;' + String(p.photo).replace(/["<>&]/g, '') + '&quot;);background-size:cover;background-position:center' : A ? 'background:' + A.background(p.name) : '';
       var ini = p.photo ? '' : (A ? A.initials(p.name) : String(p.name || '?').charAt(0)) || '?';
       return '<span class="fs-pav' + (p.teacher ? ' sq' : '') + '" style="' + st + '" aria-hidden="true">' + String(ini).replace(/[&<>"]/g, '') + '</span>';
     },
@@ -2654,7 +2664,7 @@
       var tcs = arr(people.CONTACTS).filter(function (p) { return arr(p.courses).indexOf(id) >= 0; });
       var tids = tcs.map(function (p) { return String(p.id); });
       // each teacher by name, for "Message a teacher" when a class has more than one
-      var tlist = tcs.map(function (p) { return { id: String(p.id), name: String(p.name || 'Teacher') }; });
+      var tlist = tcs.map(function (p) { return { id: String(p.id), name: String(p.name || 'Teacher'), photo: FSX.facultyPhoto(p.photo) }; });
       return {
         id: id, name: c.name || 'Class', short: initials(c.name), teacher: teacherOf(id), teacherIds: tids, teachers: tlist, period: typeof c.period === 'number' ? c.period : i + 1,
         hasPeriod: typeof c.period === 'number', room: '', students: m.length ? m.length + 1 : 0, pct: typeof c.pct === 'number' ? c.pct : 0, grade: c.grade || '',

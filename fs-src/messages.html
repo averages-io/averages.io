@@ -4377,7 +4377,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const ini = n => !n || n === 'Someone in Schoology' ? '?' : n.replace(/^((Dr|Mr|Ms|Mrs|Mx|Sra|Sr|Srta|Prof)\.?|Coach)\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();   // nobody's name: a "?"
   const PEOPLE = {};
   ((FSD.people && FSD.people.CONTACTS) || []).forEach(x => { const c = (x.courses || []).find(id => C[id]); if (!c) return;
-    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c, room: '', email: x.email || '' }; });
+    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c, room: '', email: x.email || '', photo: FSX.facultyPhoto(x.photo) }; });
   Object.entries(FSD.classmates || {}).forEach(([cid, list]) => { if (!C[cid]) return; (list || []).forEach(m => { const id = String(m.id || ''); if (!id || (PEOPLE[id] && PEOPLE[id].role === 'Teacher') || id === String((FSD.me || {}).uid || '')) return;
     if (PEOPLE[id]) { if (!PEOPLE[id].cls.includes(cid)) PEOPLE[id].cls.push(cid); return; } PEOPLE[id] = { id, name: m.name || 'Classmate', role: 'Student', cls: [cid], photo: m.photo || '' }; }); });
   const MSG = (FSD.raw.messages && Array.isArray(FSD.raw.messages.CONVERSATIONS)) ? FSD.raw.messages : { CONVERSATIONS: [], PEOPLE: {}, me: '' };
@@ -4444,15 +4444,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const subOf = t => t.with.length === 1 && P(t.with[0]).role === 'Teacher' ? C[P(t.with[0]).c].name : t.with.length === 1 ? 'Schoology' : t.group ? `${t.count} people` : `${t.with.length + 1} people`;
   // a teacher's square is their own color (the same one in every class), with the class's badge on its corner
   const tcol = p => window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : C[p.c].color;
+  // a real photo's address goes on the element itself (the .ph-<id> rules above are the sample people's)
+  const phStyle = p => /^(https:|blob:|data:image\/)/.test(String(p.photo || '')) ? ` style="background-image:url(&quot;${esc(p.photo)}&quot;)"` : '';
   function av(p, cls = '') {
     if (!p) return '';
     if (p.id === 'me') return `<span class="ms-av me${cls}" aria-hidden="true"></span>`;
-    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t${cls}" style="--c:${tcol(p)}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
-    return p.photo ? `<span class="ms-av ph ph-${p.id}${cls}" aria-hidden="true"></span>` : `<span class="ms-av${cls}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
+    // a faculty photo (Settings > Privacy > Faculty photos) fills the square, cropped to fit; the class badge stays
+    if (p.role === 'Teacher') { const c = C[p.c]; return p.photo ? `<span class="ms-av t ph${cls}"${phStyle(p)} aria-hidden="true">${badge(c)}</span>` : `<span class="ms-av t${cls}" style="--c:${tcol(p)}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    return p.photo ? `<span class="ms-av ph ph-${p.id}${cls}"${phStyle(p)} aria-hidden="true"></span>` : `<span class="ms-av${cls}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
   function tav(t) {
     if (t.with.length === 1) return av(P(t.with[0]));
-    const a = P(t.with[0]), b = P(t.with[1]), one = p => p.role === 'Teacher' ? `<span class="t" style="--c:${tcol(p)}">${esc(ini(p.name)[0])}</span>` : p.photo ? `<span class="ph ph-${p.id}"></span>` : `<span style="--h:${hue(p.name)}">${esc(ini(p.name)[0])}</span>`;
+    const a = P(t.with[0]), b = P(t.with[1]), one = p => p.photo ? `<span class="ph ph-${p.id}"${phStyle(p)}></span>` : p.role === 'Teacher' ? `<span class="t" style="--c:${tcol(p)}">${esc(ini(p.name)[0])}</span>` : `<span style="--h:${hue(p.name)}">${esc(ini(p.name)[0])}</span>`;
     return `<span class="ms-av grp" aria-hidden="true">${one(a)}${one(b)}</span>`;
   }
 

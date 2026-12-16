@@ -2552,7 +2552,7 @@
   .mb-row small { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mb-ava { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: hsl(var(--h) 60% 88%); color: hsl(var(--h) 60% 24%); font-size: 11px; font-weight: 900; letter-spacing: .02em; background-size: cover; background-position: center; }
   .mb-ava.tch { background: var(--c); color: #ffffff; font-size: 13px; }
-  .mb-ava.photo { color: transparent; }
+  .mb-ava.photo { color: transparent; background-size: cover; background-position: center; background-repeat: no-repeat; }
   .mb-dots { flex: none; display: flex; }
   .mb-dots .badge { width: 22px; height: 22px; border-radius: 7px; box-shadow: 0 0 0 2px var(--panel); }
   .mb-row:hover .mb-dots .badge { box-shadow: 0 0 0 2px var(--inner); }
@@ -6989,7 +6989,7 @@ window.AveragesHelp = {
   const cmWho = (pane, c) => c.mine ? { name: 'You' } : (pane.people[c.uid] || { name: '' });
   function cmAva(c, who, tch) {
     if (c.mine) return `<span class="ac-ava${PROFILE.photo ? ' photo' : ''}" style="--h:220;${PROFILE.photo ? `background-image:url('${PROFILE.photo}')` : ''}" aria-hidden="true">${esc(cmIni(PROFILE.name))}</span>`;
-    const p = who.photo && /^https:\/\//.test(who.photo) ? who.photo : '';
+    const p = tch ? FSX.facultyPhoto(who.photo) : '';   // faculty only (Settings > Privacy > Faculty photos); never a student's
     if (p) return `<span class="ac-ava photo${tch ? ' tch' : ''}" style="background-image:url(&quot;${esc(p)}&quot;)" aria-hidden="true"></span>`;
     return tch ? `<span class="ac-ava tch" style="--c:${tchCol(who.name)}" aria-hidden="true">${esc(cmIni(who.name))}</span>` : `<span class="ac-ava" style="--h:${cmHue(who.name || c.uid)}" aria-hidden="true">${esc(cmIni(who.name))}</span>`;
   }
@@ -7750,17 +7750,17 @@ window.AveragesHelp = {
   // each of the class's teachers is their own member (a class with two teachers shows two), from the people list;
   // the first keeps the id 'tch' so old #members links still land on a teacher
   const MB_TEACHS = (() => {
-    const named = Object.fromEntries(((FSD.people && FSD.people.CONTACTS) || []).map(x => [String(x.id), x.name]));
-    let list = (ME.teacherIds || []).map(uid => ({ uid: String(uid), name: named[String(uid)] || '' })).filter(t => t.name);
+    const named = Object.fromEntries(((FSD.people && FSD.people.CONTACTS) || []).map(x => [String(x.id), x]));
+    let list = (ME.teacherIds || []).map(uid => ({ uid: String(uid), name: (named[String(uid)] || {}).name || '', photo: FSX.facultyPhoto((named[String(uid)] || {}).photo) })).filter(t => t.name);
     if (!list.length) list = String(ME.teacher || '').split(/,\s*/).filter(Boolean).map(name => ({ uid: '', name }));
     if (!list.length) list = [{ uid: '', name: 'Your teacher' }];
-    return list.map((t, i) => ({ id: i ? 'tch' + i : 'tch', uid: t.uid, name: t.name, first: t.name, last: '', ini: FSD.fmt.initials(t.name || 'T'), teacher: true }));
+    return list.map((t, i) => ({ id: i ? 'tch' + i : 'tch', uid: t.uid, name: t.name, first: t.name, last: '', ini: FSD.fmt.initials(t.name || 'T'), teacher: true, photo: t.photo || '' }));
   })();
   const MB_TEACH = MB_TEACHS[0];
   const mbAll = () => [...MB_TEACHS, ...MB_MATES, mbMe()];
   const mbGet = id => mbAll().find(p => p.id === id);
   const mbWho = p => p.teacher ? 'P' : p.me ? 'ME' : p.ini; // how they show up in update comments
-  const mbAva = (p, big) => p.teacher ? `<span class="mb-ava tch" style="--c:${tchCol(p.name)}" aria-hidden="true">${esc(p.ini)}</span>`
+  const mbAva = (p, big) => p.teacher ? (p.photo ? `<span class="mb-ava tch photo" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>` : `<span class="mb-ava tch" style="--c:${tchCol(p.name)}" aria-hidden="true">${esc(p.ini)}</span>`)
     : p.photo ? `<span class="mb-ava photo" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>`
     : p.me ? `<span class="mb-ava${PROFILE.photo ? ' photo' : ''}" style="--h:220;${PROFILE.photo ? `background-image:url('${PROFILE.photo}')` : ''}" aria-hidden="true">${esc(p.ini)}</span>`
     : `<span class="mb-ava" style="--h:${mateHue(p.name || p.ini)}" aria-hidden="true">${esc(p.ini)}</span>`;

@@ -4018,7 +4018,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // class). Anyone else you add comes from the people Schoology lets you message (GET /messages/recipients).
   const PEOPLE = {};
   ((FSD.people && FSD.people.CONTACTS) || []).forEach(x => { const cls = (x.courses || []).filter(id => C[id]); if (!cls.length) return;
-    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c: cls[0], cls, email: x.email || '', hours: '' }; });
+    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c: cls[0], cls, email: x.email || '', hours: '', photo: FSX.facultyPhoto(x.photo) }; });
   Object.entries(FSD.classmates || {}).forEach(([cid, list]) => { if (!C[cid]) return; (list || []).forEach(m => { const id = String(m.id); if (PEOPLE[id] && PEOPLE[id].role === 'Teacher') return;
     const q = PEOPLE[id] || (PEOPLE[id] = { id, name: m.name, role: 'Classmate', cls: [], photo: m.photo || '' }); if (!q.cls.includes(cid)) q.cls.push(cid); }); });
   const SCHOOL = FSD.me.school || 'Your school';
@@ -4041,7 +4041,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const ago = d => { const days = Math.round((new Date(NOW.toDateString()) - new Date(d.toDateString())) / 864e5); return days === 0 ? fmtTime(d) : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { weekday: 'short' }) : d.toLocaleDateString((window.AvI18n ? window.AvI18n.locale : 'en-US'), { month: 'short', day: 'numeric' }); };
   function av(p) {
     // a teacher's square is their own color (the same in every class and on Messages), with the class's badge
-    if (p.role === 'Teacher') { const c = C[p.c]; return `<span class="ms-av t" style="--c:${window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    // a photo (Settings > Privacy > Faculty photos) fills the square, cropped to fit; the class badge stays
+    if (p.role === 'Teacher') { const c = C[p.c]; return p.photo ? `<span class="ms-av t ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true">${badge(c)}</span>` : `<span class="ms-av t" style="--c:${window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
     return p.photo ? `<span class="ms-av ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>` : `<span class="ms-av${p.role === 'Staff' ? ' staff' : ''}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
   const subOf = p => p.kind ? p.title : p.role === 'Teacher' ? [C[p.c].name, C[p.c].hasPeriod ? 'Period ' + C[p.c].period : ''].filter(Boolean).join(' · ') : p.cls.map(id => C[id].name).join(', ');
