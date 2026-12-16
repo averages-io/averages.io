@@ -46,6 +46,7 @@ npm run dev      # port the pages, then next dev
 npm run build    # port + verify + next build   (this is what Cloudflare runs)
 npm run port     # regenerate routes from pages-src/
 npm run verify   # parse every generated page and assert the wiring is intact
+npm run lint     # report-only checks of public/js, scripts and worker (Biome)
 ```
 
 `npm run verify` runs automatically as part of `build`. It re-parses the
@@ -53,6 +54,8 @@ JavaScript embedded in every generated page and checks that each feature
 actually got wired. If a source page changes shape enough to break a transform,
 **the build fails** rather than quietly shipping an app whose NSFW filter or
 live-data wiring silently does nothing.
+
+How code here is written: [CONVENTIONS.md](CONVENTIONS.md).
 
 ## The three modes
 
