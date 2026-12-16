@@ -1450,7 +1450,10 @@
     + '.fs-term-x{position:absolute;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted,#6b6d80);cursor:pointer}'
     + '.fs-term-x:hover{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}'
     + '.potato-mode .fs-term-pop.in{animation:none}@media (prefers-reduced-motion:reduce){.fs-term-pop.in{animation:none}}'
-    + '.fs-saved{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:98;display:flex;align-items:center;gap:12px;width:min(340px,calc(100vw - 40px));min-height:56px;padding:8px 8px 8px 16px;border-radius:14px;background:#ecfdf3;color:#0b6b3a;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #a6e9c2;font-size:15px;font-weight:800}'
+    + '.fs-saved-stack{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:98;width:min(340px,calc(100vw - 40px));transition:height .3s cubic-bezier(.2,.8,.2,1)}'
+    + '.fs-saved-stack .fs-saved{position:absolute;right:0;bottom:0;transform-origin:center bottom;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease}'
+    + '.fs-saved-stack.calm,.fs-saved-stack.calm .fs-saved{transition:none}'
+    + '.fs-saved{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:56px;padding:8px 8px 8px 16px;border-radius:14px;background:#ecfdf3;color:#0b6b3a;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #a6e9c2;font-size:15px;font-weight:800}'
     + '.fs-saved .ok{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;background:#12965a;color:#fff}.fs-saved .ok svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}'
     + '.fs-saved .t{flex:1;min-width:0}'
     + '.fs-saved button{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}.fs-saved button:hover{background:rgba(18,150,90,.12)}.fs-saved button:focus-visible{outline:2px solid #12965a;outline-offset:2px}'
@@ -1539,34 +1542,67 @@
     if (!cid) { var cids = termCids(), vals = cids.map(function (c) { return p.per[c] || p.all || 'auto'; }); return vals.every(function (v) { return v === vals[0]; }) ? (vals[0] || 'auto') : ''; }
     return p.per[cid] || p.all || 'auto';
   }
-  /** "Changes saved", bottom right (where the A.I. search's starting card shows), for a few seconds. */
-  var savedEl = null, savedT = 0;
-  function saved() {
-    termCss(); clearTimeout(savedT);
-    var calm = document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (!savedEl || !savedEl.isConnected) {
-      savedEl = document.createElement('div');
-      savedEl.className = 'fs-saved'; savedEl.setAttribute('role', 'status');
-      savedEl.innerHTML = '<span class="ok" aria-hidden="true">' + CK + '</span><span class="t">' + termEsc(termT('Changes saved')) + '</span><button type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-      savedEl.querySelector('button').addEventListener('click', function () { savedGone(true); });
-      document.body.appendChild(savedEl);
-      if (savedEl.animate && !calm) savedEl.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    }
-    savedT = setTimeout(function () { savedGone(false); }, 3000);
+  /**
+   * "Saved" cards, bottom right (where the A.I. search's starting card shows). Each change adds one; they pile into a
+   * stack (the newest in front, the older ones peeking out above it, smaller) and spread out while the mouse is on
+   * them. Each goes after 4 seconds, and none goes while the mouse is on the stack.
+   */
+  var stack = null, cards = [], stackOpen = false;
+  var GAP = 8, PEEK = 10, SHOWN = 3, LIFE = 4000;
+  function stackCalm() { return document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function stackLay() {
+    if (!stack) return;
+    stack.classList.toggle('calm', stackCalm());
+    var live = cards.filter(function (c) { return !c.gone; }), y = 0;
+    live.slice().reverse().forEach(function (c, i) {   // i: 0 is the newest
+      var h = c.el.offsetHeight;
+      c.el.style.zIndex = String(100 - i);
+      if (stackOpen) { c.el.style.transform = 'translateY(' + (-y) + 'px)'; c.el.style.opacity = '1'; }
+      else { c.el.style.transform = 'translateY(' + (-i * PEEK) + 'px) scale(' + (1 - i * 0.05) + ')'; c.el.style.opacity = i < SHOWN ? '1' : '0'; }
+      c.el.style.pointerEvents = stackOpen || i === 0 ? '' : 'none';
+      y += h + GAP;
+    });
+    var newest = live.length ? live[live.length - 1].el.offsetHeight : 0;
+    stack.style.height = (stackOpen ? Math.max(0, y - GAP) : newest + Math.min(live.length - 1, SHOWN - 1) * PEEK) + 'px';
   }
-  function savedGone(now) {
-    clearTimeout(savedT); var el = savedEl; savedEl = null; if (!el) return;
-    var calm = document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (now || calm || !el.animate) { el.remove(); return; }
-    el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 200, easing: 'ease-in' }).onfinish = function () { el.remove(); };
+  function cardGo(c) {
+    if (c.gone) return; c.gone = true; clearTimeout(c.t);
+    c.el.style.pointerEvents = 'none';
+    var done = function () { c.el.remove(); cards = cards.filter(function (x) { return x !== c; }); if (!cards.length && stack) { stack.remove(); stack = null; stackOpen = false; } else stackLay(); };
+    if (stackCalm()) { done(); return; }
+    c.el.style.opacity = '0'; c.el.style.transform += ' translateY(8px)';
+    setTimeout(done, 220);
+    stackLay();
+  }
+  function cardTimer(c) { clearTimeout(c.t); c.t = setTimeout(function () { if (!stackOpen) cardGo(c); }, LIFE); }
+  function saved(text) {
+    termCss();
+    if (!stack || !stack.isConnected) {
+      stack = document.createElement('div'); stack.className = 'fs-saved-stack'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite');
+      document.body.appendChild(stack); cards = []; stackOpen = false;
+      stack.addEventListener('mouseenter', function () { stackOpen = true; cards.forEach(function (c) { clearTimeout(c.t); }); stackLay(); });
+      stack.addEventListener('mouseleave', function () { stackOpen = false; cards.forEach(function (c) { if (!c.gone) cardTimer(c); }); stackLay(); });
+    }
+    var el = document.createElement('div');
+    el.className = 'fs-saved';
+    el.innerHTML = '<span class="ok" aria-hidden="true">' + CK + '</span><span class="t">' + termEsc(text || termT('Changes saved')) + '</span><button type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    var c = { el: el, gone: false, t: 0 };
+    el.querySelector('button').addEventListener('click', function () { cardGo(c); });
+    // comes up from below the stack, then settles into place
+    el.style.opacity = '0'; el.style.transform = 'translateY(16px)';
+    stack.appendChild(el); cards.push(c);
+    void el.offsetHeight;
+    stackLay();
+    if (!stackOpen) cardTimer(c);
   }
   function choose(cid, v) {
     var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
-    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved(); return; }
+    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved(termT('Every class') + ': ' + choiceLabel(v)); return; }
     var per = {}, cids = termCids(), base = p.mode === 'auto' ? 'auto' : p.mode === 'final' ? 'final' : (p.all || 'auto');
     cids.forEach(function (c) { var cur = p.mode === 'adv' ? (p.per[c] || base) : base; if (cur !== base) per[c] = cur; });
     per[cid] = v;
-    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved();
+    var c = ((window.FSD && window.FSD.CLASSES) || []).filter(function (x) { return String(x.id) === String(cid); })[0];
+    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved((c ? c.name : termT('Class')) + ': ' + choiceLabel(v));
   }
   function termDraw() {
     var D = window.FSD; if (!termPop || !D) return;
