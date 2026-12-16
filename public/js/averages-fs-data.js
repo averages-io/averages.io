@@ -1575,6 +1575,8 @@
   }
   function cardTimer(c) { clearTimeout(c.t); c.t = setTimeout(function () { if (!stackOpen) cardGo(c); }, LIFE); }
   function saved(text) {
+    // the A.I. search's starting card sits in the same corner: while it shows, no saved cards
+    if (document.querySelector('.av-ai-init')) return;
     termCss();
     if (!stack || !stack.isConnected) {
       stack = document.createElement('div'); stack.className = 'fs-saved-stack'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite');
