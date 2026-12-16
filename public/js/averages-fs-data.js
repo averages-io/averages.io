@@ -1429,13 +1429,12 @@
   var TERM_CSS = '.fs-term-back{position:fixed;inset:0;z-index:96;display:grid;place-items:center;padding:16px;background:rgba(10,11,16,.48)}'
     + '.fs-term-pop{position:relative;width:min(520px,100%);max-height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column;padding:20px 8px 8px;border-radius:16px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:0 16px 40px rgba(20,21,31,.22),0 0 0 1px var(--inner,#e4e5ea);transform-origin:center}'
     + '.fs-term-pop.in{animation:fsTermIn .18s cubic-bezier(.2,.8,.2,1) backwards}@keyframes fsTermIn{from{opacity:0;transform:translateY(-6px) scale(.96)}}'
-    + '.fs-term-pop h3{margin:0;padding:0 52px 4px 12px;font-size:20px;font-weight:800;color:var(--ink,#14151f)}'
-    + '.fs-term-pop .sub{margin:0 12px 12px;font-size:13px;font-weight:700;color:var(--muted,#6b6d80)}'
-    + '.fs-term-rows{overflow-y:auto;padding:0 4px 4px}'
-    + '.fs-term-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 8px;border-radius:12px}'
-    + '.fs-term-row+.fs-term-row{box-shadow:0 -1px 0 var(--inner,#e4e5ea)}'
-    + '.fs-term-row.all{grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;background:var(--panel,#f1f2f6);box-shadow:none}'
-    + '.fs-term-row .dot{width:12px;height:12px;border-radius:4px}'
+    + '.fs-term-pop h3{margin:0;padding:0 52px 16px 12px;font-size:20px;font-weight:800;color:var(--ink,#14151f)}'
+    + '.fs-term-rows{overflow-y:auto;padding:0 4px 4px;display:grid;gap:4px}'
+    + '.fs-term-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;padding:8px;border-radius:12px}'
+    + '.fs-term-row:not(.all):hover{background:var(--panel,#f1f2f6)}.fs-term-row:not(.all):hover .fs-term-dd{background:var(--inner,#e4e5ea)}'
+    + '.fs-term-row.all{grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;padding:8px 8px 8px 12px;background:var(--panel,#f1f2f6)}'
+    + '.fs-term-row .emo{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;font-size:20px;line-height:1;background:color-mix(in srgb,var(--c,#6b6d80) 22%,transparent)}.fs-term-row .emo svg{width:22px;height:22px}'
     + '.fs-term-row .tx{display:grid;min-width:0}.fs-term-row .tx b{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.fs-term-row .tx small{font-size:12px;font-weight:700;color:var(--muted,#6b6d80);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.fs-term-dd{display:inline-flex;align-items:center;gap:8px;min-width:168px;height:36px;padding:0 8px 0 12px;border:0;border-radius:10px;background:var(--panel,#f1f2f6);color:var(--ink,#14151f);font:inherit;font-size:13px;font-weight:800;cursor:pointer;justify-content:space-between}'
@@ -1444,7 +1443,7 @@
     + '.fs-term-dd svg,.fs-term-o svg,.fs-term-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}'
     + '.fs-term-m{position:fixed;z-index:97;min-width:220px;max-height:min(320px,60vh);overflow-y:auto;padding:4px;border-radius:12px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:0 12px 32px rgba(20,21,31,.2),0 0 0 1px var(--inner,#e4e5ea)}'
     + '.fs-term-o{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:8px;width:100%;min-height:40px;padding:4px 8px 4px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer}'
-    + '.fs-term-o:hover,.fs-term-o:focus{background:var(--panel,#f1f2f6);outline:none}'
+    + '.fs-term-o:hover,.fs-term-o:focus-visible{background:var(--panel,#f1f2f6)}.fs-term-o:focus{outline:none}'
     + '.fs-term-o .g{font-weight:700;color:var(--muted,#6b6d80);white-space:nowrap}.fs-term-o .ck{opacity:0}.fs-term-o[aria-selected=true] .ck{opacity:1}'
     + '.fs-term-o small{display:block;font-size:12px;font-weight:700;color:var(--muted,#6b6d80)}.fs-term-o small em{font-style:normal;color:var(--accent,#e5484d)}'
     + '.fs-term-x{position:absolute;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted,#6b6d80);cursor:pointer}'
@@ -1603,6 +1602,12 @@
     per[cid] = v;
     if (termPlanSet({ mode: 'adv', all: base, per: per })) saved(termT('Grading period updated.'));
   }
+  /** A class's emoji as the page draws it (its Twemoji art when the page has it), else the emoji itself. */
+  function termEmoji(e) {
+    if (!e) return '';
+    try { if (typeof EMOJI_SVG !== 'undefined' && EMOJI_SVG && EMOJI_SVG[e]) return EMOJI_SVG[e]; } catch (x) { /* none on this page */ }
+    return termEsc(e);
+  }
   function termDraw() {
     var D = window.FSD; if (!termPop || !D) return;
     var rows = termPop.el.querySelector('.fs-term-rows'), had = document.activeElement && document.activeElement.getAttribute('data-cid');
@@ -1610,7 +1615,7 @@
     rows.innerHTML = '<div class="fs-term-row all"><span class="tx"><b>' + termEsc(termT('Every class')) + '</b><small>' + termEsc(termT('Sets all of them at once')) + '</small></span>' + dd('', termT('Every class')) + '</div>'
       + (D.CLASSES || []).map(function (c) {
         var shown = termFor(D.TERMS, D.TERM, D.termPlan, String(c.id)), g = termGrade(c.id, shown);
-        return '<div class="fs-term-row"><span class="dot" style="background:' + termEsc(c.color || 'var(--muted,#6b6d80)') + '"></span><span class="tx"><b>' + termEsc(c.name) + '</b><small>' + termEsc(g || termT('No grade in this term yet')) + '</small></span>' + dd(String(c.id), c.name) + '</div>';
+        return '<div class="fs-term-row"><span class="emo" style="--c:' + termEsc(c.color || '#6b6d80') + '" aria-hidden="true">' + termEmoji(c.emoji) + '</span><span class="tx"><b>' + termEsc(c.name) + '</b><small>' + termEsc(g || termT('No grade in this term yet')) + '</small></span>' + dd(String(c.id), c.name) + '</div>';
       }).join('');
     if (had != null) { var again = rows.querySelector('[data-cid="' + had + '"]'); if (again) again.focus({ preventScroll: true }); }
   }
@@ -1660,7 +1665,7 @@
     var back = document.createElement('div');
     back.className = 'fs-term-back';
     back.innerHTML = '<div class="fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in') + '" role="dialog" aria-modal="true" aria-labelledby="fsTermT">'
-      + '<h3 id="fsTermT">' + termEsc(termT('Grading periods')) + '</h3><p class="sub">' + termEsc(termT('Pick which grading period each class shows. Automatic follows the current one, and every class goes back to Automatic when a new one starts.')) + '</p>'
+      + '<h3 id="fsTermT">' + termEsc(termT('Grading periods')) + '</h3>'
       + '<button class="fs-term-x" type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
       + '<div class="fs-term-rows"></div></div>';
     document.body.appendChild(back);
