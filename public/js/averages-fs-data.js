@@ -1546,7 +1546,7 @@
    * stack (the newest in front, the older ones peeking out above it, smaller) and spread out while the mouse is on
    * them. Each goes after 4 seconds, and none goes while the mouse is on the stack.
    */
-  var stack = null, cards = [], stackOpen = false;
+  var stack = null, cards = [], stackOpen = false, aiWatch = null;
   var GAP = 8, PEEK = 10, SHOWN = 3, LIFE = 4000;
   function stackCalm() { return document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function stackLay() {
@@ -1567,7 +1567,7 @@
   function cardGo(c) {
     if (c.gone) return; c.gone = true; clearTimeout(c.t);
     c.el.style.pointerEvents = 'none';
-    var done = function () { c.el.remove(); cards = cards.filter(function (x) { return x !== c; }); if (!cards.length && stack) { stack.remove(); stack = null; stackOpen = false; } else stackLay(); };
+    var done = function () { c.el.remove(); cards = cards.filter(function (x) { return x !== c; }); if (!cards.length && stack) { stack.remove(); stack = null; stackOpen = false; if (aiWatch) { aiWatch.disconnect(); aiWatch = null; } } else stackLay(); };
     if (stackCalm()) { done(); return; }
     c.el.style.opacity = '0'; c.el.style.transform += ' translateY(8px)';
     setTimeout(done, 220);
@@ -1583,6 +1583,11 @@
       document.body.appendChild(stack); cards = []; stackOpen = false;
       stack.addEventListener('mouseenter', function () { stackOpen = true; cards.forEach(function (c) { clearTimeout(c.t); }); stackLay(); });
       stack.addEventListener('mouseleave', function () { stackOpen = false; cards.forEach(function (c) { if (!c.gone) cardTimer(c); }); stackLay(); });
+      // the A.I. search's starting card takes the corner: every saved card leaves right away (its usual way out)
+      if (window.MutationObserver) {
+        aiWatch = new MutationObserver(function () { if (document.querySelector('.av-ai-init')) { stackOpen = false; cards.slice().forEach(cardGo); } });
+        aiWatch.observe(document.body, { childList: true });
+      }
     }
     var el = document.createElement('div');
     el.className = 'fs-saved';
