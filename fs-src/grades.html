@@ -3843,13 +3843,14 @@
   const pctOf = w => w.got == null ? 0 : w.got / w.of * 100;
   const GR = { q: '', sort: store.get('fsgrades_sort') || 'period', open: new Set(store.get('fsgrades_open') || []), cats: new Set(store.get('fsgrades_cats') || []), each: false, seen: FSX.stickers('grd', 'fsgrades_seen') };
   const isNew = w => w.fresh && !GR.seen.has(w.id);
-  // more than one grading term: the icon and the term's name open the term menu (FSX.term, averages-fs-data.js)
-  if (FSX.term.on()) $('grLogo').outerHTML = '<button class="hub-logo gr-logo" id="grLogo" data-term-open aria-haspopup="dialog" aria-expanded="false"></button><span class="hub-tip" aria-hidden="true">Grading term</span>';
+  // more than one grading term: the icon opens the grading periods popup, where each class can get its own (FSX.term, averages-fs-data.js)
+  if (FSX.term.on()) $('grLogo').outerHTML = '<button class="hub-logo gr-logo" id="grLogo" data-term-open aria-haspopup="dialog" aria-expanded="false"></button><span class="hub-tip" aria-hidden="true">Grading periods</span>';
   $('grLogo').style.setProperty('--c', '#2f72a8'); $('grLogo').innerHTML = EMOJI_SVG['📊'] || '';
   const termLabels = () => {
     if (!FSX.term.on()) return;
-    $('grLogo').setAttribute('aria-label', `Grading term: ${FSX.term.title()}`);
-    $('gsTitle').textContent = `${FSX.term.title()} so far`;
+    const mixed = FSX.term.id() === 'mixed';
+    $('grLogo').setAttribute('aria-label', `Grading periods: ${FSX.term.title()}`);
+    $('gsTitle').textContent = mixed ? 'Picked grading periods so far' : `${FSX.term.title()} so far`;
   };
   termLabels(); addEventListener('fs:term', termLabels);
   document.querySelector('.hub-h').style.setProperty('--class-c', 'var(--sky)');

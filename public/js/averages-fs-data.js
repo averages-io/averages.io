@@ -1369,35 +1369,92 @@
       return tiMem;
     });
   }
-  // ---------- the grading term menu ----------
-  // With more than one grading term (the bundle's TERMS), Grades, each class's page, Courses and Home show one term at a
-  // time, and the term's name on them opens this menu. Picking one is kept on this device (averages_term) until a
-  // new term starts, and every page then shows that term, redrawn in place (the same 'fs:fresh' a background
-  // update sends, with term: true, and then 'fs:term').
-  var termPop = null;
-  var TERM_CSS = '.fs-term-pop{position:fixed;z-index:96;width:min(340px,calc(100vw - 16px));padding:8px;border-radius:16px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:var(--pop-shadow,0 16px 40px rgba(20,21,31,.16));transform-origin:top left}'
+  // ---------- grading terms: which one each class shows ----------
+  // With more than one grading term (the bundle's TERMS), Grades, each class's page, Courses and Home show each class
+  // in one term. The choice is kept on this device (averages_term, also synced) until a new term starts, then it's
+  // Automatic again:
+  //   auto   every class shows the current term (TERM)
+  //   final  every class shows the whole course
+  //   adv    each class shows its own pick (per), else the one picked for every class (all), else Automatic
+  // A change redraws every page in place (the same 'fs:fresh' a background update sends, with term: true, then 'fs:term').
+  var TERM_MODES = { auto: 1, final: 1, adv: 1 };
+  function termHas(TERMS, id) { return (TERMS || []).some(function (t) { return t.id === id; }); }
+  /** The saved choice, as { mode, all, per }; Automatic when nothing's saved, it's someone else's, or a new term started. */
+  function termPlanOf(TERMS, TERM, uid) {
+    var s = lget('averages_term'), plan = { mode: 'auto', all: '', per: {} };
+    if (!s || s.who !== uid || s.now !== TERM) return plan;
+    var ok = function (x) { return x === 'auto' || termHas(TERMS, x); };
+    if (TERM_MODES[s.mode]) {
+      plan.mode = s.mode;
+      plan.all = ok(s.all) ? s.all : '';
+      if (s.per && typeof s.per === 'object') Object.keys(s.per).forEach(function (c) { if (ok(s.per[c])) plan.per[c] = s.per[c]; });
+      if (plan.mode === 'final' && !termHas(TERMS, 'final')) plan.mode = 'auto';
+      return plan;
+    }
+    // saved by an older version: one term for everything
+    if (s.id === 'final' && termHas(TERMS, 'final')) plan.mode = 'final';
+    else if (s.id && s.id !== 'auto' && termHas(TERMS, s.id)) { plan.mode = 'adv'; plan.all = s.id; }
+    return plan;
+  }
+  /** The term a class shows under a choice (a term id or 'final'). */
+  function termFor(TERMS, TERM, plan, cid) {
+    var now = termHas(TERMS, TERM) ? TERM : ((TERMS && TERMS[0]) || {}).id || '';
+    if (!plan || plan.mode === 'auto') return now;
+    if (plan.mode === 'final') return termHas(TERMS, 'final') ? 'final' : now;
+    var x = (cid && plan.per[cid]) || plan.all || 'auto';
+    return x !== 'auto' && termHas(TERMS, x) ? x : now;
+  }
+  /** The terms whose work counts in one term (itself and the terms inside it, as { id: true }); null for the whole course. */
+  function termScope(TERMS, id) {
+    if (!id || id === 'final') return null;
+    var out = {}, walk = function (tid) { if (out[tid]) return; out[tid] = true; (TERMS || []).forEach(function (t) { if (t.id === tid) (t.kids || []).forEach(walk); }); };
+    walk(id);
+    return out;
+  }
+  /** Tidy a choice: Advanced with every class on the same thing is that thing (Automatic or Full course when it's one of those). */
+  function termTidy(plan, cids) {
+    if (plan.mode !== 'adv') return { mode: plan.mode, all: '', per: {} };
+    var per = {}, all = plan.all || 'auto';
+    Object.keys(plan.per).forEach(function (c) { if (plan.per[c] !== all) per[c] = plan.per[c]; });
+    var vals = (cids || []).map(function (c) { return per[c] || all; }), one = vals.length ? vals[0] : all;
+    if (vals.every(function (v) { return v === one; })) {
+      if (one === 'auto') return { mode: 'auto', all: '', per: {} };
+      if (one === 'final') return { mode: 'final', all: '', per: {} };
+      return { mode: 'adv', all: one, per: {} };
+    }
+    return { mode: 'adv', all: all, per: per };
+  }
+
+  var termPop = null, termMenu = null;
+  var TERM_CSS = '.fs-term-back{position:fixed;inset:0;z-index:96;display:grid;place-items:center;padding:16px;background:rgba(10,11,16,.48)}'
+    + '.fs-term-pop{position:relative;width:min(520px,100%);max-height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column;padding:20px 8px 8px;border-radius:16px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:0 16px 40px rgba(20,21,31,.22),0 0 0 1px var(--inner,#e4e5ea);transform-origin:center}'
     + '.fs-term-pop.in{animation:fsTermIn .18s cubic-bezier(.2,.8,.2,1) backwards}@keyframes fsTermIn{from{opacity:0;transform:translateY(-6px) scale(.96)}}'
-    + '.fs-term-pop h3{margin:0;padding:4px 8px 8px;font-size:13px;font-weight:800;color:var(--muted,#6b6d80)}'
-    + '.fs-term-pop [role=listbox]{display:grid;gap:2px;max-height:min(360px,60vh);overflow-y:auto;outline:none}'
-    + '.fs-term-pop [role=option]{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 8px;border-radius:10px;cursor:pointer}'
-    + '.fs-term-pop [role=option].on{background:var(--panel,#f1f2f6)}'
-    + '.fs-term-pop .ck{width:20px;height:20px;display:grid;place-items:center;color:var(--ink,#14151f);opacity:0}.fs-term-pop [aria-selected=true] .ck{opacity:1}'
-    + '.fs-term-pop .ck svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}'
-    + '.fs-term-pop .tx{display:grid;min-width:0}.fs-term-pop .tx b{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-    + '.fs-term-pop .tx small{font-size:12px;font-weight:700;color:var(--muted,#6b6d80)}.fs-term-pop .tx small em{font-style:normal;color:var(--accent,#e5484d)}'
-    + '.fs-term-pop .g{font-size:13px;font-weight:800;color:var(--ink-2,#44465a);white-space:nowrap}'
+    + '.fs-term-pop h3{margin:0;padding:0 52px 4px 12px;font-size:20px;font-weight:800;color:var(--ink,#14151f)}'
+    + '.fs-term-pop .sub{margin:0 12px 12px;font-size:13px;font-weight:700;color:var(--muted,#6b6d80)}'
+    + '.fs-term-rows{overflow-y:auto;padding:0 4px 4px}'
+    + '.fs-term-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:4px 8px;border-radius:12px}'
+    + '.fs-term-row+.fs-term-row{box-shadow:0 -1px 0 var(--inner,#e4e5ea)}'
+    + '.fs-term-row.all{grid-template-columns:minmax(0,1fr) auto;margin-bottom:8px;background:var(--panel,#f1f2f6);box-shadow:none}'
+    + '.fs-term-row .dot{width:12px;height:12px;border-radius:4px}'
+    + '.fs-term-row .tx{display:grid;min-width:0}.fs-term-row .tx b{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.fs-term-row .tx small{font-size:12px;font-weight:700;color:var(--muted,#6b6d80);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.fs-term-dd{display:inline-flex;align-items:center;gap:8px;min-width:168px;height:36px;padding:0 8px 0 12px;border:0;border-radius:10px;background:var(--panel,#f1f2f6);color:var(--ink,#14151f);font:inherit;font-size:13px;font-weight:800;cursor:pointer;justify-content:space-between}'
+    + '.fs-term-row.all .fs-term-dd{background:var(--field,#fff)}'
+    + '.fs-term-dd:hover{background:var(--inner,#e4e5ea)}.fs-term-dd:focus-visible,.fs-term-x:focus-visible,.fs-term-o:focus-visible{outline:2px solid var(--focus,#4f7fe0);outline-offset:2px}'
+    + '.fs-term-dd svg,.fs-term-o svg,.fs-term-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}'
+    + '.fs-term-m{position:fixed;z-index:97;min-width:220px;max-height:min(320px,60vh);overflow-y:auto;padding:4px;border-radius:12px;background:var(--field,#fff);color:var(--ink,#14151f);box-shadow:0 12px 32px rgba(20,21,31,.2),0 0 0 1px var(--inner,#e4e5ea)}'
+    + '.fs-term-o{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:8px;width:100%;min-height:40px;padding:4px 8px 4px 12px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer}'
+    + '.fs-term-o:hover,.fs-term-o:focus{background:var(--panel,#f1f2f6);outline:none}'
+    + '.fs-term-o .g{font-weight:700;color:var(--muted,#6b6d80);white-space:nowrap}.fs-term-o .ck{opacity:0}.fs-term-o[aria-selected=true] .ck{opacity:1}'
+    + '.fs-term-o small{display:block;font-size:12px;font-weight:700;color:var(--muted,#6b6d80)}.fs-term-o small em{font-style:normal;color:var(--accent,#e5484d)}'
+    + '.fs-term-x{position:absolute;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted,#6b6d80);cursor:pointer}'
+    + '.fs-term-x:hover{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}'
     + '.potato-mode .fs-term-pop.in{animation:none}@media (prefers-reduced-motion:reduce){.fs-term-pop.in{animation:none}}'
     + '[data-term-open]{cursor:pointer}'
-    + '.fs-term-chip{display:inline-flex;align-items:center;gap:8px}'
-    + '.fs-term-back{position:fixed;inset:0;z-index:96;display:grid;place-items:center;padding:16px;background:rgba(10,11,16,.48)}'
-    + '.fs-term-back .fs-term-pop{position:relative;width:min(420px,100%);padding:16px 8px 8px;transform-origin:center}'
-    + '.fs-term-back .fs-term-pop h3{padding:0 52px 4px 12px;font-size:20px;color:var(--ink,#14151f)}'
-    + '.fs-term-pop .sub{margin:0 12px 12px;font-size:13px;font-weight:700;color:var(--muted,#6b6d80)}'
-    + '.fs-term-x{position:absolute;top:12px;right:12px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted,#6b6d80);cursor:pointer}'
-    + '.fs-term-x:hover{background:var(--panel,#f1f2f6);color:var(--ink,#14151f)}.fs-term-x:focus-visible{outline:2px solid var(--focus,#4f7fe0);outline-offset:2px}'
-    + '.fs-term-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}';
+    + '.fs-term-chip{display:inline-flex;align-items:center;gap:8px}';
   function termCss() { if (document.getElementById('fsTermCss')) return; var st = document.createElement('style'); st.id = 'fsTermCss'; st.textContent = TERM_CSS; document.head.appendChild(st); }
   function termEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function termT(s) { return window.AvI18n ? window.AvI18n.t(s) : s; }
   function termOf(id) { var D = window.FSD; return ((D && D.TERMS) || []).filter(function (t) { return t.id === id; })[0] || null; }
   /** "Sep 1 – Oct 31", from a term's own dates (the days Schoology gives, so read as UTC days). */
   function termDates(t) {
@@ -1405,21 +1462,32 @@
     var loc = (window.AvI18n && window.AvI18n.locale) || 'en-US', f = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString(loc, { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
     return f(t.start) + ' – ' + f(t.end);
   }
-  /** Every class's average in one term (the classes graded in it), for the menu: [letter, percent] or null. */
+  /** One class's grade in one term, for the menus: "A- · 91.2%", or '' when it has none there. */
+  function termGrade(cid, id) {
+    var b = (window.FSD && window.FSD.raw && window.FSD.raw.bundle) || {};
+    var c = (b.COURSES || []).filter(function (x) { return x && String(x.id) === String(cid); })[0];
+    var t = c && c.terms && c.terms[id];
+    return t && !t.none && typeof t.pct === 'number' ? (t.grade || letterOf(t.pct)) + ' · ' + t.pct.toFixed(1) + '%' : '';
+  }
+  /** Every class's average in one term (the classes graded in it): "B+ · 88.4%", or ''. */
   function termAvg(id) {
     var b = (window.FSD && window.FSD.raw && window.FSD.raw.bundle) || {}, v = [];
     (b.COURSES || []).forEach(function (c) { var t = c && c.terms && c.terms[id]; if (t && !t.none && typeof t.pct === 'number') v.push(t.pct); });
-    if (!v.length) return null;
+    if (!v.length) return '';
     var a = v.reduce(function (x, y) { return x + y; }, 0) / v.length;
-    return [letterOf(a), a.toFixed(1) + '%'];
+    return letterOf(a) + ' · ' + a.toFixed(1) + '%';
   }
-  function termSet(id) {
+  function termCids() { var D = window.FSD; return ((D && D.CLASSES) || []).map(function (c) { return String(c.id); }); }
+  /** Save a choice ({ mode, all, per }) and redraw every page in that view. */
+  function termPlanSet(next) {
     var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
-    var auto = id === 'auto'; if (auto) id = termOf(D.TERM) ? D.TERM : D.TERMS[0].id;
-    if (!termOf(id) || (id === D.term && auto === !!D.termAuto)) return;
-    lset('averages_term', { who: (D.me && D.me.uid) || '', id: auto ? 'auto' : id, now: D.TERM, at: Date.now() });
-    if (window.AvPrefs) window.AvPrefs.changed('averages_term');   // the term picked goes to the student's other devices too
-    if (id === D.term) { D.termAuto = auto; try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ } return; }   // same term: only the setting changed
+    var plan = termTidy({ mode: TERM_MODES[next.mode] ? next.mode : 'auto', all: next.all || '', per: next.per || {} }, termCids());
+    var cur = D.termPlan || { mode: 'auto', all: '', per: {} };
+    if (JSON.stringify(plan) === JSON.stringify(termTidy(cur, termCids()))) return;
+    // id: what an older version of the app reads (one term for everything)
+    var legacy = plan.mode === 'auto' ? 'auto' : plan.mode === 'final' ? 'final' : plan.all && plan.all !== 'auto' ? plan.all : 'auto';
+    lset('averages_term', { who: (D.me && D.me.uid) || '', mode: plan.mode, all: plan.all, per: plan.per, id: legacy, now: D.TERM, at: Date.now() });
+    if (window.AvPrefs) window.AvPrefs.changed('averages_term');   // the choice goes to the student's other devices too
     var fresh = window.FSA.adapt(D.raw), was = {};
     var ids = function (l) { return (l || []).map(function (x) { return String(x.id); }); }, both = function (a, b) { b.forEach(function (x) { if (a.indexOf(x) < 0) a.push(x); }); return a; };
     (D.CLASSES || []).forEach(function (c) { was[c.id] = c.pct; });
@@ -1430,11 +1498,90 @@
     var root = document.documentElement; root.classList.add('fs-quiet');
     try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: ch })); } catch (e) { /* the page keeps what it showed */ }
     sideFresh(ch.classes, was);
-    try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: id } })); } catch (e) { /* fine */ }
+    try { window.dispatchEvent(new CustomEvent('fs:term', { detail: { term: D.term } })); } catch (e) { /* fine */ }
     requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { root.classList.remove('fs-quiet'); }, 50); }); });
+    if (termPop) termDraw();
+  }
+  /** The older one-term call: 'auto', 'final' or a term id for every class. */
+  function termSet(id) {
+    if (id === 'auto' || id === 'final') termPlanSet({ mode: id });
+    else termPlanSet({ mode: 'adv', all: id, per: {} });
+  }
+
+  // ---- the Advanced popup: every class with its own term, and a row that sets every class at once ----
+  var CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+  /** The choices in a class's menu (or the every-class menu when cid is ''). */
+  function termChoices(cid) {
+    var D = window.FSD, cT = termOf(D.TERM);
+    var out = [{ v: 'auto', t: termT('Automatic'), sub: cT ? termT('Now') + ': ' + cT.title : '', g: cid ? termGrade(cid, D.TERM) : '' }];
+    D.TERMS.forEach(function (t) {
+      if (t.id === 'final') out.push({ v: 'final', t: termT('Full course'), sub: '', g: cid ? termGrade(cid, 'final') : termAvg('final') });
+      else out.push({ v: t.id, t: t.title, sub: termDates(t), now: t.id === D.TERM, g: cid ? termGrade(cid, t.id) : termAvg(t.id) });
+    });
+    // the whole course last, as in the Settings menu
+    var f = out.filter(function (o) { return o.v === 'final'; });
+    return out.filter(function (o) { return o.v !== 'final'; }).concat(f);
+  }
+  function choiceLabel(v) { if (v === 'auto') return termT('Automatic'); if (v === 'final') return termT('Full course'); var t = termOf(v); return t ? t.title : termT('Automatic'); }
+  /** What a class is set to in the popup ('auto', 'final' or a term id); cid '' is the every-class row. */
+  function choiceOf(cid) {
+    var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
+    if (p.mode === 'auto') return 'auto';
+    if (p.mode === 'final') return 'final';
+    if (!cid) { var cids = termCids(), vals = cids.map(function (c) { return p.per[c] || p.all || 'auto'; }); return vals.every(function (v) { return v === vals[0]; }) ? (vals[0] || 'auto') : ''; }
+    return p.per[cid] || p.all || 'auto';
+  }
+  function choose(cid, v) {
+    var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
+    if (!cid) { termPlanSet({ mode: 'adv', all: v, per: {} }); return; }
+    var per = {}, cids = termCids(), base = p.mode === 'auto' ? 'auto' : p.mode === 'final' ? 'final' : (p.all || 'auto');
+    cids.forEach(function (c) { var cur = p.mode === 'adv' ? (p.per[c] || base) : base; if (cur !== base) per[c] = cur; });
+    per[cid] = v;
+    termPlanSet({ mode: 'adv', all: base, per: per });
+  }
+  function termDraw() {
+    var D = window.FSD; if (!termPop || !D) return;
+    var rows = termPop.el.querySelector('.fs-term-rows'), had = document.activeElement && document.activeElement.getAttribute('data-cid');
+    var dd = function (cid, label) { var v = choiceOf(cid); return '<button class="fs-term-dd" type="button" data-cid="' + termEsc(cid) + '" aria-haspopup="listbox" aria-expanded="false" aria-label="' + termEsc(label) + ': ' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '"><span>' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '</span>' + CHEV + '</button>'; };
+    rows.innerHTML = '<div class="fs-term-row all"><span class="tx"><b>' + termEsc(termT('Every class')) + '</b><small>' + termEsc(termT('Sets all of them at once')) + '</small></span>' + dd('', termT('Every class')) + '</div>'
+      + (D.CLASSES || []).map(function (c) {
+        var shown = termFor(D.TERMS, D.TERM, D.termPlan, String(c.id)), g = termGrade(c.id, shown);
+        return '<div class="fs-term-row"><span class="dot" style="background:' + termEsc(c.color || 'var(--muted,#6b6d80)') + '"></span><span class="tx"><b>' + termEsc(c.name) + '</b><small>' + termEsc(g || termT('No grade in this term yet')) + '</small></span>' + dd(String(c.id), c.name) + '</div>';
+      }).join('');
+    if (had != null) { var again = rows.querySelector('[data-cid="' + had + '"]'); if (again) again.focus({ preventScroll: true }); }
+  }
+  function menuClose(focus) { if (!termMenu) return; var m = termMenu; termMenu = null; m.el.remove(); if (m.b.isConnected) { m.b.setAttribute('aria-expanded', 'false'); if (focus) m.b.focus({ preventScroll: true }); } }
+  function menuOpen(b) {
+    if (termMenu) { var same = termMenu.b === b; menuClose(false); if (same) return; }
+    var cid = b.getAttribute('data-cid') || '', now = choiceOf(cid), list = termChoices(cid);
+    var m = document.createElement('div');
+    m.className = 'fs-term-m'; m.setAttribute('role', 'listbox');
+    m.innerHTML = list.map(function (o) {
+      return '<button class="fs-term-o" type="button" role="option" data-v="' + termEsc(o.v) + '" aria-selected="' + (o.v === now) + '" tabindex="-1"><span>' + termEsc(o.t)
+        + (o.sub || o.now ? '<small>' + termEsc(o.sub) + (o.now ? (o.sub ? ' · ' : '') + '<em>' + termEsc(termT('Now')) + '</em>' : '') + '</small>' : '') + '</span><span class="g">' + termEsc(o.g) + '</span><span class="ck">' + CK + '</span></button>';
+    }).join('');
+    document.body.appendChild(m);
+    termMenu = { el: m, b: b, cid: cid };
+    var r = b.getBoundingClientRect(), w = Math.max(r.width, 260), h = m.offsetHeight, below = innerHeight - r.bottom - 8 >= h + 6;
+    m.style.width = w + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    m.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+    (m.querySelector('[aria-selected="true"]') || m.querySelector('.fs-term-o')).focus({ preventScroll: true });
+    m.addEventListener('click', function (e) { var o = e.target.closest('.fs-term-o'); if (!o) return; var v = o.getAttribute('data-v'); menuClose(true); choose(cid, v); });
+    m.addEventListener('keydown', function (e) {
+      var os = [].slice.call(m.querySelectorAll('.fs-term-o')), i = os.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); os[(i + (e.key === 'ArrowDown' ? 1 : -1) + os.length) % os.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); os[e.key === 'Home' ? 0 : os.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); menuClose(true); }
+      else if (e.key === 'Tab') { e.preventDefault(); menuClose(true); }
+      else return;
+      e.stopPropagation();
+    });
   }
   function termClose(focus) {
-    if (!termPop) return; var p = termPop, el = p.el, pop = el.firstElementChild; termPop = null;
+    if (!termPop) return; menuClose(false);
+    var p = termPop, el = p.el, pop = el.firstElementChild; termPop = null;
     // closes the way the search popup does: the dimmed page fades while the panel lifts a little
     var calm = document.body.classList.contains('potato-mode') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (calm || !el.animate || !pop) el.remove();
@@ -1442,91 +1589,88 @@
       pop.animate([{ transform: 'none' }, { transform: 'translateY(-6px) scale(.98)' }], { duration: 160, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).onfinish = function () { el.remove(); }; }
     if (p.from) { p.from.setAttribute('aria-expanded', 'false'); if (focus && p.from.isConnected) p.from.focus({ preventScroll: true }); }
   }
-  /** The term picker: a popup in the middle of the screen (Settings' Schoology card and the Grades page's icon open it). */
+  /** The Advanced popup (Settings' Grading period menu and the Grades page's icon open it). */
   function termOpen(from) {
     var D = window.FSD; if (!D || !D.TERMS || !D.TERMS.length) return;
     if (termPop) termClose(false);
     termCss();
-    var cT = termOf(D.TERM), L = [{ id: 'auto', title: 'Automatic', auto: true }].concat(D.TERMS);
-    var cur = D.termAuto ? 0 : Math.max(0, L.map(function (t) { return t.id; }).indexOf(D.term));
-    var ck = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     var back = document.createElement('div');
     back.className = 'fs-term-back';
     back.innerHTML = '<div class="fs-term-pop' + (document.body.classList.contains('potato-mode') ? '' : ' in') + '" role="dialog" aria-modal="true" aria-labelledby="fsTermT">'
-      + '<h3 id="fsTermT">Grading term</h3><p class="sub">Grades, charts and assignment lists show this term. Automatic switches when a new term starts.</p>'
-      + '<button class="fs-term-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
-      + '<div role="listbox" tabindex="0" aria-labelledby="fsTermT">' + L.map(function (t, i) {
-        if (t.auto) return '<div role="option" id="fsTermO0" data-term="auto" aria-selected="' + !!D.termAuto + '"><span class="ck">' + ck + '</span><span class="tx"><b>Automatic</b><small>Follows the current term' + (cT ? ' · ' + termEsc(cT.title) : '') + '</small></span><span class="g"></span></div>';
-        var d = termDates(t), g = termAvg(t.id), now = t.id === D.TERM;
-        return '<div role="option" id="fsTermO' + i + '" data-term="' + termEsc(t.id) + '" aria-selected="' + (!D.termAuto && t.id === D.term) + '"><span class="ck">' + ck + '</span><span class="tx"><b>' + termEsc(t.title) + '</b>'
-          + (d || now ? '<small>' + termEsc(d) + (now ? (d ? ' · ' : '') + '<em>Now</em>' : '') + '</small>' : '') + '</span>' + (g ? '<span class="g">' + g[0] + ' · ' + g[1] + '</span>' : '<span class="g"></span>') + '</div>';
-      }).join('') + '</div></div>';
+      + '<h3 id="fsTermT">' + termEsc(termT('Grading periods')) + '</h3><p class="sub">' + termEsc(termT('Pick which grading period each class shows. Automatic follows the current one, and every class goes back to Automatic when a new one starts.')) + '</p>'
+      + '<button class="fs-term-x" type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+      + '<div class="fs-term-rows"></div></div>';
     document.body.appendChild(back);
-    var list = back.querySelector('[role=listbox]');
-    termPop = { el: back, from: from || null, i: cur };
+    termPop = { el: back, from: from || null };
     if (from) from.setAttribute('aria-expanded', 'true');
-    var opts = list.querySelectorAll('[role=option]');
-    // the highlight shows only under the mouse or after an arrow key (show); the keyboard position is kept either way
-    var move = function (i, show) { termPop.i = (i + L.length) % L.length; [].forEach.call(opts, function (o, k) { o.classList.toggle('on', !!show && k === termPop.i); }); list.setAttribute('aria-activedescendant', 'fsTermO' + termPop.i); if (show) opts[termPop.i].scrollIntoView({ block: 'nearest' }); };
-    var pick = function () { var id = L[termPop.i].id; termClose(true); termSet(id); };
-    move(cur, false); list.focus({ preventScroll: true });
+    termDraw();
+    var first = back.querySelector('.fs-term-dd'); if (first) first.focus({ preventScroll: true });
     back.querySelector('.fs-term-x').addEventListener('click', function () { termClose(true); });
+    back.addEventListener('click', function (e) { var b = e.target.closest('.fs-term-dd'); if (b) menuOpen(b); });
     back.addEventListener('keydown', function (e) {
-      var k = e.key, x = back.querySelector('.fs-term-x');
-      if (k === 'Escape') { e.preventDefault(); termClose(true); }
-      else if (k === 'Tab') { e.preventDefault(); (document.activeElement === x ? list : x).focus(); }   // focus stays in the popup
-      else if (e.target !== list) return;
-      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); move(termPop.i + (k === 'ArrowDown' ? 1 : -1), true); }
-      else if (k === 'Home' || k === 'End') { e.preventDefault(); move(k === 'Home' ? 0 : L.length - 1, true); }
-      else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(); }
-      else return;
-      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); termClose(true); return; }
+      if (e.key !== 'Tab') return;
+      // focus stays in the popup
+      var f = [].slice.call(back.querySelectorAll('.fs-term-x,.fs-term-dd')), i = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
     });
-    list.addEventListener('mousemove', function (e) { var o = e.target.closest('[role=option]'); if (o && termPop && (!o.classList.contains('on'))) move(+o.id.slice(7), true); });
-    list.addEventListener('mouseleave', function () { [].forEach.call(opts, function (o) { o.classList.remove('on'); }); });   // off the options: nothing highlighted
-    list.addEventListener('click', function (e) { var o = e.target.closest('[role=option]'); if (!o) return; move(+o.id.slice(7)); pick(); });
+    back.querySelector('.fs-term-rows').addEventListener('scroll', function () { menuClose(false); }, { passive: true });
   }
-  // a click on the dimmed page around the popup closes it
-  document.addEventListener('pointerdown', function (e) { if (termPop && e.target === termPop.el) termClose(false); });
-  // anything marked data-term-open opens the picker (Settings' Schoology card, the Grades page's icon)
+  // a click on the dimmed page around the popup closes it; a click outside a menu closes the menu
+  document.addEventListener('pointerdown', function (e) {
+    if (termMenu && !termMenu.el.contains(e.target) && e.target !== termMenu.b && !termMenu.b.contains(e.target)) menuClose(false);
+    if (termPop && e.target === termPop.el) termClose(false);
+  });
+  window.addEventListener('resize', function () { menuClose(false); });
+  // anything marked data-term-open opens the Advanced popup (the Grades page's icon)
   document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || !window.FSD || !window.FSD.term) return; e.preventDefault(); e.stopPropagation(); termOpen(t); }, true);
   document.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-term-open]'); if (!t || t.tagName === 'BUTTON' || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); termOpen(t); });
 
   var FSX = window.FSX = {
     API: API,
     turninTimes: turninTimes,
-    /** The grading term menu: term.on() when there's more than one; title() is the shown term's name ('' with one). */
+    /**
+     * Grading terms: term.on() when there's more than one. Each class shows its own term (term.forClass); the pages'
+     * header chip shows the one every class is in, or "Custom" when they differ.
+     */
     term: {
       on: function () { return !!(window.FSD && window.FSD.term); },
+      /** The term every class shows ('final' for the whole course), or 'mixed' when classes differ. */
       id: function () { return (window.FSD && window.FSD.term) || ''; },
-      title: function (id) { var t = termOf(id || (window.FSD && window.FSD.term)); return t ? t.title : ''; },
+      /** The term one class shows. */
+      forClass: function (cid) { var D = window.FSD; return D && D.TERMS && D.TERMS.length ? termFor(D.TERMS, D.TERM, D.termPlan, String(cid)) : ''; },
+      title: function (id) { var D = window.FSD, x = id || (D && D.term); if (x === 'mixed') return termT('Custom'); var t = termOf(x); return t ? (t.id === 'final' ? termT('Full course') : t.title) : ''; },
       now: function () { var D = window.FSD; return !!(D && D.term && D.term === D.TERM); },
       dates: function (id) { return termDates(termOf(id || (window.FSD && window.FSD.term))); },
+      /** 'auto', 'final' or 'adv' (Advanced: picked per class). */
+      mode: function () { var D = window.FSD; return (D && D.termPlan && D.termPlan.mode) || 'auto'; },
+      /** Change the choice: set('auto' | 'final' | a term id for every class), or plan({ mode, all, per }). */
       set: termSet,
+      plan: termPlanSet,
       open: termOpen,
-      /** The shown term's name as a page header item (text only; the term is picked in Settings or from the Grades icon). */
-      chip: function (icon, lead) {
-        termCss(); var t = termEsc(FSX.term.title());
+      /** The shown term's name as a page header item (text only); cid: one class's term instead. */
+      chip: function (icon, lead, cid) {
+        termCss(); var t = termEsc(FSX.term.title(cid ? FSX.term.forClass(cid) : ''));
         return '<span class="fs-term-chip" aria-label="Grading term: ' + t + '">' + (icon || '') + '<span class="t">' + (lead || '') + t + '</span></span>';
       },
-      /** Whether the term follows the current one (Automatic) rather than one that was picked. */
-      auto: function () { var D = window.FSD; return !D || D.termAuto !== false; },
+      /** Whether every class follows the current term (Automatic) rather than a picked one. */
+      auto: function () { return FSX.term.mode() === 'auto'; },
       /** A term's name by id ("p123"): from the term list, else as the grades name it (a school with one term). */
       name: function (gp) { var D = window.FSD, t = termOf(gp); return t ? t.title : (D && D.PERIOD_NAMES && D.PERIOD_NAMES[gp]) || ''; },
       /** An assignment's term id, by class and assignment id ('' when Schoology didn't say). */
       of: function (c, id) { var D = window.FSD; return (D && D.gpOf && D.gpOf[c + ':' + id]) || ''; },
       /**
-       * Whether a class's assignment belongs in lists while a term is picked: its term is the picked one (or inside it),
-       * it has no term, the whole course is picked, or it's missing (overdue work from another term never hides).
+       * Whether a class's assignment belongs in lists: its term is the one the class shows (or inside it), it has no
+       * term, the class shows the whole course, or it's missing (overdue work from another term never hides).
        */
       has: function (c, id, missing) {
         var D = window.FSD; if (!D || !D.term || missing) return true;
-        var gp = FSX.term.of(c, id); if (!gp || D.term === 'final') return true;
-        // the picked term and the terms inside it (a semester's quarters)
-        var scope = {}, walk = function (tid) { if (scope[tid]) return; scope[tid] = true; (D.TERMS || []).forEach(function (t) { if (t.id === tid) (t.kids || []).forEach(walk); }); };
-        walk(D.term);
-        return !!scope[gp];
+        var gp = FSX.term.of(c, id); if (!gp) return true;
+        var scope = termScope(D.TERMS, FSX.term.forClass(c));
+        return !scope || !!scope[gp];
       },
+      /** For the page adapter (FSA.adapt): the saved choice, each class's term, and which terms count in one. */
+      _planOf: termPlanOf, _for: termFor, _scope: termScope,
     },
     glow: glow,
     pop: pop,
@@ -2357,46 +2501,44 @@
     return out;
   }
   // ---------- grading terms (the bundle's TERMS and TERM, from the API's src/terms.ts) ----------
-  // With more than one term, the pages show one at a time: the one picked from the term menu (FSX.term), kept until
-  // a new term starts, else the current one. Notifications keep every term's grades.
-  // Automatic (nothing picked, or "auto" picked) follows the current term.
-  function termPick(TERMS, TERM, uid) {
-    var s = window.FSX.lget('averages_term'), has = function (id) { return TERMS.some(function (t) { return t.id === id; }); };
-    if (s && s.who === uid && s.now === TERM && has(s.id)) return s.id;
-    return has(TERM) ? TERM : TERMS[0].id;
-  }
-  function termIsAuto(TERMS, TERM, uid) { var s = window.FSX.lget('averages_term'); return !(s && s.who === uid && s.now === TERM && TERMS.some(function (t) { return t.id === s.id; })); }
-  /** The terms whose work counts in this one (itself and the terms inside it), as { id: true }; null for the whole course. */
-  function termScope(TERMS, id) {
-    if (id === 'final') return null;
-    var out = {}, walk = function (tid) { if (out[tid]) return; out[tid] = true; TERMS.forEach(function (t) { if (t.id === tid) arr(t.kids).forEach(walk); }); };
-    walk(id);
-    return out;
-  }
-  /** The bundle as one term sees it: each class's grade, chart and gradebook, and the recent grades, in that term. */
-  function termView(b, id, TERMS) {
-    var scope = termScope(TERMS, id), ok = function (x) { return !scope || !x || !x.gp || !!scope[x.gp]; };
+  // With more than one term, each class shows one: the saved choice (FSX.term: Automatic, Full course, or Advanced,
+  // picked per class), kept until a new term starts. Notifications keep every term's grades.
+  /** The bundle as the choice sees it: each class's grade, chart and gradebook, and the recent grades, in its own term. */
+  function termView(b, plan, TERMS, TERM) {
+    var T = window.FSX.term, scopes = {};
+    var idOf = function (cid) { return T._for(TERMS, TERM, plan, String(cid)); };
+    var scopeOf = function (cid) { var id = idOf(cid); if (!(id in scopes)) scopes[id] = T._scope(TERMS, id); return scopes[id]; };
+    var ok = function (cid) { var sc = scopeOf(cid); return function (x) { return !sc || !x || !x.gp || !!sc[x.gp]; }; };
     var H = {}, G = {}, hist = obj(b.HISTORY), gb = obj(b.GRADEBOOK);
     var COURSES = arr(b.COURSES).map(function (c) {
-      var t = c && c.terms && c.terms[id];
+      var t = c && c.terms && c.terms[idOf(c.id)];
       if (!t) return c;
       if (t.history) H[String(c.id)] = t.history;
       return Object.assign({}, c, { grade: t.grade, pct: t.pct, predicted: t.predicted, predictedPct: t.predictedPct, trend: t.trend, odds: t.odds });   // odds: the term that's on now only
     });
     Object.keys(hist).forEach(function (k) { if (!H[k]) H[k] = hist[k]; });
     Object.keys(gb).forEach(function (k) {
-      var g = gb[k];
-      G[k] = g && Array.isArray(g.categories) ? Object.assign({}, g, { categories: g.categories.map(function (cat) { return Object.assign({}, cat, { assignments: arr(cat && cat.assignments).filter(ok) }); }) }) : g;
+      var g = gb[k], keep = ok(k);
+      G[k] = g && Array.isArray(g.categories) ? Object.assign({}, g, { categories: g.categories.map(function (cat) { return Object.assign({}, cat, { assignments: arr(cat && cat.assignments).filter(keep) }); }) }) : g;
     });
-    return Object.assign({}, b, { COURSES: COURSES, HISTORY: H, GRADEBOOK: G, RECENT_GRADES: arr(b.RECENT_GRADES).filter(ok) });
+    var RECENT = arr(b.RECENT_GRADES).filter(function (x) { return ok(x && x.courseId)(x); });
+    return Object.assign({}, b, { COURSES: COURSES, HISTORY: H, GRADEBOOK: G, RECENT_GRADES: RECENT });
+  }
+  /** The term every class shows, or 'mixed' when they differ (classes without term grades don't count). */
+  function termShown(b, plan, TERMS, TERM) {
+    var T = window.FSX.term, ids = arr(b.COURSES).filter(function (c) { return c && c.terms; }).map(function (c) { return T._for(TERMS, TERM, plan, String(c.id)); });
+    if (!ids.length) return T._for(TERMS, TERM, plan, '');
+    return ids.every(function (x) { return x === ids[0]; }) ? ids[0] : 'mixed';
   }
   function adapt(raw) {
     var now = Date.now();
     if (window.AvI18n) window.AvI18n.harvest(raw);   // Advanced translation: the school's words on these pages
     var bAll = obj(raw.bundle), people = obj(raw.people), me = raw.me || {};
-    var TERMS = arr(bAll.TERMS).filter(function (t) { return t && t.id; }), TERM = String(bAll.TERM || ''), term = TERMS.length > 1 ? termPick(TERMS, TERM, me.uid) : '';
-    if (!term) TERMS = [];
-    var b = term ? termView(bAll, term, TERMS) : bAll;
+    var TERMS = arr(bAll.TERMS).filter(function (t) { return t && t.id; }), TERM = String(bAll.TERM || '');
+    if (TERMS.length < 2) TERMS = [];
+    var plan = TERMS.length ? window.FSX.term._planOf(TERMS, TERM, me.uid) : { mode: 'auto', all: '', per: {} };
+    var term = TERMS.length ? termShown(bAll, plan, TERMS, TERM) : '';
+    var b = term ? termView(bAll, plan, TERMS, TERM) : bAll;
     var courses = arr(b.COURSES), history = obj(b.HISTORY), gradebook = obj(b.GRADEBOOK);
     var gbAll = obj(bAll.GRADEBOOK);   // the work itself (graded or not, missing, due): every term's, whichever term is shown
     var ct = obj(people.courseTeachers), T = obj(people.TEACHERS);
@@ -2625,7 +2767,7 @@
       gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
       people: people, NT: NT, NT_SEEN_IDS: NT_SEEN_IDS, generatedAt: b.generatedAt || '',
       oddsPlus: bAll.ODDS === 'plus',   // grade odds held back: they come with Averages Plus
-      TERMS: TERMS, TERM: TERM, term: term, termAuto: TERMS.length > 1 ? termIsAuto(TERMS, TERM, me.uid) : true,
+      TERMS: TERMS, TERM: TERM, term: term, termPlan: plan, termAuto: plan.mode === 'auto',
       fmt: { dayLabel: dayLabel, shortDate: shortDate, timeOf: timeOf, initials: initials, pts: pts, agoMin: agoMin, subject: subject, startOfDay: startOfDay },
     };
   }

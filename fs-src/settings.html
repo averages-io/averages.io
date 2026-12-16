@@ -4854,16 +4854,31 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const sec = (h, inner) => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}${inner}</section>`;
   const grp = (h, inner, fine = '') => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}<div class="sg-grp">${inner}</div>${fine ? `<p class="sg-fine">${fine}</p>` : ''}</section>`;
   const chip = (t, cls = '') => `<span class="sg-chip${cls}">${t}</span>`;
-  // the grading term the pages show (FSX.term): its name and dates, and Change opens the picker when there's more than one
+  // the grading period each class shows (FSX.term). With more than one: a menu (Automatic, Full course, Advanced),
+  // and Advanced opens the popup where each class gets its own. With one, just its name.
+  const TERM_DD = () => [['auto', 'Automatic'], ...((FSD.TERMS || []).some(t => t.id === 'final') ? [['final', 'Full course']] : []), ['adv', 'Advanced…']];
   const termText = () => {
-    if (FSX.term.on()) { const d = FSX.term.dates(); return (FSX.term.auto() ? 'Automatic · ' : '') + FSX.term.title() + (d ? ' · ' + d.replace(' – ', ' to ') : ''); }
+    if (FSX.term.on()) {
+      const m = FSX.term.mode(), id = FSX.term.id(), d = FSX.term.dates();
+      if (m === 'final') return 'Every class shows the whole course.';
+      if (id === 'mixed') return 'Each class shows the grading period picked for it.';
+      return (m === 'adv' ? `${FSX.term.title()} for every class` : `Now: ${FSX.term.title()}`) + (d ? ' · ' + d.replace(' – ', ' to ') : '');
+    }
     const names = [...new Set(Object.values(FSD.PERIOD_NAMES || {}))];
     return names.length === 1 ? names[0] : '';
   };
-  const termRow = () => { const t = termText(); return t ? `<div class="sg-row" data-set="term">${tx('Grading period', esc(t))}${FSX.term.on() ? btn('term', 'Change', ' data-term-open aria-haspopup="dialog" aria-expanded="false"') : ''}</div>` : ''; };
+  const termLabel = () => (TERM_DD().find(x => x[0] === FSX.term.mode()) || TERM_DD()[0])[1].replace('…', '');
+  const termRow = () => {
+    const t = termText(); if (!t) return '';
+    return `<div class="sg-row" data-set="term">${tx('Grading period', esc(t))}${FSX.term.on() ? `<button class="btn sg-ddb" data-act="startdd" data-dd="term" aria-haspopup="listbox" aria-expanded="false"><span>${termLabel()}</span>${ico('chev-d', 'i chev')}</button>` : ''}</div>`;
+  };
   // the browser says it can install (or just did): the row appears or goes away
   addEventListener('avi:change', () => { try { if (SGV.q) sgNav(); if (SG.sec === 'about' && !SGV.aiModel && $('sgPane')) sgPane(); } catch (_) {} });   // search results list it only while it's offered
-  addEventListener('fs:term', () => { const sm = document.querySelector('[data-set="term"] .tx small'); if (sm) sm.textContent = termText(); });
+  addEventListener('fs:term', () => {
+    const row = document.querySelector('[data-set="term"]'); if (!row) return;
+    const sm = row.querySelector('.tx small'), lb = row.querySelector('.sg-ddb span');
+    if (sm) sm.textContent = termText(); if (lb) lb.textContent = termLabel();
+  });
   const plusChip = () => `<span class="sg-chip plus">${ico('star')}Plus</span>`;
   const btn = (act, t, extra = '', cls = '') => `<button class="btn${cls}" data-act="${act}"${extra}>${t}</button>`;
   const accentOf = k => ACCENTS.find(a => a[0] === k) || ACCENTS[0];
@@ -6247,10 +6262,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function ddOpen(b) {
     if (dd) { ddClose(true); return; }
     // the same menu for Open to and the Appearance choices
-    const pk = PICKS[b.dataset.dd] ? b.dataset.dd : '', list = pk ? PICKS[pk].list.map(([v, t]) => [v, t, '']) : STARTS, now = pk ? pickNow(pk) : startNow();
-    document.body.insertAdjacentHTML('beforeend', `<div class="sg-ddm" role="listbox" aria-label="${pk ? PICKS[pk].t : 'Start page'}">${list.map(([v, t, ic]) => `<button class="sg-ddo" role="option" data-v="${v}" aria-selected="${now === v}" tabindex="-1">${ic ? ico(ic) : ''}<span>${t}</span>${ico('ok', 'i ck')}</button>`).join('')}</div>`);
+    const tk = b.dataset.dd === 'term';
+    const pk = PICKS[b.dataset.dd] ? b.dataset.dd : '', list = tk ? TERM_DD().map(([v, t]) => [v, t, '']) : pk ? PICKS[pk].list.map(([v, t]) => [v, t, '']) : STARTS, now = tk ? FSX.term.mode() : pk ? pickNow(pk) : startNow();
+    document.body.insertAdjacentHTML('beforeend', `<div class="sg-ddm" role="listbox" aria-label="${tk ? 'Grading period' : pk ? PICKS[pk].t : 'Start page'}">${list.map(([v, t, ic]) => `<button class="sg-ddo" role="option" data-v="${v}" aria-selected="${now === v}" tabindex="-1">${ic ? ico(ic) : ''}<span>${t}</span>${ico('ok', 'i ck')}</button>`).join('')}</div>`);
     const m = document.body.lastElementChild;
-    dd = { m, b, pk }; const below = ddPlace();
+    dd = { m, b, pk, tk }; const below = ddPlace();
     // grows out of the button's corner, like a menu unfolding from it (not sliding in from nowhere)
     m.style.transformOrigin = `right ${below ? 'top' : 'bottom'}`;
     if (!calm() && m.animate) m.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'cubic-bezier(.2, .9, .3, 1)' });
@@ -6276,8 +6292,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('resize', () => { if (dd) ddPlace(); });
   function ddClose(refocus) { if (!dd) return; const { m, b } = dd; dd = null; m.remove(); if (b.isConnected) { b.setAttribute('aria-expanded', 'false'); if (refocus) b.focus({ preventScroll: true }); } }
   function ddPick(v) {
-    const pk = dd && dd.pk;
+    const pk = dd && dd.pk, tk = dd && dd.tk, from = dd && dd.b;
     ddClose(true);
+    // Grading period: Advanced opens the per-class popup; the others apply to every class
+    if (tk) { if (v === 'adv') FSX.term.open(from); else if (v !== FSX.term.mode()) { FSX.term.set(v); toast(v === 'final' ? 'Every class now shows the whole course.' : 'Every class now shows the current grading period.'); } return; }
     if (pk) { const P = PICKS[pk]; if (pickNow(pk) === v) return; optSet(P.k, v === P.list[0][0] ? null : v); sgPane(); toast(P.done(v)); return; }
     if (startNow() === v) return;
     optSet('openTo', v === 'home' ? null : v); sgPane(); toast(`Averages opens to ${startOf(v)[1]} next time.`);
