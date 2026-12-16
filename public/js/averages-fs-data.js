@@ -1597,12 +1597,11 @@
   }
   function choose(cid, v) {
     var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
-    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved(termT('Every class') + ': ' + choiceLabel(v)); return; }
+    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved(termT('Grading period updated.')); return; }
     var per = {}, cids = termCids(), base = p.mode === 'auto' ? 'auto' : p.mode === 'final' ? 'final' : (p.all || 'auto');
     cids.forEach(function (c) { var cur = p.mode === 'adv' ? (p.per[c] || base) : base; if (cur !== base) per[c] = cur; });
     per[cid] = v;
-    var c = ((window.FSD && window.FSD.CLASSES) || []).filter(function (x) { return String(x.id) === String(cid); })[0];
-    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved((c ? c.name : termT('Class')) + ': ' + choiceLabel(v));
+    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved(termT('Grading period updated.'));
   }
   function termDraw() {
     var D = window.FSD; if (!termPop || !D) return;
