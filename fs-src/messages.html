@@ -3090,6 +3090,7 @@
   .ms-av.t { background: var(--c); color: #ffffff; }
   .ms-av .badge { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 7px; box-shadow: 0 0 0 2px var(--panel); }
   .ms-av .badge svg { width: 14px; height: 14px; }
+  .ms-av .badge.many { background: var(--field); color: var(--ink); font-weight: 800; font-size: 11px; line-height: 1; }   /* how many classes, for a teacher with more than one */
   .ms-th[aria-current="true"] .ms-av .badge { box-shadow: 0 0 0 2px var(--field); }
   .ms-av.grp { background: none; }
   .ms-av.grp > span { position: absolute; width: 27px; height: 27px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; line-height: 1; font-weight: 900; background: hsl(var(--h) 60% 88%); color: hsl(var(--h) 60% 24%); box-shadow: 0 0 0 2px var(--panel); }
@@ -4376,8 +4377,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const hue = s => window.AveragesAvatar ? window.AveragesAvatar.hue(s) : [...String(s || '')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360;
   const ini = n => !n || n === 'Someone in Schoology' ? '?' : n.replace(/^((Dr|Mr|Ms|Mrs|Mx|Sra|Sr|Srta|Prof)\.?|Coach)\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();   // nobody's name: a "?"
   const PEOPLE = {};
-  ((FSD.people && FSD.people.CONTACTS) || []).forEach(x => { const c = (x.courses || []).find(id => C[id]); if (!c) return;
-    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c, room: '', email: x.email || '', photo: FSX.facultyPhoto(x.photo) }; });
+  ((FSD.people && FSD.people.CONTACTS) || []).forEach(x => { const cs = (x.courses || []).filter(id => C[id]), c = cs[0]; if (!c) return;
+    PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c, cs, room: '', email: x.email || '', photo: FSX.facultyPhoto(x.photo) }; });
+  // a teacher can have several of your classes: all of them (tCls), "3 Courses" in place of one class's name (tName),
+  // and a count in the avatar's corner in place of one class's emoji (tBadge)
+  const tCls = p => (p.cs && p.cs.length ? p.cs : [p.c]).map(id => C[id]).filter(Boolean);
+  const tName = p => { const cs = tCls(p); return cs.length > 1 ? `${cs.length} Courses` : cs[0].name; };
+  const tSub = p => tCls(p).length > 1 ? `Teacher · ${tCls(p).length} Courses` : `${C[p.c].name} teacher`;
+  const tBadge = p => tCls(p).length > 1 ? `<span class="badge many" aria-hidden="true">${tCls(p).length}</span>` : badge(C[p.c]);
   Object.entries(FSD.classmates || {}).forEach(([cid, list]) => { if (!C[cid]) return; (list || []).forEach(m => { const id = String(m.id || ''); if (!id || (PEOPLE[id] && PEOPLE[id].role === 'Teacher') || id === String((FSD.me || {}).uid || '')) return;
     if (PEOPLE[id]) { if (!PEOPLE[id].cls.includes(cid)) PEOPLE[id].cls.push(cid); return; } PEOPLE[id] = { id, name: m.name || 'Classmate', role: 'Student', cls: [cid], photo: m.photo || '' }; }); });
   const MSG = (FSD.raw.messages && Array.isArray(FSD.raw.messages.CONVERSATIONS)) ? FSD.raw.messages : { CONVERSATIONS: [], PEOPLE: {}, me: '' };
@@ -4441,7 +4448,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const others = t => t.with.map(P);
   const nick = p => p.role === 'Teacher' ? p.name : p.name.split(' ')[0]; // "Ms. Lin", not "Ms."
   const title = t => t.group || (t.with.length > 1 ? t.with.map(id => nick(P(id))).join(', ') : P(t.with[0]).name);
-  const subOf = t => t.with.length === 1 && P(t.with[0]).role === 'Teacher' ? C[P(t.with[0]).c].name : t.with.length === 1 ? 'Schoology' : t.group ? `${t.count} people` : `${t.with.length + 1} people`;
+  const subOf = t => t.with.length === 1 && P(t.with[0]).role === 'Teacher' ? tName(P(t.with[0])) : t.with.length === 1 ? 'Schoology' : t.group ? `${t.count} people` : `${t.with.length + 1} people`;
   // a teacher's square is their own color (the same one in every class), with the class's badge on its corner
   const tcol = p => window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : C[p.c].color;
   // a real photo's address goes on the element itself (the .ph-<id> rules above are the sample people's)
@@ -4450,7 +4457,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!p) return '';
     if (p.id === 'me') return `<span class="ms-av me${cls}" aria-hidden="true"></span>`;
     // a faculty photo (Settings > Privacy > Faculty photos) fills the square, cropped to fit; the class badge stays
-    if (p.role === 'Teacher') { const c = C[p.c]; return p.photo ? `<span class="ms-av t ph${cls}"${phStyle(p)} aria-hidden="true">${badge(c)}</span>` : `<span class="ms-av t${cls}" style="--c:${tcol(p)}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    if (p.role === 'Teacher') return p.photo ? `<span class="ms-av t ph${cls}"${phStyle(p)} aria-hidden="true">${tBadge(p)}</span>` : `<span class="ms-av t${cls}" style="--c:${tcol(p)}" aria-hidden="true">${esc(ini(p.name))}${tBadge(p)}</span>`;
     return p.photo ? `<span class="ms-av ph ph-${p.id}${cls}"${phStyle(p)} aria-hidden="true"></span>` : `<span class="ms-av${cls}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
   function tav(t) {
@@ -4625,11 +4632,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const byNew = (a, b) => b.m.when - a.m.when; files.sort(byNew); links.sort(byNew);
     // people: who matches, or with nothing typed, who you've talked to most recently
     const recent = []; TH.slice().sort((a, b) => last(b).when - last(a).when).forEach(t => t.with.forEach(id => { if (!recent.includes(id)) recent.push(id); }));
-    const people = q ? Object.values(PEOPLE).filter(p => has(p.name + ' ' + (p.role === 'Teacher' ? C[p.c].name : p.cls.map(id => C[id].name).join(' ')))).sort((a, b) => (recent.indexOf(a.id) + 1 || 99) - (recent.indexOf(b.id) + 1 || 99)) : recent.map(P);
+    const people = q ? Object.values(PEOPLE).filter(p => has(p.name + ' ' + (p.role === 'Teacher' ? tCls(p).map(c => c.name).join(' ') : p.cls.map(id => C[id].name).join(' ')))).sort((a, b) => (recent.indexOf(a.id) + 1 || 99) - (recent.indexOf(b.id) + 1 || 99)) : recent.map(P);
     const msgs = TH.filter(t => !q || textOf(t).includes(q)).sort(sortT);
     return { msgs, people, files, links };
   }
-  const personSub = p => p.role === 'Teacher' ? `${C[p.c].name} teacher` : 'From Schoology';
+  const personSub = p => p.role === 'Teacher' ? tSub(p) : 'From Schoology';
   const shortName = p => p.role === 'Teacher' ? p.name : p.name.split(' ')[0];
   const fileRow = x => `<div class="ms-th ms-sr" role="listitem button" tabindex="0" data-msjump="${x.t.id}|${x.m.id}" aria-label="${esc(x.name)}, from ${esc(whoOf(x.m))}"><span class="ms-ft avfi-host">${window.AveragesFileIcons ? AveragesFileIcons.html(x.name, { size: 30 }) : ico('doc')}</span><span class="tx"><span class="row1"><b>${markQ(x.name)}</b><time>${ago(x.m.when)}</time></span><span class="pre">${esc(whoOf(x.m))} · ${markQ(x.t.subject)}</span></span></div>`;
   const linkRow = x => `<div class="ms-th ms-sr" role="listitem button" tabindex="0" data-msjump="${x.t.id}|${x.m.id}" aria-label="${esc(prettyUrl(x.url))}, from ${esc(whoOf(x.m))}"><span class="ms-ft lk">${ico('link')}</span><span class="tx"><span class="row1"><b>${markQ(prettyUrl(x.url))}</b><time>${ago(x.m.when)}</time></span><span class="pre">${esc(whoOf(x.m))} · ${markQ(x.t.subject)}</span></span></div>`;
@@ -5142,9 +5149,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function findShow() {
     const c = MS.compose, q = (c.q || '').trim().toLowerCase(), box = $('msTo'); findHide();
     if (!q) return; // nobody's suggested until you type a letter
-    const pool = Object.values(PEOPLE).filter(p => !c.to.includes(p.id) && (!q || (p.name + ' ' + (p.role === 'Teacher' ? C[p.c].name : p.cls.map(id => C[id].name).join(' '))).toLowerCase().includes(q)));
+    const pool = Object.values(PEOPLE).filter(p => !c.to.includes(p.id) && (!q || (p.name + ' ' + (p.role === 'Teacher' ? tCls(p).map(c => c.name).join(' ') : p.cls.map(id => C[id].name).join(' '))).toLowerCase().includes(q)));
     const t = pool.filter(p => p.role === 'Teacher'), s = pool.filter(p => p.role !== 'Teacher');
-    const opt = (p, i) => `<button class="ms-opt${i === 0 ? ' on' : ''}" role="option" data-msto="${p.id}">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? esc(C[p.c].name) + ' teacher' : 'In ' + esc(p.cls.map(id => C[id].name).join(' and '))}</small></span></button>`;
+    const opt = (p, i) => `<button class="ms-opt${i === 0 ? ' on' : ''}" role="option" data-msto="${p.id}">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? esc(tSub(p)) : 'In ' + esc(p.cls.map(id => C[id].name).join(' and '))}</small></span></button>`;
     let k = 0; const html = (t.length ? `<div class="ms-lbl lbl">Teachers</div>` + t.map(p => opt(p, k++)).join('') : '') + (s.length ? `<div class="ms-lbl lbl">Classmates</div>` + s.map(p => opt(p, k++)).join('') : '');
     box.insertAdjacentHTML('beforeend', `<div class="ms-find" id="msFindList" role="listbox" aria-label="People">${html || `<p class="ms-none" style="padding:12px">Nobody named "${esc(c.q)}" in your classes.</p>`}</div>`);
     $('msToIn').setAttribute('aria-expanded', 'true');
@@ -5262,20 +5269,21 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let card = null;
   function cardClose(focus) { if (!card) return; const { el, from } = card; card = null; el.remove(); if (focus && from && from.isConnected) from.focus({ preventScroll: true }); }
   // one person: a teacher's class, room and email; a classmate's classes together
+  const clsDl = p => { const cs = tCls(p); return cs.length > 1 ? `<dt>Courses</dt><dd>${cs.map(c => esc(c.name)).join(', ')}</dd>` : `<dt>Class</dt><dd>${esc(cs[0].name)}${cs[0].hasPeriod ? `, period ${cs[0].period}` : ''}</dd>`; };
   function personHTML(id, back) {
     const p = P(id), c = p.role === 'Teacher' ? C[p.c] : null;
     const solo = TH.filter(x => x.with.length === 1 && x.with[0] === id).sort((a, b) => last(b).when - last(a).when)[0];
-    return (back ? `<button class="ms-cback" data-mscard="group">${ico('chev-l')}${esc(back)}</button>` : '') + `<div class="hd">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? `Your ${esc(c.name)} teacher` : 'In your Schoology messages'}</small></span></div>`
-      + (c ? `<dl><dt>Class</dt><dd>${esc(c.name)}${c.hasPeriod ? `, period ${c.period}` : ''}</dd>${p.email ? `<dt>Email</dt><dd>${esc(p.email)}</dd>` : ''}</dl>` : `<dl><dt>From</dt><dd>Schoology</dd></dl>`)
-      + `<div class="acts">${back && p.role === 'Teacher' ? `<button class="btn" data-msdm="${id}">${ico('msg')}${solo ? 'Open messages' : 'Message'}</button>` : c ? `<button class="btn" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Open class</button>` : ''}${p.role === 'Teacher' ? `<button class="btn" data-go="${FSX.url('contacts', { person: p.id })}">${ico('user')}Contact</button>` : ''}</div>`;
+    return (back ? `<button class="ms-cback" data-mscard="group">${ico('chev-l')}${esc(back)}</button>` : '') + `<div class="hd">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? (tCls(p).length > 1 ? esc(tSub(p)) : `Your ${esc(c.name)} teacher`) : 'In your Schoology messages'}</small></span></div>`
+      + (c ? `<dl>${clsDl(p)}${p.email ? `<dt>Email</dt><dd>${esc(p.email)}</dd>` : ''}</dl>` : `<dl><dt>From</dt><dd>Schoology</dd></dl>`)
+      + `<div class="acts">${back && p.role === 'Teacher' ? `<button class="btn" data-msdm="${id}">${ico('msg')}${solo ? 'Open messages' : 'Message'}</button>` : c && tCls(p).length === 1 ? `<button class="btn" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Open class</button>` : ''}${p.role === 'Teacher' ? `<button class="btn" data-go="${FSX.url('contacts', { person: p.id })}">${ico('user')}Contact</button>` : ''}</div>`;
   }
   function cardOpen(person) {
     const keep = card && person !== undefined; if (!keep) cardClose(); const ts = tsOf(MS.open); if (!ts.length) return; const t = ts[0], from = document.querySelector('[data-mswho]');
     let html;
     if (person) html = personHTML(person, title(t));
     else if (t.with.length === 1) { const p = P(t.with[0]), c = p.role === 'Teacher' ? C[p.c] : null;
-      html = `<div class="hd">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? `Your ${esc(c.name)} teacher` : 'In your Schoology messages'}</small></span></div>`
-        + (c ? `<dl><dt>Class</dt><dd>${esc(c.name)}${c.hasPeriod ? `, period ${c.period}` : ''}</dd>${p.email ? `<dt>Email</dt><dd>${esc(p.email)}</dd>` : ''}</dl><div class="acts"><button class="btn" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Open class</button><button class="btn" data-go="${FSX.url('contacts', { person: p.id })}">${ico('user')}Contact</button></div>`
+      html = `<div class="hd">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? (tCls(p).length > 1 ? esc(tSub(p)) : `Your ${esc(c.name)} teacher`) : 'In your Schoology messages'}</small></span></div>`
+        + (c ? `<dl>${clsDl(p)}${p.email ? `<dt>Email</dt><dd>${esc(p.email)}</dd>` : ''}</dl><div class="acts">${tCls(p).length === 1 ? `<button class="btn" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Open class</button>` : ''}<button class="btn" data-go="${FSX.url('contacts', { person: p.id })}">${ico('user')}Contact</button></div>`
           : `<dl><dt>From</dt><dd>Schoology</dd></dl>`);
     } else {
       const all = ['me', ...t.with];
@@ -5310,7 +5318,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const when = d => `${dayName(d)}, ${fmtTime(d)}`;
     const sw = on => `<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span>`;
     const row = (inner, attrs = '') => `<div class="ms-srow"${attrs}>${inner}</div>`;
-    const sub = one ? (c ? `${esc(c.name)} teacher${c.hasPeriod ? ` · Period ${c.period}` : ''}` : 'In your Schoology messages') : `${t.with.length + 1} people · from Schoology`;
+    const sub = one ? (c ? (tCls(p).length > 1 ? esc(tSub(p)) : `${esc(c.name)} teacher${c.hasPeriod ? ` · Period ${c.period}` : ''}`) : 'In your Schoology messages') : `${t.with.length + 1} people · from Schoology`;
     const tabs = [['info', 'Info'], ['photos', 'Photos'], ['links', 'Links'], ['files', 'Files']];
     const none = what => `<div class="ms-inone"><span class="emo" aria-hidden="true">${EMOJI_SVG['💬'] || ''}</span><b>${loading ? 'Loading…' : `No ${what} yet`}</b>${loading ? '' : `<small>${what[0].toUpperCase() + what.slice(1)} sent in this conversation show up here.</small>`}</div>`;
     let body = '';
@@ -5321,11 +5329,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         + `<button class="ms-srow ms-irow2" role="switch" aria-checked="${muted}" data-msi="mute"><span class="tx"><b>Hide alerts</b><small>No bell or popups for it on this device</small></span>${sw(muted)}</button>`
         + row(`<span class="tx"><small>${ts.length > 1 ? 'Subjects' : 'Subject'}</small><b>${ts.map(x => esc(x.subject)).join(' · ')}</b></span>`)
         + `</div></section>`
-        + (one ? `<section class="ms-ssec"><h3>${p.role === 'Teacher' ? 'Your teacher' : 'Who it\'s with'}</h3><div class="ms-sgrp">`
+        + (one ? `<section class="ms-ssec"><h3>${p.role === 'Teacher' ? 'Contact' : 'Who it\'s with'}</h3><div class="ms-sgrp">`
             + row(`${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? 'Teacher' : 'In your messages'}</small></span>`)
-            + (c ? row(`<span class="ms-ibadge" style="--c:${c.color}" aria-hidden="true">${EMOJI_SVG[c.emoji] || ''}</span><span class="tx"><b>${esc(c.name)}</b><small>${c.hasPeriod ? `Period ${c.period}` : 'Class'}</small></span><button class="btn sm" data-go="${FSX.hubUrl(c.id)}">Open class</button>`) : '')
             + (p.email ? row(`<span class="ms-ibadge ms-ibadge0" aria-hidden="true">${ico('mail')}</span><span class="tx"><b>${esc(p.email)}</b><small>Email</small></span><a class="btn sm" href="mailto:${esc(p.email)}">Email</a>`) : '')
             + `</div></section>`
+            // every class you have with this teacher, each with its own Open class
+            + (c ? `<section class="ms-ssec"><h3>Courses</h3><div class="ms-sgrp">${tCls(p).map(k => row(`<span class="ms-ibadge" style="--c:${k.color}" aria-hidden="true">${EMOJI_SVG[k.emoji] || ''}</span><span class="tx"><b>${esc(k.name)}</b><small>${k.hasPeriod ? `Period ${k.period}` : 'Class'}</small></span><button class="btn sm" data-go="${FSX.hubUrl(k.id)}">Open class</button>`)).join('')}</div></section>` : '')
           : `<section class="ms-ssec"><h3>People</h3><div class="ms-sgrp">${['me', ...t.with].map(id => { const q = P(id); return row(`${av(q)}<span class="tx"><b>${id === 'me' ? 'You' : esc(q.name)}</b><small>${id === 'me' ? '' : esc(q.role || '')}</small></span>`); }).join('')}</div></section>`)
         + `<section class="ms-ssec"><h3>Manage</h3><div class="ms-sgrp">`
         + `<button class="ms-srow ms-irow2" data-msi="unread"><span class="ms-ibadge ms-ibadge0" aria-hidden="true">${ico('mail')}</span><span class="tx"><b>Mark as unread</b><small>It gets its dot back</small></span></button>`
@@ -5340,7 +5349,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       body = n.files ? `<div class="ms-sgrp">${it.files.map(x => `<button class="ms-srow ms-irow2 avfi-host" data-msifile="${x.m.id}">${window.AveragesFileIcons ? AveragesFileIcons.html(x.m.att.name, { size: 32 }) : ico('doc')}<span class="tx"><b>${esc(x.m.att.name)}</b><small>${esc(x.m.att.size)} · ${x.m.from === 'me' ? 'You' : esc(P(x.m.from).name)} · ${when(x.m.when)}</small></span></button>`).join('')}</div>` : none('files');
     }
     return `<div class="ms-shd ms-ihd">${one ? av(p, ' ms-iav') : `<span class="ms-iavw">${tav(t)}</span>`}<span class="tx"><h2 id="msInfoT">${esc(one ? p.name : title(t))}</h2><small>${sub}</small></span><button class="ibtn ms-ix" data-msi="x" aria-label="Close">${ico('x')}</button></div>
-      <div class="ms-iacts"><button class="btn sm" data-msi="msg">${ico('msg')}Message</button>${c ? `<button class="btn sm" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Class</button>` : ''}<button class="btn sm" data-go="${FSX.url('contacts', one && p && /^\d+$/.test(String(p.id)) ? { person: p.id } : {})}">${ico('user')}Open in Contacts</button></div>
+      <div class="ms-iacts"><button class="btn sm" data-msi="msg">${ico('msg')}Message</button>${c && tCls(p).length === 1 ? `<button class="btn sm" data-go="${FSX.hubUrl(c.id)}">${ico('binder')}Class</button>` : ''}<button class="btn sm" data-go="${FSX.url('contacts', one && p && /^\d+$/.test(String(p.id)) ? { person: p.id } : {})}">${ico('user')}Open in Contacts</button></div>
       <div class="ms-itabw"><div class="mp-types ms-itabs" role="group" aria-label="Show"><span class="mp-pill" aria-hidden="true"></span>${tabs.map(([k, l]) => `<button data-msitab="${k}" aria-pressed="${I.tab === k}">${l}${k !== 'info' && n[k] ? `<em>${n[k]}</em>` : ''}</button>`).join('')}</div></div>
       <div class="ms-sbody ms-ibody">${body}</div>
       <div class="ms-sfoot"><button class="btn primary" data-msi="x">Done</button></div>`;
@@ -5537,7 +5546,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // search anything: this page's conversations and people; "message ..." starts one right here
   window.CMDK_HERE = q => ({ label: 'Messages', rows: [
     ...TH.filter(t => chit(q, title(t) + ' ' + t.subject + ' ' + t.msgs.map(m => m.t).join(' '))).map(t => ({ key: 't:' + t.id, lead: tav(t), t: cmark(title(t), q), sub: t.subject })),
-    ...Object.values(PEOPLE).filter(p => p.role === 'Teacher' && chit(q, p.name)).map(p => ({ key: 'p:' + p.id, lead: av(p), t: cmark(p.name, q), sub: p.role === 'Teacher' ? C[p.c].name + ' teacher' : 'Classmate' }))] });
+    ...Object.values(PEOPLE).filter(p => p.role === 'Teacher' && chit(q, p.name)).map(p => ({ key: 'p:' + p.id, lead: av(p), t: cmark(p.name, q), sub: p.role === 'Teacher' ? tSub(p) : 'Classmate' }))] });
   window.CMDK_GO = k => { if (k.startsWith('t:')) { const id = k.slice(2), t = TH.find(x => x.id === id); openThread(MS.view === 'people' && t ? 'p:' + keyOf(t) : id); } else dmTo(k.slice(2)); };
   window.CMDK_MSG = cid => { const c = C[cid], tid = c && (c.teacherIds || []).find(id => PEOPLE[id]); MS.compose = null; composeOpen(tid || undefined); };
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====

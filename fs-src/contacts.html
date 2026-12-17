@@ -2890,6 +2890,8 @@
   .ms-av.t { background: var(--c); color: #ffffff; }
   .ms-av .badge { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 7px; box-shadow: 0 0 0 2px var(--panel); }
   .ms-av .badge svg { width: 14px; height: 14px; }
+  .ms-av .badge.many { background: var(--field); color: var(--ink); font-weight: 800; font-size: 11px; line-height: 1; }   /* how many classes, for a teacher with more than one */
+  .ct-hero .ms-av .badge.many { font-size: 15px; }
   .ms-th[aria-current="true"] .ms-av .badge { box-shadow: 0 0 0 2px var(--field); }
   .ms-av.grp { background: none; }
   .ms-av.grp > span { position: absolute; width: 27px; height: 27px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; line-height: 1; font-weight: 900; background: hsl(var(--h) 60% 88%); color: hsl(var(--h) 60% 24%); box-shadow: 0 0 0 2px var(--panel); }
@@ -4042,10 +4044,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function av(p) {
     // a teacher's square is their own color (the same in every class and on Messages), with the class's badge
     // a photo (Settings > Privacy > Faculty photos) fills the square, cropped to fit; the class badge stays
-    if (p.role === 'Teacher') { const c = C[p.c]; return p.photo ? `<span class="ms-av t ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true">${badge(c)}</span>` : `<span class="ms-av t" style="--c:${window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : c.color}" aria-hidden="true">${esc(ini(p.name))}${badge(c)}</span>`; }
+    // a teacher with more than one of your classes gets the count in the corner in place of one class's emoji
+    if (p.role === 'Teacher') { const c = C[p.c], n = (p.cls || []).length, b = n > 1 ? `<span class="badge many" aria-hidden="true">${n}</span>` : badge(c); return p.photo ? `<span class="ms-av t ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true">${b}</span>` : `<span class="ms-av t" style="--c:${window.AveragesAvatar ? window.AveragesAvatar.color(p.name) : c.color}" aria-hidden="true">${esc(ini(p.name))}${b}</span>`; }
     return p.photo ? `<span class="ms-av ph" style="background-image:url(&quot;${esc(p.photo)}&quot;)" aria-hidden="true"></span>` : `<span class="ms-av${p.role === 'Staff' ? ' staff' : ''}" style="--h:${hue(p.name)}" aria-hidden="true">${esc(ini(p.name))}</span>`;
   }
-  const subOf = p => p.kind ? p.title : p.role === 'Teacher' ? [C[p.c].name, C[p.c].hasPeriod ? 'Period ' + C[p.c].period : ''].filter(Boolean).join(' · ') : p.cls.map(id => C[id].name).join(', ');
+  const subOf = p => p.kind ? p.title : p.role === 'Teacher' ? ((p.cls || []).length > 1 ? `${p.cls.length} Courses` : [C[p.c].name, C[p.c].hasPeriod ? 'Period ' + C[p.c].period : ''].filter(Boolean).join(' · ')) : p.cls.map(id => C[id].name).join(', ');
 
   // ---------- the list ----------
   const CT = { view: 'all', q: '', open: store.get('fsct_open') || null, star: store.get('fsct_star') || [], notes: store.get('fsct_notes') || {}, added: (store.get('fsct_added') || []).filter(id => DIR_SAVED[id] || PEOPLE[id]) };
@@ -4194,7 +4197,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return [...DIR, ...ALL].map(p => [score(p), p]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).map(x => (x[1]._s = x[0], x[1]));
   }
   const have = id => !!PEOPLE[id] || CT.added.includes(id);
-  const acSub = p => p.kind ? `${p.title} · ${p.school}` : p.role === 'Teacher' ? `${C[p.c].name} teacher` : `Classmate · ${p.cls.map(id => C[id].name).join(', ')}`;
+  const acSub = p => p.kind ? `${p.title} · ${p.school}` : p.role === 'Teacher' ? ((p.cls || []).length > 1 ? `Teacher · ${p.cls.length} Courses` : `${C[p.c].name} teacher`) : `Classmate · ${p.cls.map(id => C[id].name).join(', ')}`;
   function acChips() {
     const box = $('acField');
     box.querySelectorAll('.ms-chip').forEach(c => c.remove());
