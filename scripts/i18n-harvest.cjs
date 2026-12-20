@@ -23,7 +23,7 @@ const env = Object.fromEntries(fs.readFileSync(process.argv[2], 'utf8').split('\
   const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message.slice(0, 160)));
   const pages = ['home', 'courses', 'assignments', 'calendar', 'grades', 'messages', 'files', 'contacts', 'settings'];
   for (const pg of pages) {
-    await q.goto('http://localhost:3000/IS/' + pg); try { await q.waitForFunction(() => window.FSD && !document.documentElement.classList.contains('fs-wait'), null, { timeout: 30000 }); } catch (e) { console.log('slow', pg); }
+    await q.goto('http://localhost:3000/' + pg); try { await q.waitForFunction(() => window.FSD && !document.documentElement.classList.contains('fs-wait'), null, { timeout: 30000 }); } catch (e) { console.log('slow', pg); }
     await q.waitForTimeout(2500);
     // open the shared panels
     for (const sel of ['#ntBtn, [data-nt], .nt-btn', '#avBtn, .av-btn, [data-profile]']) { try { const b = q.locator(sel).first(); if (await b.count()) { await b.click({ timeout: 1500 }); await q.waitForTimeout(500); await q.keyboard.press('Escape'); } } catch (e) {} }

@@ -1,4 +1,5 @@
-// Fullscreen redirect: before anything paints, sends a student who picked Fullscreen to the /IS/ version of the page.
+// Fullscreen redirect: before anything paints, sends a student who picked Fullscreen from a Windowed page (/wn/...) to
+// Fullscreen's own (the top-level addresses).
 export const FS_BOOT_JS = `(function () {
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;
@@ -23,7 +24,7 @@ export const FS_BOOT_JS = `(function () {
       var fs = o.windowType === "fullscreen" && sessionStorage.getItem("averages_fs_off") !== "1";
       var c = JSON.parse(sessionStorage.getItem("averages_features") || "null");
       if (c && c.features && c.features.fullscreen === false) fs = false;
-      return (fs ? "/IS/" : "/") + to;
+      return (fs ? "/" : "/wn/") + to;
     } catch (e) { return "/home"; }
   }
   // Settings > Account > Open to: the first page of a new visit (a new tab or window) is the one picked, not Home.
@@ -33,10 +34,10 @@ export const FS_BOOT_JS = `(function () {
       if (p === "/" || p === "/onboard" || p === "/signout" || p === "/scan") return false;
       if (sessionStorage.getItem("averages_opened") === "1") return false;
       sessionStorage.setItem("averages_opened", "1");
-      if (p !== "/home" || location.search || location.hash) return false;
+      if (p !== "/wn/home" || location.search || location.hash) return false;
       var to = (JSON.parse(localStorage.getItem("averages_settings_options") || "{}") || {}).openTo;
       if (!/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || "")) return false;
-      location.replace("/" + to);
+      location.replace("/wn/" + to);
       return true;
     } catch (e) { return false; }
   }
@@ -50,15 +51,16 @@ export const FS_BOOT_JS = `(function () {
     var p = location.pathname.replace(/\\/+$/, "") || "/";
     if (p === "/" || p === "/onboard" || p === "/signout" || p === "/scan") return;
     var M = {
-      "/home": "home", "/courses": "courses", "/grades": "grades", "/assignments": "assignments",
-      "/files": "files", "/calendar": "calendar", "/messages": "messages", "/contacts": "contacts",
-      "/settings": "settings", "/course-home": "course-hub", "/course-materials": "course-hub#materials",
-      "/gradebook": "course-hub#grades", "/assignment": "course-hub#assignments"
+      "/wn/home": "home", "/wn/courses": "courses", "/wn/grades": "grades", "/wn/assignments": "assignments",
+      "/wn/files": "files", "/wn/calendar": "calendar", "/wn/messages": "messages", "/wn/contacts": "contacts",
+      "/wn/settings": "settings", "/wn/course-home": "course-hub", "/wn/course-materials": "course-hub#materials",
+      "/wn/gradebook": "course-hub#grades", "/wn/assignment": "course-hub#assignments"
     };
     var t = M[p];
-    if (!t) { location.replace("/IS/404?from=" + encodeURIComponent(p + location.search)); return true; }
+    // the Windowed "not found" page (any address nothing is at): Fullscreen's instead
+    if (!t) { location.replace("/not-found?from=" + encodeURIComponent(p + location.search)); return true; }
     var h = t.split("#");
-    location.replace("/IS/" + h[0] + location.search + (h[1] ? "#" + h[1] : location.hash));
+    location.replace("/" + h[0] + location.search + (h[1] ? "#" + h[1] : location.hash));
     return true;
   } catch (e) { /* storage off: the Windowed page */ }
   return false;

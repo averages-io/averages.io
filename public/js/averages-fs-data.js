@@ -6,7 +6,8 @@
   var API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
   var root = document.documentElement;
   var SS = window.sessionStorage, LS = window.localStorage;
-  var page = (window.location.pathname.match(/\/(?:IS|fs)\/([a-z0-9-]+)(?:\.html)?\/?$/) || [])[1] || 'home';
+  // which page this is (scripts/build-fs.mjs puts it in each page's <head>): Home is also at "/", the 404 page at any address
+  var page = ((document.querySelector('meta[name="av-page"]') || {}).content) || 'home';
   var Q = new URLSearchParams(window.location.search);
   function sget(k) { try { return SS.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { SS.setItem(k, v); } catch (e) { /* storage full or off */ } }
@@ -330,7 +331,7 @@
     var side = document.getElementById('side'); if (!side || side.dataset.cf) return; side.dataset.cf = '1';
     var brand = document.querySelector('.top .brand, .app > .top > .brand, div.brand');
     if (brand && brand.tagName !== 'A') {
-      var home = document.createElement('a'); home.className = brand.className; home.href = '/IS/home'; home.setAttribute('aria-label', 'Averages.io, go to Home');
+      var home = document.createElement('a'); home.className = brand.className; home.href = '/home'; home.setAttribute('aria-label', 'Averages.io, go to Home');
       while (brand.firstChild) home.appendChild(brand.firstChild);
       brand.replaceWith(home);
     }
@@ -705,15 +706,14 @@
   var gradeKey = function (it) { return String(it.raw) + '@' + it.got + '/' + it.of; };
   function sideCounts() {
     var D = window.FSD; if (!D || !Array.isArray(D.NT) || !window.FSX) return;
-    var here = location.pathname.replace(/\/+$/, '');
     var counted = lget('averages_grades_counted'); counted = Array.isArray(counted) ? counted.map(String) : [];
-    if (here === '/IS/grades') {
+    if (page === 'grades') {
       var ng = D.NT.filter(function (it) { return it.k === 'graded' && !FSX.seen.has(it.kind, it.raw) && counted.indexOf(gradeKey(it)) < 0; }).map(gradeKey);
       if (ng.length) { counted = counted.concat(ng).slice(-300); lset('averages_grades_counted', counted); }
     }
     var asg = D.NT.filter(function (it) { return it.kind === 'a' && it.k === 'new'; }).map(function (it) { return String(it.raw); });
     var known = lget('averages_asg_known');
-    if (!Array.isArray(known) || here === '/IS/assignments') { known = (Array.isArray(known) ? known.map(String) : []).concat(asg.filter(function (id) { return !Array.isArray(known) || known.indexOf(id) < 0; })).slice(-300); lset('averages_asg_known', known); }
+    if (!Array.isArray(known) || page === 'assignments') { known = (Array.isArray(known) ? known.map(String) : []).concat(asg.filter(function (id) { return !Array.isArray(known) || known.indexOf(id) < 0; })).slice(-300); lset('averages_asg_known', known); }
     var asgNew = asg.some(function (id) { return known.indexOf(id) < 0 && !FSX.seen.has('a', id); });
     document.documentElement.classList.toggle('asg-new', asgNew);
     try { localStorage.setItem('averages_asg_dot', asgNew ? '1' : '0'); } catch (e) { /* the next page works it out */ }
@@ -1312,6 +1312,9 @@
   }
   var started = session().then(function (me) {
     if (!me || me.mode !== 'live' || !me.uid) { window.location.replace('/'); return null; }
+    // signed in for sure: "/" can show Home again right away (worker/index.js marks it bounced for 15 s, so a page
+    // that finds the session gone gets the sign-in page instead of a loop)
+    try { document.cookie = 'averages_bounced=; Path=/; Max-Age=0; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookies off */ }
     var who = me.uid, bP = earlyBundle, xs = extrasFor(who, bP, HELD), names = Object.keys(xs), sP = seenPull(me);
     var main = function (n) { return (page === 'files' && n === 'files') || (page === 'course-hub' && (n === 'files' || n === 'folders')); };
     return Promise.all([bP, sP].concat(names.map(function (n) { return settle(xs[n], main(n) ? 25000 : 8000); }))).then(function (all) {
@@ -1332,7 +1335,7 @@
       var qid = Q.get('id') || '', F = window.FSD, cid = F.C[qid] ? qid : '';
       if (!cid && qid) { var a = F.ASG.filter(function (x) { return x.id === qid; })[0]; if (a) cid = a.c; }
       if (!cid && qid) Object.keys(F.gradebook).forEach(function (c) { if (!cid && F.C[c] && ((F.gradebook[c] || {}).categories || []).some(function (k) { return (k.assignments || []).some(function (x) { return String(x.id) === qid; }); })) cid = c; });
-      window.location.replace(cid ? '/IS/course-hub?course=' + encodeURIComponent(cid) + (cid !== qid ? '#materials/' + encodeURIComponent(qid) : (location.hash || '')) : '/IS/courses');
+      window.location.replace(cid ? '/course-hub?course=' + encodeURIComponent(cid) + (cid !== qid ? '#materials/' + encodeURIComponent(qid) : (location.hash || '')) : '/courses');
       return;
     }
     return domReady.then(runPage).then(loadLater).then(prefetchHubs);
@@ -1343,7 +1346,7 @@
   });
 
   // ---------- acting for real ----------
-  var WINDOWED = { home: '/home', courses: '/courses', grades: '/grades', assignments: '/assignments', files: '/files', calendar: '/calendar', messages: '/messages', contacts: '/contacts', settings: '/settings' };
+  var WINDOWED = { home: '/wn/home', courses: '/wn/courses', grades: '/wn/grades', assignments: '/wn/assignments', files: '/wn/files', calendar: '/wn/calendar', messages: '/wn/messages', contacts: '/wn/contacts', settings: '/wn/settings' };
   function schoologyHost() {
     var host = '';
     try { var s = (JSON.parse(LS.getItem('averages_login_school') || 'null') || {}).schoology; host = s && s.domain || ''; } catch (e) { /* none saved */ }
@@ -1759,7 +1762,7 @@
     course: courseQ,
     q: Q,
     url: function (p, params, hash) {
-      var u = '/IS/' + p, qs = [];
+      var u = '/' + p, qs = [];
       Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== '') qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); });
       return u + (qs.length ? '?' + qs.join('&') : '') + (hash ? '#' + String(hash).replace(/^#/, '') : '');
     },
@@ -2108,7 +2111,7 @@
     },
     schoology: function (path) { return 'https://' + schoologyHost() + (path || ''); },
     schoologyHost: schoologyHost,
-    windowedPath: function (p) { return WINDOWED[p] || '/home'; },
+    windowedPath: function (p) { return WINDOWED[p] || '/wn/home'; },
     api: function (path, opts) {
       opts = opts || {};
       var init = { method: opts.method || 'GET', credentials: 'include', cache: 'no-store', headers: {} };

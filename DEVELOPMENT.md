@@ -15,7 +15,7 @@ time.
 
 ```
 pages-src/onboarding.html ->  /onboard     (app/onboard/page.tsx)
-pages-src/home.html       ->  /home        (app/home/page.tsx)
+pages-src/home.html       ->  /wn/home     (app/wn/home/page.tsx)
 ...
 pages-src/404.html        ->  app/not-found.tsx
 ```
@@ -25,8 +25,8 @@ build artifact and is gitignored: it is regenerated on every build, so any edit 
 is lost.
 
 The sign-in page is the Fullscreen one, `fs-src/signin.html`. `scripts/build-fs.mjs`
-builds it to `public/IS/signin.html`, and `worker/index.js` serves it at `/` (the
-address stays `/`). `app/page.tsx` is hand-written and only sends `/` there when the
+builds it to `public/signin.html`, and `worker/index.js` serves it at `/` (the
+address stays `/`). Signed in, `/` shows Fullscreen's Home instead (`public/home.html`). `app/page.tsx` is hand-written and only sends `/` there when the
 worker isn't running (`next dev`). API keys: `/?keys`.
 
 ### Why not rewrite the pages as React components?

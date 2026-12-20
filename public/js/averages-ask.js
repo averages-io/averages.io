@@ -291,7 +291,7 @@
         if (!inf) btn0.insertAdjacentHTML('beforeend', INF);
         btn0.setAttribute('aria-describedby', tip0.id);
         btn0.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + t('no daily limit'));
-        tip0.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/IS/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
+        tip0.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
           '<span class="r"><b>' + esc(t('No daily limit')) + '</b><span class="pc">&infin;</span></span>' +
           '<span class="sm">' + esc(t('Your school has unlimited Ask A.I.')) + '</span>';
         return;
@@ -311,7 +311,7 @@
       if (!tip.id) tip.id = 'ask-up-' + (++upN);
       btn.setAttribute('aria-describedby', tip.id);
       btn.setAttribute('aria-label', t('Ask A.I. usage') + ': ' + shown + '% ' + t('used today'));
-      tip.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/IS/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
+      tip.innerHTML = '<span class="h"><span>' + esc(t('Ask A.I. usage')) + '</span><a href="/settings?section=ai&amp;model=ask-ai">' + esc(t('Settings')) + ' &rarr;</a></span>' +
         '<span class="r"><b>' + esc(t('Daily limit')) + '</b><span class="rs">' + esc(t('Resets ' + resetLabel() + ' daily')) + '</span><span class="pc">' + shown + '%</span></span>' +
         '<span class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></span>' +
         '<span class="sm">' + (out ? esc(t('All used for today')) : esc(t((left % 1 ? fmtN(left) : String(left)) + ' of ' + Math.round(limit) + ' neurons left'))) + '</span>';

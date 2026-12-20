@@ -9,17 +9,22 @@
   function put(k, v) { try { rawSet.call(LS, k, v); } catch (e) { /* storage off */ } }
   function drop(k) { try { LS.removeItem(k); } catch (e) { /* storage off */ } }
   function json(k) { try { return JSON.parse(get(k) || 'null'); } catch (e) { return null; } }
-  var page = (window.location.pathname.match(/\/(?:IS|fs)\/([a-z0-9-]+)(?:\.html)?\/?$/) || [])[1] || 'home';
+  // which page this is (scripts/build-fs.mjs puts it in each page's <head>): Home is also at "/", the 404 page at any address
+  var page = ((document.querySelector('meta[name="av-page"]') || {}).content) || 'home';
   var FROM = page === '404' ? new URLSearchParams(window.location.search).get('from') : null;
+  // Back from signing in: the API sends them to "/?signin=schoology#schoology", which is Home now (worker/index.js)
+  if (page === 'home' && /(^|[?&])signin=/.test(window.location.search)) {
+    try { var sp = new URLSearchParams(window.location.search); sp.delete('signin'); var rest = sp.toString(); window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '')); } catch (e) { /* the address stays */ }
+  }
 
   // ---------- back to Windowed ----------
-  var WINDOWED = { home: '/home', courses: '/courses', grades: '/grades', assignments: '/assignments', files: '/files', calendar: '/calendar', messages: '/messages', contacts: '/contacts', settings: '/settings' };
-  var HUB = { '#materials': '/course-materials', '#grades': '/gradebook', '#assignments': '/assignment' };
+  var WINDOWED = { home: '/wn/home', courses: '/wn/courses', grades: '/wn/grades', assignments: '/wn/assignments', files: '/wn/files', calendar: '/wn/calendar', messages: '/wn/messages', contacts: '/wn/contacts', settings: '/wn/settings' };
+  var HUB = { '#materials': '/wn/course-materials', '#grades': '/wn/gradebook', '#assignments': '/wn/assignment' };
   function windowedPath() {
     var q = window.location.search;
-    if (page === '404') return FROM && FROM.charAt(0) === '/' ? FROM : '/home';
-    if (page === 'course-hub') { var h = (window.location.hash.match(/^#[a-z]+/) || [''])[0]; return (HUB[h] || '/course-home') + q; }
-    return (WINDOWED[page] || '/home') + q;
+    if (page === '404') return FROM && FROM.charAt(0) === '/' ? FROM : '/wn/home';
+    if (page === 'course-hub') { var h = (window.location.hash.match(/^#[a-z]+/) || [''])[0]; return (HUB[h] || '/wn/course-home') + q; }
+    return (WINDOWED[page] || '/wn/home') + q;
   }
   // Where app.averages.io opens next time (the app worker reads it at "/"): kept up to date on every page.
   function avStart() {
@@ -30,7 +35,7 @@
       var fs = o.windowType === "fullscreen" && sessionStorage.getItem("averages_fs_off") !== "1";
       var c = JSON.parse(sessionStorage.getItem("averages_features") || "null");
       if (c && c.features && c.features.fullscreen === false) fs = false;
-      return (fs ? "/IS/" : "/") + to;
+      return (fs ? "/" : "/wn/") + to;
     } catch (e) { return "/home"; }
   }
   function saveStart(path) {
@@ -49,8 +54,8 @@
       put('averages_settings_options', JSON.stringify(o));
     }
     var to = (json('averages_settings_options') || {}).openTo;
-    saveStart('/' + (/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '') ? to : 'home'));
-    window.location.replace(page === 'settings' && save ? '/settings?section=general' : windowedPath());
+    saveStart('/wn/' + (/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '') ? to : 'home'));
+    window.location.replace(page === 'settings' && save ? '/wn/settings?section=general' : windowedPath());
   }
   var opts = json('averages_settings_options') || {};
   window.addEventListener('pageshow', function (e) {
@@ -59,7 +64,10 @@
     if (o.windowType !== 'fullscreen') { goWindowed(false); return; }
     if (window.__averagesSplash && window.__averagesSplash.hide) window.__averagesSplash.hide();
   });
-  if (opts.windowType !== 'fullscreen') { goWindowed(false); return; }
+  // Windowed picked, or Fullscreen turned off (for this tab, or by the fullscreen switch): the Windowed page instead
+  var fsOff = false;
+  try { var fc = JSON.parse(sessionStorage.getItem('averages_features') || 'null'); fsOff = sessionStorage.getItem('averages_fs_off') === '1' || !!(fc && fc.features && fc.features.fullscreen === false); } catch (e) { /* storage off */ }
+  if (opts.windowType !== 'fullscreen' || fsOff) { goWindowed(false); return; }
 
   // Settings > Account > Open to: the first page of a new visit (a new tab or window) is the one picked, not Home,
   // like Windowed's (app/lib/fs-boot.ts). The app's "/" already goes there; this covers an address saved before a change.
@@ -70,7 +78,7 @@
       if (page !== 'home' || window.location.search || window.location.hash) return false;
       var to = opts.openTo;
       if (!/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '')) return false;
-      window.location.replace('/IS/' + to);
+      window.location.replace('/' + to);
       return true;
     } catch (e) { return false; }
   })();
@@ -172,7 +180,7 @@
 
   // ---------- "In the app, this opens ..." ----------
   var PAGES = { Grades: 'grades', Courses: 'courses', Calendar: 'calendar', Messages: 'messages', Files: 'files', Contacts: 'contacts', Assignments: 'assignments' };
-  function go(p, hash) { window.location.href = '/IS/' + p + (hash || ''); }
+  function go(p, hash) { window.location.href = '/' + p + (hash || ''); }
   function openTab(url) { window.open(url, '_blank', 'noopener'); }
   function schoology() {
     var host = '';
@@ -339,5 +347,5 @@
   };
 
   // The address of a page that wasn't found, so the 404 page shows the real one.
-  if (FROM && FROM.charAt(0) === '/') { try { window.history.replaceState(null, '', FROM); } catch (e) { /* keep /IS/404 */ } }
+  if (FROM && FROM.charAt(0) === '/') { try { window.history.replaceState(null, '', FROM); } catch (e) { /* keep /not-found */ } }
 })();

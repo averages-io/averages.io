@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 export default function Page() {
   useEffect(() => {
-    window.location.replace("/IS/signin" + window.location.search + window.location.hash);
+    window.location.replace("/signin" + window.location.search + window.location.hash);
   }, []);
   return null;
 }

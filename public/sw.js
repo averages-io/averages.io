@@ -129,7 +129,9 @@ async function keepOthers(paths) {
 async function savedPage(url) {
   try {
     const cache = await caches.open(APP_CACHE);
-    const hit = (await cache.match(url.origin + url.pathname + url.search)) || (await cache.match(url.origin + url.pathname, { ignoreSearch: true }));
+    // "/" is Fullscreen's Home when signed in (worker/index.js): its saved copy is the one kept at /home
+    const path = url.pathname === '/' ? '/home' : url.pathname;
+    const hit = (await cache.match(url.origin + path + url.search)) || (await cache.match(url.origin + path, { ignoreSearch: true }));
     if (!hit) return null;
     appSaved = true;
     const at = Date.parse(hit.headers.get('Date') || '') || 0;
@@ -183,7 +185,7 @@ const INBOX = 'averages-inbox';
 const INBOX_MAX = 10;
 const INBOX_BYTES = 95 * 1024 * 1024;
 async function takeShare(req) {
-  const to = (q) => Response.redirect(new URL('/IS/assignments?' + q, self.location.origin).href, 303);
+  const to = (q) => Response.redirect(new URL('/assignments?' + q, self.location.origin).href, 303);
   try {
     const form = await req.formData();
     const files = form.getAll('files').filter((f) => f && typeof f === 'object' && typeof f.name === 'string' && f.size > 0 && f.size <= INBOX_BYTES).slice(0, INBOX_MAX);

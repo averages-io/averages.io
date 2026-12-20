@@ -266,6 +266,11 @@
     },
     clear: function () { return window.caches ? caches.delete(INBOX).catch(function () {}) : Promise.resolve(); },
   };
+  // The Fullscreen page this is ('home', 'grades' ...; scripts/build-fs.mjs puts it in the <head>), or '' on any other page
+  function fsPage() {
+    var m = document.querySelector('meta[name="av-page"]');
+    return (m && m.getAttribute('content')) || '';
+  }
   function fullscreenLook() {
     try { var o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; return o.windowType === 'fullscreen'; } catch (e) { return false; }
   }
@@ -282,7 +287,7 @@
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
-  if (/[?&](inbox|open)=1\b/.test(location.search) && location.pathname.indexOf('/IS/') !== 0) inboxNotWindowed();
+  if (/[?&](inbox|open)=1\b/.test(location.search) && !fsPage()) inboxNotWindowed();
 
   // ---------- Opening the app: a file, a shortcut on its icon, or the icon itself ----------
   // The manifest's launch_handler keeps one window (focus-existing): a launch comes to the window that's open.
@@ -297,16 +302,16 @@
           if (!fullscreenLook()) { inboxNotWindowed(); return; }
           return window.AVI.inbox.put(files).then(function (n) {
             if (!n) return;
-            if (location.pathname === '/IS/assignments') window.dispatchEvent(new Event('avi:inbox'));
-            else location.assign('/IS/assignments?turnin=1&inbox=1');
+            if (fsPage() === 'assignments') window.dispatchEvent(new Event('avi:inbox'));
+            else location.assign('/assignments?turnin=1&inbox=1');
           });
         });
         return;
       }
       var t; try { t = new URL(p && p.targetURL); } catch (e) { return; }
       if (t.origin !== location.origin || t.pathname === '/') return;
-      // the shortcuts name the Windowed pages: in Fullscreen, its own page straight away (no second redirect)
-      if (fullscreenLook() && /^\/(home|grades|assignments|courses|calendar|messages|files|contacts|settings)$/.test(t.pathname)) t.pathname = '/IS' + t.pathname;
+      // the shortcuts name Fullscreen's pages: in Windowed, its own page straight away (no second redirect)
+      if (!fullscreenLook() && /^\/(home|grades|assignments|courses|calendar|messages|files|contacts|settings)$/.test(t.pathname)) t.pathname = '/wn' + t.pathname;
       if (t.pathname + t.search === location.pathname + location.search) return;
       location.assign(t.href);
     });
@@ -345,7 +350,7 @@
       root.style.setProperty('--wco-h', Math.max(24, r.height) + 'px');
     }
     // the Fullscreen pages (their top bar) or a plain strip
-    var top = document.querySelector('header.top'), plain = document.readyState === 'loading' ? location.pathname.indexOf('/IS/') !== 0 : !top;
+    var top = document.querySelector('header.top'), plain = document.readyState === 'loading' ? !fsPage() : !top;
     root.classList.toggle('avi-wco-plain', plain);
     if (plain && document.body && !document.getElementById('aviBar')) {
       var bar = document.createElement('div'); bar.id = 'aviBar'; bar.setAttribute('aria-hidden', 'true');
@@ -625,11 +630,12 @@
   // Not when it was opened from the saved copy (there's nothing new to save).
   // The other main pages of the look in use, so they open offline too, not only the ones visited. Their files come
   // from this site (sw.js keeps them, one at a time, and only fetches what changed); nothing here asks Schoology.
-  var FS_PAGES = ['home', 'assignments', 'grades', 'calendar', 'courses', 'course-hub', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/IS/' + x; });
-  var WIN_PAGES = ['/home', '/assignments', '/assignment', '/grades', '/gradebook', '/calendar', '/courses', '/course-home', '/course-materials', '/messages', '/files', '/contacts', '/settings'];
+  var FS_PAGES = ['home', 'assignments', 'grades', 'calendar', 'courses', 'course-hub', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/' + x; });
+  var WIN_PAGES = ['home', 'assignments', 'assignment', 'grades', 'gradebook', 'calendar', 'courses', 'course-home', 'course-materials', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/wn/' + x; });
   function otherPages() {
     var here = location.pathname.replace(/\/$/, '');
-    return FS_PAGES.indexOf(here) >= 0 ? FS_PAGES : WIN_PAGES.indexOf(here) >= 0 ? WIN_PAGES : [];
+    // Fullscreen's Home is also at "/"
+    return FS_PAGES.indexOf('/' + fsPage()) >= 0 ? FS_PAGES : WIN_PAGES.indexOf(here) >= 0 ? WIN_PAGES : [];
   }
   // The class data those pages need that Home doesn't load (the calendar's events, classmates). These go through
   // Schoology, so they're asked for one at a time, 5 seconds apart, at most every 30 minutes, and only when the saved

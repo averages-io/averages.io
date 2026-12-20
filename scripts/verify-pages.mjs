@@ -116,6 +116,13 @@ for (const file of pageFiles) {
     continue;
   }
 
+  // The Windowed-only pages are under /wn/ (the top-level addresses are Fullscreen's, which has none of these)
+  const oldWindowed = [...(script + body).matchAll(/["'`(]\/(course-home|course-materials|gradebook|assignment)(?=[?#"'`)])/g)].map((m) => m[1]);
+  if (oldWindowed.length) {
+    fail(`${rel}: links to /${[...new Set(oldWindowed)].join(", /")} (those are under /wn/ now)`);
+    continue;
+  }
+
   if (script.includes("__averagesScanImage")) wiring.nsfw.push(rel);
   if (script.includes("window.__AVERAGES__")) wiring.liveData.push(rel);
 
@@ -161,32 +168,32 @@ function expect(label, actual, expected) {
 
 // Uploads only exist on these two pages, so screening belongs on exactly these
 // two — no more (dead weight) and no fewer (an unscreened upload path).
-expect("NSFW screening", wiring.nsfw, ["onboard/page.tsx", "settings/page.tsx"]);
+expect("NSFW screening", wiring.nsfw, ["onboard/page.tsx", "wn/settings/page.tsx"]);
 
 // Sign-in is the Fullscreen page alone now (fs-src/signin.html, built by build-fs.mjs): no generated page signs in.
 {
   const generated = pageFiles.filter((f) => fs.readFileSync(f, "utf8").includes("__averagesSignIn")).map((f) => path.relative(APP_DIR, f));
   expect("No old sign-in left in the generated pages", generated, []);
-  const signin = path.resolve(APP_DIR, "../public/IS/signin.html");
-  if (fs.existsSync(signin)) pass("Sign-in page built: public/IS/signin.html");
-  else fail("public/IS/signin.html is missing: run scripts/build-fs.mjs (part of npm run port)");
+  const signin = path.resolve(APP_DIR, "../public/signin.html");
+  if (fs.existsSync(signin)) pass("Sign-in page built: public/signin.html");
+  else fail("public/signin.html is missing: run scripts/build-fs.mjs (part of npm run port)");
 }
 
 // Every page that renders student data should accept live data.
 // Onboarding, settings and 404 have none to render.
 expect("Live-data hooks", wiring.liveData, [
-  "assignment/page.tsx",
-  "assignments/page.tsx",
-  "calendar/page.tsx",
-  "contacts/page.tsx",
-  "course-home/page.tsx",
-  "course-materials/page.tsx",
-  "courses/page.tsx",
-  "files/page.tsx",
-  "gradebook/page.tsx",
-  "grades/page.tsx",
-  "home/page.tsx",
-  "messages/page.tsx",
+  "wn/assignment/page.tsx",
+  "wn/assignments/page.tsx",
+  "wn/calendar/page.tsx",
+  "wn/contacts/page.tsx",
+  "wn/course-home/page.tsx",
+  "wn/course-materials/page.tsx",
+  "wn/courses/page.tsx",
+  "wn/files/page.tsx",
+  "wn/gradebook/page.tsx",
+  "wn/grades/page.tsx",
+  "wn/home/page.tsx",
+  "wn/messages/page.tsx",
 ]);
 
 // ── Skeleton selectors ───────────────────────────────────────────────────

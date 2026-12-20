@@ -71,20 +71,32 @@ function versionJsRefs(script, file) {
 /** filename (no .html) -> route path ("" = root) */
 const ROUTES = {
   onboarding: "onboard",
-  home: "home",
-  courses: "courses",
-  "course-home": "course-home",
-  "course-materials": "course-materials",
-  gradebook: "gradebook",
-  grades: "grades",
-  assignments: "assignments",
-  assignment: "assignment",
-  calendar: "calendar",
-  messages: "messages",
-  contacts: "contacts",
-  files: "files",
-  settings: "settings",
+  // The Windowed look lives under /wn/; the top-level addresses are Fullscreen's (scripts/build-fs.mjs)
+  home: "wn/home",
+  courses: "wn/courses",
+  "course-home": "wn/course-home",
+  "course-materials": "wn/course-materials",
+  gradebook: "wn/gradebook",
+  grades: "wn/grades",
+  assignments: "wn/assignments",
+  assignment: "wn/assignment",
+  calendar: "wn/calendar",
+  messages: "wn/messages",
+  contacts: "wn/contacts",
+  files: "wn/files",
+  settings: "wn/settings",
 };
+
+// Where these pages were generated before they moved to /wn/: an old copy left there (a computer that built before)
+// would make Next.js put a Windowed page over Fullscreen's at the same address, so it goes
+for (const [name, route] of Object.entries(ROUTES)) {
+  if (!route.startsWith("wn/")) continue;
+  const old = path.join(APP_DIR, name);
+  if (!fs.existsSync(path.join(old, "page.tsx"))) continue;
+  const left = fs.readdirSync(old).filter((f) => f !== "page.tsx" && f !== "page.css");
+  if (left.length) continue;   // something hand-written there: left alone
+  fs.rmSync(old, { recursive: true, force: true });
+}
 
 /**
  * Old page names that other pages still link to, and where they go now. The sign-in page

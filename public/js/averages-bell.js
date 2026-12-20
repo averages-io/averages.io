@@ -179,7 +179,7 @@
             unread: !!u.unread && !Seen.has('u', id),
             person: true, who: named, mark: monogram(named),
             title: poster, sub: c ? c.name : '', body: u.body, when: u.when, label: 'Update',
-            href: '/course-home?' + courseQ(u.courseId) + (id ? '&update=' + encodeURIComponent(id) : '') + '#updates',
+            href: '/wn/course-home?' + courseQ(u.courseId) + (id ? '&update=' + encodeURIComponent(id) : '') + '#updates',
           };
         }),
       });
@@ -188,7 +188,7 @@
     const grades = Array.isArray(d.RECENT_GRADES) ? d.RECENT_GRADES : [];
     if (grades.length) {
       out.push({
-        key: 'g', title: 'New grades', tab: 'Grades', all: { label: 'See all grades', href: '/grades' },
+        key: 'g', title: 'New grades', tab: 'Grades', all: { label: 'See all grades', href: '/wn/grades' },
         items: grades.slice(0, CAP).map((r) => {
           const c = course(r.courseId);
           const raw = r.id != null && r.id !== '' ? String(r.id) : '';
@@ -202,7 +202,7 @@
             title: r.title || 'Assignment', sub: c ? c.name : '', when: r.when, label: 'Grade',
             score: pct || r.letter || '',
             // the graded assignment itself (its page finds the class from the id); the class gradebook if there's no id
-            href: /^\d{1,24}$/.test(raw) ? '/assignment?id=' + raw : '/gradebook?' + courseQ(r.courseId),
+            href: /^\d{1,24}$/.test(raw) ? '/wn/assignment?id=' + raw : '/wn/gradebook?' + courseQ(r.courseId),
           };
         }),
       });
@@ -214,14 +214,14 @@
     work.forEach((a) => { const id = String(a.id); if (kw[id] && !had.has(id)) { had.add(id); fresh.push(a); } });
     if (fresh.length) {
       out.push({
-        key: 'a', title: 'New work', tab: 'New work', all: { label: 'See all assignments', href: '/assignments' },
+        key: 'a', title: 'New work', tab: 'New work', all: { label: 'See all assignments', href: '/wn/assignments' },
         items: fresh.slice(0, CAP).map((a) => {
           const c = course(a.courseId), id = String(a.id);
           return {
             kind: 'a', id, unread: !Seen.has('a', id),
             mark: initial(c ? c.name : 'A'), color: (c && c.color) || '#6b6d82',
             title: a.title || 'Assignment', sub: c ? c.name : '', when: a.due ? 'Due ' + a.due : '', label: 'New assignment',
-            href: '/assignment?section=' + encodeURIComponent(a.courseId) + '&id=' + encodeURIComponent(id),
+            href: '/wn/assignment?section=' + encodeURIComponent(a.courseId) + '&id=' + encodeURIComponent(id),
           };
         }),
       });
@@ -230,7 +230,7 @@
     const msgs = messagesOn() && Array.isArray(d.MESSAGES) ? d.MESSAGES : [];
     if (msgs.length) {
       out.push({
-        key: 'm', title: 'Messages', tab: 'Messages', all: { label: 'See all messages', href: '/messages' },
+        key: 'm', title: 'Messages', tab: 'Messages', all: { label: 'See all messages', href: '/wn/messages' },
         items: msgs.slice(0, CAP).map((m) => {
           const id = m.id != null && m.id !== '' ? String(m.id) : '';
           return {
@@ -238,7 +238,7 @@
             unread: !!m.unread && !Seen.has('m', id),
             person: true, who: m.from, mark: monogram(m.from),
             title: m.from || 'Teacher', body: m.subject || m.preview, when: m.time, label: 'Message',
-            href: id ? '/messages?thread=' + encodeURIComponent(id) : '/messages',
+            href: id ? '/wn/messages?thread=' + encodeURIComponent(id) : '/wn/messages',
           };
         }),
       });

@@ -5,8 +5,9 @@ big rewrite. `npm run lint` checks the scripts in `public/js`, `scripts` and `wo
 files). The inline scripts in `fs-src/*.html` and `pages-src/*.html` aren't linted yet.
 
 ## Where things go
-- Fullscreen pages: `fs-src/<page>.html`, built by `scripts/build-fs.mjs` into `public/IS/`.
-- Windowed pages: `pages-src/<page>.html`, ported by `scripts/port-pages.mjs`.
+- Fullscreen pages: `fs-src/<page>.html`, built by `scripts/build-fs.mjs` into `public/` (the top-level addresses:
+  `/home`, `/grades` ...; Home is also `/`). Old `/IS/` and `/fs/` addresses still open them.
+- Windowed pages: `pages-src/<page>.html`, ported by `scripts/port-pages.mjs` to `app/wn/` (addresses under `/wn/`).
 - Code more than one page uses goes in `public/js/averages-<thing>.js`, not copied into each page. Fullscreen-only
   shared code goes in `averages-fs-*.js` or `averages-fs-data.js` (`FSD` data, `FSX` helpers, `FSA.adapt`).
 - New shared globals are named `Av<Thing>` (as `AvI18n`). The existing `FSD`, `FSX`, `FSA` stay as they are.

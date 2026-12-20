@@ -34,14 +34,14 @@
     'schoology-signin': ['[data-lms="schoology"]'],
     'turnin-feature': ['#addSubmissionBtn', '.submit-dropzone.live-drop', '[data-draft-action="submit"]'],
     'messaging-features': [
-      '.nav-link[data-page="messages"]', '[data-href^="messages.html"]', '[href^="messages.html"]', '[href^="/messages"]',
+      '.nav-link[data-page="messages"]', '[data-href^="messages.html"]', '[href^="messages.html"]', '[href^="/messages"]', '[href^="/wn/messages"]',
       '#block-messages', '#modalMessageBtn', '#tcMessage',
     ],
     'notifications-features': ['.settings-nav-item[data-section="notifications"]', '.settings-section[data-section="notifications"]'],
   };
   // Pages that are a feature on their own: a notice goes over them while it's off.
   const PAGES = [
-    { path: /^\/messages(\.html)?\/?$/, key: 'messaging-features', title: 'Messages is turned off right now', text: 'You can still message your teachers on Schoology. Check back here later.', back: ['/home', 'Back to Home'] },
+    { path: /^\/wn\/messages(\.html)?\/?$/, key: 'messaging-features', title: 'Messages is turned off right now', text: 'You can still message your teachers on Schoology. Check back here later.', back: ['/wn/home', 'Back to Home'] },
   ];
   const CACHE = 'averages_features';
   const API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';

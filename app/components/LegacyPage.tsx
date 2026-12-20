@@ -245,6 +245,14 @@ export default function LegacyPage({
         window.location.href = "/";
         return;
       }
+      // Signed in for sure: "/" can open the start page again right away (worker/index.js marks it bounced for 15 s)
+      if (session.mode === "live") {
+        try {
+          document.cookie = `averages_bounced=; Path=/; Max-Age=0; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+        } catch {
+          /* cookies off */
+        }
+      }
 
       if (pageId === "onboarding" && session.mode === "live" && !session.incognito) {
         let done = false;

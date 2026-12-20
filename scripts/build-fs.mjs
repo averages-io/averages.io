@@ -7,8 +7,18 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, "../fs-src");
-const OUT = path.resolve(HERE, "../public/IS");
-const OLD = path.resolve(HERE, "../public/fs");
+// Fullscreen is the main look: its pages are at the top level (/home, /grades ...). Windowed is under /wn/ (port-pages.mjs).
+const OUT = path.resolve(HERE, "../public");
+// Older addresses that still have to open the right page: /IS/<page> (until 2026-12) and /fs/<page> (before 10-30)
+const OLD_DIRS = [path.resolve(HERE, "../public/IS"), path.resolve(HERE, "../public/fs")];
+/** The file a page is built to: the 404 page can't be 404.html (Next.js writes its own there). */
+const outName = (file) => (file === "404.html" ? "not-found.html" : file);
+/** Where an old /IS/ or /fs/ page address goes now. */
+const NOW_AT = (page) => (page === "signin" ? "/" : page === "404" ? "/not-found" : "/" + page);
+/** Windowed-only pages that had top-level addresses: they move to /wn/ (calendar links and old notifications have them). */
+const WINDOWED_ONLY = ["course-home", "course-materials", "gradebook", "assignment"];
+/** A page that only sends the browser on to `to`, keeping the query and the #part. */
+const moved = (to) => `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Averages.io</title><script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=${to}"></noscript>\n`;
 const JS_FILE = path.resolve(HERE, "../public/js/averages-fs.js");
 const DATA_FILE = path.resolve(HERE, "../public/js/averages-fs-data.js");
 const TURNIN_FILE = path.resolve(HERE, "../public/js/averages-fs-turnin.js");
@@ -274,8 +284,8 @@ export function darkCss(pageCss) {
 function build() {
   if (!fs.existsSync(SRC)) { console.log("  fs-src/ missing: no Fullscreen pages"); return; }
   fs.mkdirSync(OUT, { recursive: true });
-  fs.rmSync(OLD, { recursive: true, force: true });
-  fs.mkdirSync(OLD, { recursive: true });
+  for (const d of OLD_DIRS) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
+  for (const name of WINDOWED_ONLY) fs.writeFileSync(path.join(OUT, name + ".html"), moved("/wn/" + name));
   const ver = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex").slice(0, 10);
   // Every script in public/js by its version: /js/* is cached for a year, so a script one of our
   // scripts loads later (the turn-in's averages-submit.js and averages-cloud.js, push) has to be asked for by a
@@ -405,15 +415,20 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     s = s.replace(/<\/head>/, `<style id="fsSide">${SIDE_CSS}</style>\n</head>`);
     s = s.replace(/<title>([^<]*?)\s*Mock<\/title>/, "<title>$1</title>");
     s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
-    s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);
-    s = charsetFirst(s, file);
-    fs.writeFileSync(path.join(OUT, file), s);
-    // the old address moves here
     const page = file.replace(/\.html$/, "");
-    fs.writeFileSync(path.join(OLD, file), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Averages.io</title><script>location.replace("/IS/${page}" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=/IS/${page}"></noscript>\n`);
+    // which page this is, for the scripts (the address can't say: Home is also at "/", the 404 page at any address)
+    s = s.replace(/<head>/, `<head>\n<meta name="av-page" content="${page}">\n<script>${STORAGE_RENAME}</script>`);
+    s = charsetFirst(s, file);
+    fs.writeFileSync(path.join(OUT, outName(file)), s);
+    // the old addresses move here
+    for (const d of OLD_DIRS) fs.writeFileSync(path.join(d, file), moved(NOW_AT(page)));
     n++;
   }
-  console.log(`  ok  ${n} Fullscreen pages -> public/IS/ (old /fs/ addresses move there)`);
+  for (const d of OLD_DIRS) { fs.writeFileSync(path.join(d, "signin.html"), moved("/")); fs.writeFileSync(path.join(d, "index.html"), moved("/")); }
+  // "/wn" alone: Windowed's Home
+  fs.mkdirSync(path.join(OUT, "wn"), { recursive: true });
+  fs.writeFileSync(path.join(OUT, "wn", "index.html"), moved("/wn/home"));
+  console.log(`  ok  ${n} Fullscreen pages -> public/ (old /IS/ and /fs/ addresses move there)`);
 }
 
 
@@ -457,7 +472,7 @@ function charsetFirst(s, file) {
 // (the rename away from the old name). Put first in every page's <head>, the sign-in page too.
 const STORAGE_RENAME = "(function(){try{[localStorage,sessionStorage].forEach(function(st){var ks=[];for(var i=0;i<st.length;i++){var k=st.key(i);if(k&&k.indexOf('schoolagy_')===0)ks.push(k)}ks.forEach(function(k){var n='averages_'+k.slice(10);if(st.getItem(n)===null)st.setItem(n,st.getItem(k));st.removeItem(k)})})}catch(e){}})();";
 
-// The sign-in page (/IS/signin, shown at "/" by worker/index.js). Signed out, so none of
+// The sign-in page (/signin, shown at "/" by worker/index.js). Signed out, so none of
 // the app's data scripts: just its version line, the theme, the checking logo and the error messages.
 function buildSignin() {
   let s = fs.readFileSync(path.join(SRC, "signin.html"), "utf8");

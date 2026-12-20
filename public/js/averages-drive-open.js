@@ -38,9 +38,9 @@
 
   const path = window.location.pathname.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
   const p = pending();
-  if (p && !p.bounced && path !== '/' && path !== '/files' && path !== '/settings' && !/^\/onboard/.test(path)) {
+  if (p && !p.bounced && path !== '/' && path !== '/wn/files' && path !== '/wn/settings' && !/^\/onboard/.test(path)) {
     try { sessionStorage.setItem(KEY, JSON.stringify(Object.assign({}, p, { bounced: true }))); } catch { /* storage off */ }
-    window.location.replace('/files');
+    window.location.replace('/wn/files');
   }
 
   window.AveragesDriveOpen = { pending, clear };

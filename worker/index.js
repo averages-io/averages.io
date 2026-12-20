@@ -7,7 +7,10 @@ const BOUNCE_COOKIE = "averages_bounced";
 const BOUNCE_SECONDS = 15;
 /** Where "/" sends a signed-in student: set by the app's pages from the look and Open to they picked. */
 const START_COOKIE = "averages_start";
-const START_RE = /^\/(IS\/)?(home|courses|calendar|grades|messages|assignments|files|contacts)$/;
+// Fullscreen's pages are at the top level, Windowed's under /wn/; "/IS/..." is how Fullscreen's were saved until 2026-12
+const START_RE = /^\/(wn\/|IS\/)?(home|courses|calendar|grades|messages|assignments|files|contacts)$/;
+/** Fullscreen's Home: shown at "/" itself. */
+const HOME = "/home";
 
 /** @param {string | null} header @param {string} name */
 export function cookieValue(header, name) {
@@ -34,7 +37,8 @@ export function hasCookie(header, name) {
 }
 
 /**
- * Where a request for "/" should go: the start page ("/home", "/IS/home", ...), or null for the sign-in page.
+ * Where a request for "/" should go: the start page ("/home" for Fullscreen's Home, which "/" shows itself; "/grades",
+ * "/wn/home", ...), or null for the sign-in page.
  * @param {Request} request
  */
 export function frontDoor(request) {
@@ -44,10 +48,11 @@ export function frontDoor(request) {
   if (KEEP_PARAMS.some((p) => url.searchParams.has(p))) return null;
   const cookies = request.headers.get("Cookie");
   if (!hasCookie(cookies, SIGNED_IN_COOKIE) || hasCookie(cookies, BOUNCE_COOKIE)) return null;
-  // Straight to the page they open to (Fullscreen's own address when that's their look), skipping /home's redirect
+  // The page they open to: Fullscreen's Home (shown right here), another page they picked, or Windowed's. A Windowed
+  // student without the cookie yet gets Fullscreen's Home, which sends them on to Windowed's.
   let start = "";
   try { start = decodeURIComponent(cookieValue(cookies, START_COOKIE)); } catch { start = ""; }
-  return START_RE.test(start) ? start : "/home";
+  return START_RE.test(start) ? start.replace(/^\/IS\//, "/") : HOME;
 }
 
 /**
@@ -107,13 +112,29 @@ function launchFromSchoology(request, domain) {
 }
 
 /**
- * The sign-in page, shown at "/" (fs-src/signin.html, built to /IS/signin). The address stays "/", so nothing
+ * The sign-in page, shown at "/" (fs-src/signin.html, built to /signin). The address stays "/", so nothing
  * flashes and links to "/" keep working.
  * @param {Request} request @param {{ ASSETS: { fetch: (r: Request) => Promise<Response> } }} env
  */
 function signinPage(request, env) {
   const url = new URL(request.url);
-  return env.ASSETS.fetch(new Request(new URL("/IS/signin", url).toString(), { method: request.method, headers: request.headers }));
+  return env.ASSETS.fetch(new Request(new URL("/signin", url).toString(), { method: request.method, headers: request.headers }));
+}
+
+/**
+ * Fullscreen's Home, shown at "/" for a signed-in student (the address stays "/"). Marked as bounced like a redirect
+ * from "/" is: if the session turns out to be gone, the page sends them back to "/" and gets the sign-in page, not a loop.
+ * @param {Request} request @param {{ ASSETS: { fetch: (r: Request) => Promise<Response> } }} env
+ */
+async function homePage(request, env) {
+  const url = new URL(request.url);
+  const page = await env.ASSETS.fetch(new Request(new URL(HOME, url).toString(), { method: request.method, headers: request.headers }));
+  const res = new Response(page.body, page);
+  res.headers.append("Set-Cookie", `${BOUNCE_COOKIE}=1; Path=/; Max-Age=${BOUNCE_SECONDS}; Secure; SameSite=Lax`);
+  // which page "/" is depends on the cookies: never kept as one or the other
+  res.headers.set("Cache-Control", "no-cache");
+  res.headers.append("Vary", "Cookie");
+  return res;
 }
 
 /**
@@ -176,7 +197,7 @@ export default {
     // Share to Averages reaching here means the app's service worker (public/sw.js), which takes the files, wasn't
     // running: Turn in opens without them instead of an error page
     if (request.method === "POST" && url.pathname === "/share-target") {
-      return new Response(null, { status: 303, headers: { Location: "/IS/assignments?turnin=1", "Cache-Control": "no-store" } });
+      return new Response(null, { status: 303, headers: { Location: "/assignments?turnin=1", "Cache-Control": "no-store" } });
     }
     if (request.method === "POST" && url.pathname === "/") {
       let body = "";
@@ -185,6 +206,7 @@ export default {
       return launchRedirect(request, go);
     }
     const to = frontDoor(request);
+    if (to === HOME) return homePage(request, env);
     if (to) {
       return new Response(null, {
         status: 302,
