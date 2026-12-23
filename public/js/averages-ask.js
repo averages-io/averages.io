@@ -702,7 +702,7 @@
       var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
       // a step opens to what it ran (the live row, what it's doing now, has nothing under it)
       var r = e.target.closest('button.ask-sr'); if (r && !r.disabled && r.nextElementSibling) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
-      var nx = e.target.closest('.ask-nx button'); if (nx) { ask(nx.getAttribute('data-nx')); return; }
+      var nx = e.target.closest('.ask-nx button'); if (nx) { var pk = null; try { pk = JSON.parse(nx.getAttribute('data-pick') || 'null'); } catch (x) { /* asked as typed */ } ask(nx.getAttribute('data-nx'), pk); return; }
       var ex = e.target.closest('button.ask-ex');
       if (ex) { q.value = ex.getAttribute('data-ex') || ''; fit(); q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (x) { /* not a text box */ } return; }
       var cp = e.target.closest('.ask-cp');
@@ -713,11 +713,11 @@
       }
       var all = e.target.closest('.ask-all'); if (all) { all.parentNode.querySelectorAll('.ask-card[hidden]').forEach(function (x) { x.hidden = false; }); all.remove(); }
     });
-    /** Questions to ask next, under the newest answer only. each: the question, or [its label, the question]. */
+    /** Questions to ask next, under the newest answer only. each: { text, pick (its lookup), label (when it isn't the question) }. */
     function suggest(a, list) {
       if (!list.length) return;
       var n = document.createElement('div'); n.className = 'ask-nx'; n.setAttribute('role', 'group'); n.setAttribute('aria-label', t('Ask next'));
-      n.innerHTML = list.map(function (x) { var l = x.pop ? x : [x, x]; return '<button type="button" data-no-t data-nx="' + esc(l[1]) + '">' + esc(l[0]) + '</button>'; }).join('');
+      n.innerHTML = list.map(function (x) { return '<button type="button" data-no-t data-nx="' + esc(x.text) + '"' + (x.pick ? ' data-pick="' + esc(JSON.stringify(x.pick)) + '"' : '') + '>' + esc(x.label || x.text) + '</button>'; }).join('');
       a.appendChild(n);
     }
     // an answer as it's shown: the steps (or when it was saved), the text, its sources and the line under it
@@ -760,7 +760,7 @@
           (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
         a.appendChild(box);
       }
-      if (!old && window.AvAskView) suggest(a, window.AvAskView.next(res, V, VIEW, turns.map(function (x) { return x.q; }).concat(asked || '')));
+      if (!old && window.AvAskView) suggest(a, window.AvAskView.next(res, V, VIEW, [].map.call(log.querySelectorAll('.ask-u'), function (x) { return x.textContent; }).concat(asked || '')));
       // under the answer, shown on hover: copy it, the neurons it used and today's share of the allowance (the tokens on
       // hover), and when. An older API without neurons shows the tokens, as before.
       var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, nr = res.neurons;
@@ -776,7 +776,8 @@
       a.appendChild(ft);
       a.addEventListener('mouseenter', function () { ft.querySelector('.ask-ago').textContent = ago(at); });
     }
-    function ask(text) {
+    /** pick: the lookup a suggested question is for (typed questions have none). */
+    function ask(text, pick) {
       text = String(text || '').trim();
       if (!text || busy) return;
       busy = true; var mine = gen, myTurns = turns, myMeta = meta;
@@ -812,9 +813,10 @@
         if (!res.parts) {
           st.remove();
           var p = document.createElement('p'); p.className = 'ask-err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable) + (res.error ? ' (' + res.error + ')' : ''); a.appendChild(p);
-          if (/^(network|ask_unavailable|ask_data_unavailable|schoology_busy)$/.test(res.error || '')) suggest(a, [[t('Try again'), text]]);
+          if (/^(network|ask_unavailable|ask_data_unavailable|schoology_busy)$/.test(res.error || '')) suggest(a, [{ label: t('Try again'), text: text, pick: pick }]);
           down(); return;
         }
+        if (window.AvAskView) res = window.AvAskView.examples(res);   // its example questions name this student's classes and work
         paint(a, st, res, secs, Date.now(), false, text);
         // kept in this chat only, so a follow-up ("and in Biology?") knows what came before
         // (into this chat's own list, even if it moved from the window to the page meanwhile)
@@ -833,6 +835,7 @@
       };
       var post = function (list, rows) {
         var b = { question: text, useMessages: msgsOn(), lang: (window.AvI18n && window.AvI18n.lang) || 'en', perms: list, history: turns.slice(-4), calendarDates: schoolDates(list) };
+        if (pick) b.pick = pick;
         if (rows && rows.length) b.rows = rows;   // on-device prep: the items A.I. search found here
         return fetch(API + '/ai/ask', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', accept: 'application/x-ndjson, application/json' }, body: JSON.stringify(b) })
           .then(function (r) {
@@ -846,7 +849,7 @@
       var boxes = perms();
       // on-device prep (chat history and on-device prep on, A.I. search running here): A.I. search looks the question up
       // first, and what it finds goes with it. Anything else, or nothing found in time, goes as before.
-      var canPrep = labsOn() && window.AvAI && typeof window.AvAI.loaded === 'function' && window.AvAI.loaded();
+      var canPrep = !pick && labsOn() && window.AvAI && typeof window.AvAI.loaded === 'function' && window.AvAI.loaded();
       if (canPrep) event({ status: 'Searching on this device' });
       (canPrep ? prep(text, myTurns, boxes) : Promise.resolve(null)).then(function (pr) {
         if (pr) event({ step: pr.step });

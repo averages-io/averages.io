@@ -507,28 +507,77 @@
 
   // ---------- what to ask next ----------
   const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  /** Up to three questions that follow from this answer, not ones already asked in this chat. */
+  // a title a question can name and have found: a number or a kind of work in it, and no word that means several things
+  // ("last", "all")
+  const LOOSE = /\b(last|latest|recent|newest|next|first|all|every|each|any|these|those|this|that|it|them|everything|week|month|today|yesterday|semester|quarter|class|course|average)\b/i;
+  const nameable = (s) => !LOOSE.test(s) && (/\d/.test(s) || /\b(labs?|reports?|essays?|tests?|quiz|exams?|projects?|worksheets?|papers?|presentations?)\s*$/i.test(s)) && String(s).length <= 60;
+  /** What's on this account right now, for questions about it: only things that are here are ever suggested. */
+  function mine() {
+    const F = D(), now = Date.now(), asg = arr(F.ASG).filter((a) => cls(a.c)), due = asg.filter((a) => a.st === 'due' && a.dueAt >= now).sort((a, b) => a.dueAt - b.dueAt), week = due.filter((a) => a.dueAt < now + 7 * DAY), graded = arr(F.WORK).filter((w) => cls(w.c) && !w.missing && w.at && typeof w.got === 'number' && w.of > 0);
+    const classes = arr(F.CLASSES).filter((c) => !c.none);
+    return { due, week, graded, classes,
+      missing: asg.filter((a) => a.st === 'missing'), days: new Set(due.filter((a) => a.dueAt < now + 14 * DAY).map((a) => dayOf(a.dueAt))).size,
+      tests: due.filter((a) => a.dueAt < now + 30 * DAY && (a.kind === 'test' || /\b(tests?|quiz(?:zes)?|exams?|midterm|final)\b/i.test(a.t))), turned: asg.filter((a) => a.turnedAt && now - a.turnedAt < 7 * DAY), notes: graded.filter((w) => w.note),
+      // two with the same title ("Homework 1" in two classes) could open the wrong one
+      named: graded.filter((w) => nameable(w.n) && graded.filter((x) => norm(x.n) === norm(w.n)).length === 1), low: classes.slice().sort((a, b) => a.pct - b.pct)[0] || null };
+  }
+  /**
+   * Up to three questions that follow from this answer: { text, pick }. Each is about something on this account (a class,
+   * an assignment, work that's due), and isn't one already asked in this chat. pick is the lookup that answers it (the
+   * API's PICKS), so a suggested question always runs the right one, whatever its words or its language.
+   */
   function next(res, view, U, asked) {
-    const F = D(), out = [], v = (view && view.v) || {}, seen = asked.map(norm), real = (c) => c.origName || c.name;
-    const add = (text, ...needs) => { if (text && !needs.some((n) => !U.may(n)) && !seen.includes(norm(text)) && !out.includes(text)) out.push(text); };
-    const list = arr(F.CLASSES), miss = arr(F.ASG).filter((a) => a.st === 'missing').length, c = v.cid ? cls(v.cid) : null;
-    const nameable = (s) => (/\d/.test(s) || /\b(labs?|reports?|essays?|tests?|quiz|exams?|projects?|worksheets?|papers?|presentations?)\s*$/i.test(s)) && s.length <= 60;
-    const newest = arr(F.WORK).find((w) => !w.missing && w.at && typeof w.got === 'number' && nameable(w.n) && !(v.w && String(w.id) === v.w.id));
-    const newestIn = c && arr(F.WORK).find((w) => w.c === c.id && !w.missing && w.at && nameable(w.n) && !(v.w && String(w.id) === v.w.id));
-    const missQ = () => { if (miss) add(t('What am I missing?'), 'assignments', 'grades'); };
-    const dueQ = () => add(t('What\'s due this week?'), 'assignments');
-    const howQ = (k) => { if (k && !k.none) add(tx('How am I doing in {x}?', real(k)), 'courses', 'grades'); };
-    const takesQ = (k) => { if (!k || k.none || ((window.AvI18n && window.AvI18n.lang) || 'en') !== 'en') return; const up = LETTERS.slice().reverse().find(([m]) => m > k.pct && m >= 80 && !/^A\+$/.test(letter(m))); if (up) add(`What do I need to get ${/^A/.test(up[1]) ? 'an' : 'a'} ${up[1]} in ${real(k)}?`, 'courses', 'grades'); };
-    const onQ = (w) => { if (w) add(tx('How did I do on {x}?', w.n), 'grades', 'assignments'); };
-    if (v.kind === 'week' || v.kind === 'one') { const f = v.first ? v.first.w : v.w, withFiles = arr(res.refs).find((r) => nameable(r.title) && (/\d attachments?/.test(r.sub || '') || arr(F.raw && F.raw.files && F.raw.files.files).some((x) => x.kind === 'assignment' && String(x.parent) === ids(r).a))); if (withFiles) add(tx('What files do I have for {x}?', withFiles.title), 'files'); missQ(); add(t('What\'s my busiest day coming up?'), 'assignments'); howQ(f && cls(f.c)); onQ(newest); }
-    else if (v.kind === 'missing') { const f = v.first && v.first.w; dueQ(); howQ(f && cls(f.c)); add(t('Make me a study plan for this week'), 'assignments'); }
-    else if (v.kind === 'class') { takesQ(c); onQ(newestIn); if (c) add(tx('How is my grade in {x} calculated?', real(c)), 'courses', 'grades'); missQ(); }
-    else if (v.kind === 'result') { howQ(c); onQ(newestIn || newest); add(t('What comments did my teachers leave?'), 'grades', 'assignments'); dueQ(); }
-    else if (v.kind === 'need') { howQ(c); if (c) add(tx('What\'s due in {x}?', real(c)), 'courses', 'assignments'); dueQ(); }
-    else if (v.kind === 'files') { dueQ(); add(t('What drafts do I have?'), 'drafts'); add(t('What did I turn in this week?'), 'turnins'); }
-    else if (v.kind === 'classes') { const low = list.filter((k) => !k.none).sort((a, b) => a.pct - b.pct)[0]; howQ(low); takesQ(low); add(t('What\'s my GPA?'), 'gpa'); missQ(); }
-    dueQ(); missQ(); onQ(newest); add(t('How are my grades?'), 'courses', 'grades'); add(t('Any tests coming up?'), 'assignments');
+    const M = mine(), out = [], v = (view && view.v) || {}, seen = asked.map(norm), real = (c) => c.origName || c.name, c = v.cid ? cls(v.cid) : null;
+    const add = (when, text, tool, args, ...needs) => { if (when && text && !needs.some((n) => !U.may(n)) && !seen.includes(norm(text)) && !out.some((x) => x.text === text)) out.push({ text, pick: { tool, args } }); };
+    const en = ((window.AvI18n && window.AvI18n.lang) || 'en') === 'en', not = (w) => !(v.w && String(w.id) === String(v.w.id)), inC = (w) => !!c && w.c === c.id;
+    // ones that name something of theirs
+    const howQ = (k) => add(k && !k.none, k && tx('How am I doing in {x}?', real(k)), 'class_summary', { class: k && real(k), about: 'grade' }, 'courses', 'grades');
+    const onQ = (w) => add(w, w && tx('How did I do on {x}?', w.n), 'open_item', { kind: 'assignment', name: w && w.n, class: w && real(cls(w.c)), about: 'score' }, 'courses', 'grades', 'assignments');
+    const dueInQ = (k) => add(k && M.due.some((a) => a.c === k.id), k && tx('What\'s due in {x}?', real(k)), 'find_assignments', { class: k && real(k), due: 'upcoming', sort: 'soonest' }, 'courses', 'assignments');
+    const madeQ = (k) => add(k && !k.none, k && tx('How is my grade in {x} calculated?', real(k)), 'grade_breakdown', { class: k && real(k) }, 'courses', 'grades');
+    const takesQ = (k) => { if (!k || k.none || !en) return; const up = LETTERS.slice().reverse().find(([m]) => m > k.pct && m >= 80 && letter(m) !== 'A+'); if (up) add(true, `What do I need to get ${/^A/.test(up[1]) ? 'an' : 'a'} ${up[1]} in ${real(k)}?`, 'what_it_takes', { class: real(k), target: up[1] }, 'courses', 'grades'); };
+    const filesQ = () => { const all = arr(D().raw && D().raw.files && D().raw.files.files), r = arr(res.refs).find((x) => nameable(x.title) && ids(x).a && all.some((f) => f.kind === 'assignment' && String(f.parent) === ids(x).a)); add(r, r && tx('What files do I have for {x}?', r.title), 'find_files', { name: r && r.title, class: r && real(cls(ids(r).c)) }, 'files', 'courses'); };
+    // ones with nothing to name: only when there's something to answer with
+    const missQ = () => add(M.missing.length, t('What am I missing?'), 'missing_work', {}, 'assignments', 'grades');
+    const dueQ = () => add(M.week.length, t('What\'s due this week?'), 'find_assignments', { due: 'this_week', sort: 'soonest' }, 'assignments');
+    const busyQ = () => add(M.days > 1 && M.due.length > 2, t('What\'s my busiest day coming up?'), 'workload', {}, 'assignments');
+    const planQ = () => add(M.week.length > 1, t('Make me a study plan for this week'), 'study_plan', {}, 'assignments');
+    const notesQ = () => add(M.notes.some(not), t('What comments did my teachers leave?'), 'teacher_comments', {}, 'grades', 'assignments');
+    const testsQ = () => add(M.tests.length, t('Any tests coming up?'), 'upcoming_tests', {}, 'assignments');
+    const sentQ = () => add(M.turned.length, t('What did I turn in this week?'), 'find_turnins', { when: 'past_week' }, 'turnins');
+    const gpaQ = () => add(M.classes.length > 1, t('What\'s my GPA?'), 'get_gpa', {}, 'gpa');
+    const newest = M.named.find(not), newestIn = M.named.find((w) => inC(w) && not(w)), first = v.first ? v.first.w : v.w, firstC = first && cls(first.c);
+    if (v.kind === 'week' || v.kind === 'one') { filesQ(); missQ(); busyQ(); howQ(firstC); }
+    else if (v.kind === 'missing') { howQ(firstC); dueQ(); planQ(); }
+    else if (v.kind === 'class') { takesQ(c); onQ(newestIn); dueInQ(c); madeQ(c); }
+    else if (v.kind === 'result') { howQ(c); onQ(newestIn); notesQ(); }
+    else if (v.kind === 'need') { howQ(c); dueInQ(c); onQ(newestIn); }
+    else if (v.kind === 'files') { dueQ(); sentQ(); }
+    else if (v.kind === 'classes') { howQ(M.low); takesQ(M.low); gpaQ(); }
+    // then whatever this account has most use for now
+    missQ(); dueQ(); testsQ(); onQ(newest); howQ(M.low); dueInQ(M.due[0] && cls(M.due[0].c)); gpaQ();
     return out.slice(0, 3);
+  }
+
+  /**
+   * "What Ask A.I. can do" comes with example questions written ahead of time. The ones that name a class or an
+   * assignment get one of this student's, or lose the name when there's none that fits.
+   */
+  function examples(res) {
+    if (!arr(res && res.parts).some((p) => arr(p.sources).some((x) => x.kind === 'example'))) return res;
+    const M = mine(), real = (c) => c.origName || c.name, any = M.classes[0], other = M.classes[1] || any, open = M.due.find((a) => nameable(a.t)) || M.missing.find((a) => nameable(a.t));
+    const taught = arr(D().CLASSES).find((c) => c.teacher) || null;
+    const NEW = {
+      'what\'s my grade in Spanish?': any ? `what's my grade in ${real(any)}?` : 'what are my grades?',
+      'how is my grade in Algebra calculated?': other ? `how is my grade in ${real(other)} calculated?` : '',
+      'what do I need on the final to get an A?': any ? `what do I need to get an A in ${real(M.low)}?` : '',
+      'did I turn in the lab report?': open ? `did I turn in ${open.t}?` : 'what did I turn in?',
+      'what\'s my English teacher\'s email?': taught ? `who teaches ${real(taught)}?` : 'who are my teachers?',
+      'what are the instructions for the Unit 3 essay?': open ? `what are the instructions for ${open.t}?` : '',
+    };
+    const swap = (s) => String(s || '').replace(/Try:\s*"([^"]+)"/, (all, q) => (q in NEW ? (NEW[q] ? `Try: "${NEW[q].replace(/"/g, '')}"` : 'Ask about any of yours') : all));
+    const ref = (r) => (r && r.kind === 'example' ? Object.assign({}, r, { sub: swap(r.sub) }) : r);
+    return Object.assign({}, res, { parts: res.parts.map((p) => Object.assign({}, p, { text: p.item ? swap(p.text) : p.text, sources: arr(p.sources).map(ref) })), refs: arr(res.refs).map(ref) });
   }
 
   // ---------- one set of listeners for every answer (they move from the window to the page) ----------
@@ -546,6 +595,7 @@
 
   window.AvAskView = {
     make,
+    examples: (res) => { try { return examples(res); } catch (e) { return res; } },
     /** next(), or none if something goes wrong: the answer itself always shows. */
     next: (...a) => { try { return next(...a); } catch (e) { if (window.console) console.warn('[ask] suggestions', e); return []; } },
   };
