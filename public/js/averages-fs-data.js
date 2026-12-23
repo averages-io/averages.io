@@ -1458,7 +1458,7 @@
     + '.fs-saved-stack.calm,.fs-saved-stack.calm .fs-saved{transition:none}'
     + '.fs-saved{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:56px;padding:8px 8px 8px 16px;border-radius:14px;background:#ecfdf3;color:#0b6b3a;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #a6e9c2;font-size:15px;font-weight:800}'
     + '.fs-saved .ok{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;background:#12965a;color:#fff}.fs-saved .ok svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}'
-    + '.fs-saved .t{flex:1;min-width:0}.fs-saved.back{overflow:hidden}.fs-saved.back>*{opacity:0}'
+    + '.fs-saved .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fs-saved.back{overflow:hidden}.fs-saved.back>*{opacity:0}'
     + '.fs-saved button{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}.fs-saved button:hover{background:rgba(18,150,90,.12)}.fs-saved button:focus-visible{outline:2px solid #12965a;outline-offset:2px}'
     + '.fs-saved button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}'
     + 'html[data-theme=dark] .fs-saved{background:#0f2a1c;color:#7be0a8;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 0 1px #1e5a3a}html[data-theme=dark] .fs-saved .ok{background:#2fbf7a;color:#0f2a1c}'
@@ -1605,17 +1605,19 @@
     // comes up from below the stack, then settles into place
     el.style.opacity = '0'; el.style.transform = 'translateY(16px)';
     stack.appendChild(el); cards.push(c);
+    // always one line: a message too long for the card (a long name, a longer language) says "Changes saved" instead
+    var t = el.querySelector('.t'); if (t.scrollWidth > t.clientWidth) t.textContent = termT('Changes saved');
     void el.offsetHeight;
     stackLay();
     if (!stackOpen) cardTimer(c);
   }
   function choose(cid, v) {
     var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
-    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved('Grading period updated.'); return; }
+    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved('Grading period updated'); return; }
     var per = {}, cids = termCids(), base = p.mode === 'auto' ? 'auto' : p.mode === 'final' ? 'final' : (p.all || 'auto');
     cids.forEach(function (c) { var cur = p.mode === 'adv' ? (p.per[c] || base) : base; if (cur !== base) per[c] = cur; });
     per[cid] = v;
-    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved('Grading period updated.');
+    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved('Grading period updated');
   }
   /** A class's emoji as the page draws it (its Twemoji art when the page has it), else the emoji itself. */
   function termEmoji(e) {

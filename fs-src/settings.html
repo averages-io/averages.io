@@ -4792,11 +4792,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const startNow = () => startOf(optGet().openTo)[0];
   // the choice menus in Appearance: the saved option, its choices (the first is the default, saved as no value) and the toast
   const PICKS = {
-    score: { k: 'stickerScores', t: 'Scores on status stickers', list: [['points', 'Points'], ['percent', 'Percent']], done: v => v === 'percent' ? 'Graded stickers now show the percent.' : 'Graded stickers now show the points.' },
-    dec: { k: 'gradeDecimals', t: 'Decimals on grades', list: [['one', '97.3%'], ['none', '97%']], done: v => v === 'none' ? 'Grades now show whole percents.' : 'Grades now show one decimal.' },
-    week: { k: 'weekStart', t: 'Week starts on', list: [['sun', 'Sunday'], ['mon', 'Monday']], done: v => `Weeks now start on ${v === 'mon' ? 'Monday' : 'Sunday'}.` },
-    clock: { k: 'clock', t: 'Clock', list: [['12', '12-hour'], ['24', '24-hour']], done: v => v === '24' ? 'Times now show as 15:30.' : 'Times now show as 3:30 PM.' },
-    due: { k: 'dueStyle', t: 'Due dates', list: [['date', 'Dates'], ['count', 'Countdown']], done: v => v === 'count' ? 'Due dates now count down the days.' : 'Due dates now show the date.' },
+    score: { k: 'stickerScores', t: 'Scores on status stickers', list: [['points', 'Points'], ['percent', 'Percent']], done: v => v === 'percent' ? 'Stickers show percents' : 'Stickers show points' },
+    dec: { k: 'gradeDecimals', t: 'Decimals on grades', list: [['one', '97.3%'], ['none', '97%']], done: v => v === 'none' ? 'Showing whole percents' : 'Showing one decimal' },
+    week: { k: 'weekStart', t: 'Week starts on', list: [['sun', 'Sunday'], ['mon', 'Monday']], done: v => v === 'mon' ? 'Weeks start on Monday' : 'Weeks start on Sunday' },
+    clock: { k: 'clock', t: 'Clock', list: [['12', '12-hour'], ['24', '24-hour']], done: v => v === '24' ? '24-hour clock is on' : '12-hour clock is on' },
+    due: { k: 'dueStyle', t: 'Due dates', list: [['date', 'Dates'], ['count', 'Countdown']], done: v => v === 'count' ? 'Showing a countdown' : 'Showing due dates' },
   };
   const pickNow = id => { const P = PICKS[id], v = optGet()[P.k]; return P.list.some(x => x[0] === v) ? v : P.list[0][0]; };
   const pickT = id => PICKS[id].list.find(x => x[0] === pickNow(id))[1];
@@ -5376,7 +5376,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const p = store.get('averages_profile') || {}; if (!p.name && PROFILE.name) p.name = PROFILE.name; p.email = v; p.emailVerified = !!verified;
       store.set('averages_profile', p); FSX.syncPush(); dlgClose(true); redraw();
       if (!v) FSX.api('/email', { method: 'DELETE' }).catch(() => {});   // and the verified copy kept for account updates
-      FSX.saved(!v ? 'Removed your email.' : 'Email verified.');
+      FSX.saved(!v ? 'Email removed' : 'Email verified');
     };
     // ---- step 1: the email ----
     function showEmail() {
@@ -5535,7 +5535,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         const fresh = photo && photo !== PROFILE.photo;
         PROFILE.name = n; PROFILE.photo = photo;
         // A new photo goes to the account's copy first (like Windowed), so the synced profile points at it.
-        const save = () => { store.set('fsmock_profile2', photo ? { name: n, photo } : { name: n, photo: '' }); redraw(); avSync(); FSX.syncPush(); FSX.saved('Saved your profile.'); };
+        const save = () => { store.set('fsmock_profile2', photo ? { name: n, photo } : { name: n, photo: '' }); redraw(); avSync(); FSX.syncPush(); FSX.saved('Profile saved'); };
         if (fresh) { toast('Saving your photo…'); photoUpload(photo).then(save, save); } else save();
       } });
     const pv = () => { const a = d.el.querySelector('#sgPhAv'), nm = d.el.querySelector('#sgName').value.trim() || PROFILE.name, A = window.AveragesAvatar; a.classList.toggle('photo', !!photo);
@@ -5569,7 +5569,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         LIVE.busy = 'notif';
         Promise.resolve(ask).then(perm => {
           if (perm !== 'granted') { LIVE.busy = ''; toast('Your browser said no. Allow notifications for Averages.io in its site settings, then try again.'); return; }
-          return window.AveragesPush.enable(pushTypes()).then(r => { LIVE.busy = ''; if (r.ok) { SG.notif = true; SGV.flip = 'notif'; redraw(); FSX.saved('Browser notifications are on.'); } else toast(r.code === 'plus_required' ? 'Browser notifications come with Plus.' : 'Couldn\'t turn on notifications. Try again in a moment.'); });
+          return window.AveragesPush.enable(pushTypes()).then(r => { LIVE.busy = ''; if (r.ok) { SG.notif = true; SGV.flip = 'notif'; redraw(); FSX.saved('Notifications are on'); } else toast(r.code === 'plus_required' ? 'Browser notifications come with Plus.' : 'Couldn\'t turn on notifications. Try again in a moment.'); });
         });
   }
   const SC_CAT = [
@@ -5622,7 +5622,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const def = JSON.stringify(rows) === JSON.stringify([SC_DEF]);
     return stage + tray + (def ? '' : row('shortcuts-reset', 'Default shortcuts', '', btn('screset', 'Reset')));
   }
-  const scAdd = id => { const rows = scRows(), ri = rows.findIndex((r, i) => r.length < SC_ROW_MAX[i]); if (ri < 0 || rows.flat().includes(id)) return; rows[ri].push(id); scSaveRows(rows); redraw(); const it = scInfo(id); FSX.saved(`${it ? it.t : 'Shortcut'} added to Home.`); };
+  const scAdd = id => { const rows = scRows(), ri = rows.findIndex((r, i) => r.length < SC_ROW_MAX[i]); if (ri < 0 || rows.flat().includes(id)) return; rows[ri].push(id); scSaveRows(rows); redraw(); FSX.saved('Shortcut added'); };
   // dragging a shortcut: within its row or to the other one (a full row takes no more); arrow keys do the same
   let hDrag = null;
   // a row wider than this pane is drawn smaller, as one line, the way it looks on Home
@@ -5686,7 +5686,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!e || e.type === 'pointercancel') { redraw(); return; }
     if (!(el && el.closest('.sg-stage')) && !d.c.hasAttribute('data-tray')) hOff(d);   // let go outside the dotted area
     const rows = hRowsNow().filter((r, i) => i === 0 || r.length);   // an empty second row isn't kept
-    if (JSON.stringify(rows) !== JSON.stringify(scRows())) { scSaveRows(rows); redraw(); if (rows.flat().includes(d.c.dataset.hsc)) hRefocus(d.c.dataset.hsc); FSX.saved('Home shortcuts updated.'); }
+    if (JSON.stringify(rows) !== JSON.stringify(scRows())) { scSaveRows(rows); redraw(); if (rows.flat().includes(d.c.dataset.hsc)) hRefocus(d.c.dataset.hsc); FSX.saved('Shortcuts updated'); }
     else redraw();
   };
   document.addEventListener('pointerup', hDrop); document.addEventListener('pointercancel', hDrop);
@@ -5695,11 +5695,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (c.hasAttribute('data-tray')) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scAdd(c.dataset.hsc); } return; }
     const id = c.dataset.hsc, rows = scRows(), ri = rows.findIndex(r => r.includes(id)), ci = rows[ri].indexOf(id), k = e.key;
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); let r = rows.map(l => l.filter(x => x !== id)); if (!r[0].length && r[1]) r = [r[1]]; r = r.filter((l, i) => i === 0 || l.length);
-      scSaveRows(r); redraw(); FSX.saved('Shortcut removed from Home.'); return; }
+      scSaveRows(r); redraw(); FSX.saved('Shortcut removed'); return; }
     if (k === 'ArrowLeft' || k === 'ArrowRight') { const to = ci + (k === 'ArrowLeft' ? -1 : 1); if (to < 0 || to >= rows[ri].length) return; e.preventDefault(); rows[ri].splice(ci, 1); rows[ri].splice(to, 0, id); }
     else if (k === 'ArrowUp' || k === 'ArrowDown') { const rj = ri + (k === 'ArrowUp' ? -1 : 1); if (!rows[rj] || rows[rj].length >= SC_ROW_MAX[rj]) return; e.preventDefault(); rows[ri].splice(ci, 1); rows[rj].splice(Math.min(ci, rows[rj].length), 0, id); }
     else return;
-    scSaveRows(rows); redraw(); hRefocus(id); FSX.saved('Home shortcuts updated.');
+    scSaveRows(rows); redraw(); hRefocus(id); FSX.saved('Shortcuts updated');
   });
   const courseIds = () => { const saved = FSX.courseOrder.get().filter(id => CLASSES.some(c => c.id === id)); return saved.concat(CLASSES.slice().sort((a, b) => a.period - b.period).map(c => c.id).filter(id => !saved.includes(id))); };
   function courseRows() {
@@ -5715,7 +5715,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     [ids[i], ids[j]] = [ids[j], ids[i]]; FSX.courseOrder.set(ids); CLASSES.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); renderSide(); redraw();
     const b = document.querySelector(`[data-act="cmove"][data-cid="${CSS.escape(id)}"][data-d="${d}"]:not(:disabled)`) || document.querySelector(`[data-act="cmove"][data-cid="${CSS.escape(id)}"]:not(:disabled)`);
     if (b) b.focus({ preventScroll: true });
-    const c = CLASSES.find(x => x.id === id); FSX.saved(`Moved ${c ? c.name : 'the course'} to number ${j + 1}.`);
+    FSX.saved('Course order updated');
   }
   let cDrag = null;
   document.addEventListener('pointerdown', e => {
@@ -5741,10 +5741,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     document.body.classList.remove('sg-dragon'); if (!d.on) return;
     d.rows.forEach(r => { r.style.transform = ''; r.classList.remove('sg-dragging'); });
     if (d.to === d.from) return;
-    if (d.row.dataset.dsc) { const l = scList(), [mv] = l.splice(d.from, 1); l.splice(d.to, 0, mv); scSave(l); redraw(); FSX.saved('Home shortcuts updated.'); return; }
+    if (d.row.dataset.dsc) { const l = scList(), [mv] = l.splice(d.from, 1); l.splice(d.to, 0, mv); scSave(l); redraw(); FSX.saved('Shortcuts updated'); return; }
     const ids = courseIds(), [moved] = ids.splice(d.from, 1); ids.splice(d.to, 0, moved);
     FSX.courseOrder.set(ids); CLASSES.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); renderSide(); redraw();
-    const c = CLASSES.find(x => x.id === moved); FSX.saved(`Moved ${c ? c.name : 'the course'} to number ${d.to + 1}.`);
+    FSX.saved('Course order updated');
   };
   document.addEventListener('pointerup', cDrop); document.addEventListener('pointercancel', cDrop);
   const pushTypes = () => ({ grades: SG.nGrades, assignments: SG.nAssign, due: SG.nDue, messages: SG.nMsgs, announcements: SG.nAnn });
@@ -5768,7 +5768,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (el.querySelector('#sgEndTxt').value.trim().toLowerCase() !== WORD) { el.querySelector('#sgEndTxt').focus(); return false; }
         toast('Ending Plus…');
         FSX.api('/billing/end-now', { method: 'POST', json: {} }).then(b => {
-          LIVE.billing = Object.assign({}, LIVE.billing, b); SG.plan = b && b.plus ? 'plus' : 'free'; redraw(); FSX.saved('Plus has ended. You\'re on Classic.');
+          LIVE.billing = Object.assign({}, LIVE.billing, b); SG.plan = b && b.plus ? 'plus' : 'free'; redraw(); FSX.saved('Plus has ended');
         }, e => toast(e && e.message === 'billing_no_subscription' ? 'There\'s no plan to end.' : e && e.message === 'billing_not_ending' ? 'Your plan renews. Use Manage plan to cancel it first.' : 'Couldn\'t end Plus. Try again in a moment.'));
       } });
     const inp = d.el.querySelector('#sgEndTxt'), okb = d.el.querySelector('[data-dlg="ok"]');
@@ -5783,7 +5783,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function setPlan(k) { if (k === 'plus') stripe('checkout'); }
   function setMode(m) {
     if (m === SG.mode) return;
-    if (m === 'classic') { try { localStorage.setItem('averages_account_mode', 'classic'); } catch (_) {} FSX.saved('Back to Classic. Your settings sync again.'); setTimeout(() => location.reload(), 600); return; }
+    if (m === 'classic') { try { localStorage.setItem('averages_account_mode', 'classic'); } catch (_) {} FSX.saved('Back to Classic'); setTimeout(() => location.reload(), 600); return; }
     dlgOpen({ title: 'Switch to Incognito?', ok: 'Switch to Incognito', danger: true, body: `<p>Incognito stores nothing about you on our servers. It turns off Sync across devices and deletes what it stored, disconnects Canva, Google Drive and OneDrive, deletes your calendar link and turns off browser notifications.</p><p>Files you saved to those apps stay in your accounts. You can come back to Classic anytime.</p>`,
       onOk: () => {
         toast('Switching to Incognito…');
@@ -5800,7 +5800,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function disconnect(k) {
     const keep = { drive: 'Files in your Google Drive stay there.', canva: 'Designs you made stay in your Canva account.', onedrive: 'Files in your OneDrive stay there.' }[k];
     dlgOpen({ title: `Disconnect ${APPS[k]}?`, ok: 'Disconnect', danger: true, body: `<p>${keep} Averages just can't open them anymore. You can connect again anytime.</p>`,
-      onOk: () => { FST.disconnect(k).then(() => { SG[k] = false; if (SG.openIn === k) SG.openIn = ['canva', 'drive', 'onedrive'].find(a => SG[a]) || 'canva'; redraw(); FSX.saved(`Disconnected ${APPS[k]}.`); }, e => toast(FST.message(e))); } });
+      onOk: () => { FST.disconnect(k).then(() => { SG[k] = false; if (SG.openIn === k) SG.openIn = ['canva', 'drive', 'onedrive'].find(a => SG[a]) || 'canva'; redraw(); FSX.saved(`${APPS[k]} disconnected`); }, e => toast(FST.message(e))); } });
   }
   // ---------- change a keyboard shortcut: press the new keys ----------
   function kbRecord(a) {
@@ -5808,7 +5808,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const name = a === 'search' ? 'Search anything' : 'Search this page';
     let pick = null;
     const d = dlgOpen({ title: `New keys for ${esc(name)}`, ok: 'Save', body: `<p>Press the keys you want to use.${a === 'search' ? ' Use Ctrl' + (/Mac|iPhone|iPad/.test(navigator.platform || '') ? ' or ⌘' : '') + ' with a letter, so it still works while you type.' : ''}</p><div class="sg-kbrec" tabindex="0" id="sgKbRec" aria-live="polite"><span class="sg-keys"><kbd>…</kbd></span></div><p class="sg-kbmsg" id="sgKbMsg"></p>`,
-      onOk: () => { if (!pick) { d.el.querySelector('#sgKbRec').focus(); return false; } KS.set(a, pick); sgPane(); FSX.saved(`${name} is now ${KS.label(pick).join(' ')}.`); } });
+      onOk: () => { if (!pick) { d.el.querySelector('#sgKbRec').focus(); return false; } KS.set(a, pick); sgPane(); FSX.saved('Keyboard shortcut updated'); } });
     const rec = d.el.querySelector('#sgKbRec'), msg = d.el.querySelector('#sgKbMsg'), okb = d.el.querySelector('[data-dlg="ok"]');
     okb.disabled = true; rec.focus();
     const BROWSER = ['w', 't', 'n', 'q', 'r', 'l', 'p', 'tab'];
@@ -5888,7 +5888,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         LIVE.busy = ''; redraw();
         const link = on && !fresh && $('sgPane').querySelector('[data-set="calLink"]');
         if (link && !calm() && link.animate) link.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-        FSX.saved(on ? (fresh ? 'Made a new link. The old one stopped working.' : 'Calendar sync is on. Add the link to your calendar app.') : (pushKept() ? 'Calendar sync is off. Your calendar link stopped working.' : 'Calendar sync is off. Your calendar link stopped working, and we deleted your saved sign-in.'));
+        FSX.saved(on ? (fresh ? 'New link made' : 'Calendar sync is on') : 'Calendar sync is off');
       };
       on ? finish() : drop(was, finish);
     }, e => {
@@ -5933,18 +5933,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         const flipped = (v, msg) => L.set(v).then(() => { SGV.askHistN = undefined; SGV.flip = 'askLabs'; sgPane(); FSX.saved(msg); });
         if (L.wanted()) dlgOpen({ title: 'Turn off chat history and on-device prep?', danger: true, ok: 'Turn off',
           body: '<p>Every Ask A.I. chat saved on this computer is deleted, and questions go to Ask A.I. the usual way. This can\'t be undone.</p>',
-          onOk: () => { flipped(false, 'Off. Your saved chats on this computer were deleted.'); } });
+          onOk: () => { flipped(false, 'Chat history is off'); } });
         else dlgOpen({ title: 'Turn on chat history and on-device prep?', ok: 'Turn on',
           body: '<p><b>Chat history.</b> Each Ask A.I. chat is saved on this computer, in the Averages app, until you delete it. Nothing about it is saved on our servers. Signing out deletes it.</p>'
             + '<p><b>On-device prep.</b> When A.I. search is running on this computer, it finds the classes and assignments your question is about first, and they go with your question. Ask A.I. checks each one against your Schoology data, then answers from them, using fewer neurons. Other questions are asked the usual way.</p>',
-          onOk: () => { flipped(true, 'On. Your Ask A.I. chats are saved on this computer.'); } });
+          onOk: () => { flipped(true, 'Chat history is on'); } });
         return;
       }
       if (k === 'askOn' || k === 'askMsgs') { if (k === 'askOn') SGV.askOn = SGV.askOn === false; else SGV.askMsgs = !SGV.askMsgs; SGV.flip = k; sgPane(); return; }
       if (k === 'bgrefresh') {
         // Background refresh: the 30-second check for anything new while Averages is open
         const on = optGet().backgroundRefresh === false; saveOpt('backgroundRefresh', on);
-        SGV.flip = 'bgrefresh'; sgPane(); FSX.saved(on ? 'Background refresh is on' : 'Background refresh is off. Averages checks when you open a page.'); return;
+        SGV.flip = 'bgrefresh'; sgPane(); FSX.saved(on ? 'Background refresh is on' : 'Background refresh is off'); return;
       }
       if (k === 'potato') {
         const on = document.body.classList.toggle('potato-mode'); store.set('fsmock_potato', on);
@@ -5974,13 +5974,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (k === 'aiOn') {
         const A = window.AvAI; if (!A || !AIX.st) return;
         // off (also in the middle of the download or the check): stops it and deletes what was saved
-        if ((AIX.st.on && AIX.st.saved) || AIX.st.busy) { A.remove().then(() => { SGV.flip = 'aiOn'; FSX.saved('A.I. search is off. We deleted its download from this device.'); }); return; }
-        A.download(AIX.st.v).then(() => FSX.saved('A.I. search is on. Try it in search anything.'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
+        if ((AIX.st.on && AIX.st.saved) || AIX.st.busy) { A.remove().then(() => { SGV.flip = 'aiOn'; FSX.saved('A.I. search is off'); }); return; }
+        A.download(AIX.st.v).then(() => FSX.saved('A.I. search is on'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
         return;
       }
-      if (k === 'trServer') { const L = window.AvI18n, on = !L.serverOn(); L.setServer(on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Our server translates when this browser can\'t' : 'Only this device translates now'); return; }
+      if (k === 'trServer') { const L = window.AvI18n, on = !L.serverOn(); L.setServer(on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Server translation is on' : 'Server translation is off'); return; }
       if (k === 'notif' && !SG.notif) { notifConsent(); return; }
-      if (k === 'notif') { window.AveragesPush.disable().then(() => { SG.notif = false; SGV.flip = 'notif'; redraw(); FSX.saved(LIVE.cal && LIVE.cal.on ? 'Browser notifications are off. Your sign-in stays saved for calendar sync.' : 'Browser notifications are off. We deleted your saved sign-in.'); }); return; }
+      if (k === 'notif') { window.AveragesPush.disable().then(() => { SG.notif = false; SGV.flip = 'notif'; redraw(); FSX.saved('Notifications are off'); }); return; }
       if (k === 'cal') {
         if (!(LIVE.cal && LIVE.cal.on)) { calConsent(); return; }
         if (!pushKept()) { calSet(false); return; }
@@ -5994,22 +5994,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         FSX.api('/media/photo/share', { method: 'POST', json: { on } }).then(r => {
           LIVE.share = Object.assign({}, LIVE.share, { on, photo: r && r.photo, classes: r && r.classes || 0 }); LIVE.busy = ''; SGV.flip = 'mateShare'; redraw();
           if (on) shareNeedsPhoto();
-          FSX.saved(on ? 'Classmates who use Averages see your photo now.' : 'Your photo is hidden from classmates now.');
+          FSX.saved(on ? 'Classmates see your photo' : 'Photo hidden');
         }, e => {
           LIVE.busy = ''; redraw();
           toast(e && e.message === 'not_supported' ? 'Only for Schoology classes for now.' : 'Couldn\'t save that. Try again in a moment.');
         });
         return;
       }
-      if (k === 'facPhotos') { const on = OPTS().facultyPhotos === false; saveOpt('facultyPhotos', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Faculty photos show where you see your teachers.' : 'Your teachers show as initials.'); return; }
-      if (k === 'ctSchool') { SG.ctSchool = !SG.ctSchool; saveOpt('contactsSearch', SG.ctSchool ? 'school' : 'everyone'); t.setAttribute('aria-checked', SG.ctSchool); t.querySelector('.sw').classList.toggle('on', SG.ctSchool); sgNav(); FSX.saved(SG.ctSchool ? 'Add contacts searches just your school now.' : 'Add contacts searches all of Schoology now.'); return; }
-      if (k === 'tnPop') { SG.tnPop = !SG.tnPop; saveOpt('turnInSummary', SG.tnPop); t.setAttribute('aria-checked', SG.tnPop); t.querySelector('.sw').classList.toggle('on', SG.tnPop); FSX.saved(SG.tnPop ? 'The summary shows after you turn in.' : 'No summary after you turn in.'); return; }
-      if (k === 'officePdf') { SG.officePdf = !SG.officePdf; saveOpt('officePdfPreviews', SG.officePdf); t.setAttribute('aria-checked', SG.officePdf); t.querySelector('.sw').classList.toggle('on', SG.officePdf); FSX.saved(SG.officePdf ? 'Office files preview as PDFs.' : 'Office files open as the original.'); return; }
-      if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); FSX.saved(SG.previews ? 'File previews on.' : 'File previews off.'); return; }
-      if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (r.ok) FSX.saved('Notification settings updated.'); else toast('Couldn\'t save that. Try again in a moment.'); }); return; }
-      if (k === 'hideGrades') { const on = !optGet().hideGrades; optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Grades stay blurred until you tap them.' : 'Grades show right away.'); return; }
-      if (k === 'hideLocked') { const on = !optGet().hideLockedHome; optSet('hideLockedHome', on || null); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Locked assignments are hidden.' : 'Locked assignments show again.'); return; }
-      if (k === 'letters') { const on = optGet().stickerLetters === false; optSet('stickerLetters', on ? null : false); sgPane(); FSX.saved(on ? 'Graded stickers show the letter.' : 'Graded stickers show just the score.'); return; }
+      if (k === 'facPhotos') { const on = OPTS().facultyPhotos === false; saveOpt('facultyPhotos', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Faculty photos are on' : 'Faculty photos are off'); return; }
+      if (k === 'ctSchool') { SG.ctSchool = !SG.ctSchool; saveOpt('contactsSearch', SG.ctSchool ? 'school' : 'everyone'); t.setAttribute('aria-checked', SG.ctSchool); t.querySelector('.sw').classList.toggle('on', SG.ctSchool); sgNav(); FSX.saved(SG.ctSchool ? 'Searching your school' : 'Searching all of Schoology'); return; }
+      if (k === 'tnPop') { SG.tnPop = !SG.tnPop; saveOpt('turnInSummary', SG.tnPop); t.setAttribute('aria-checked', SG.tnPop); t.querySelector('.sw').classList.toggle('on', SG.tnPop); FSX.saved(SG.tnPop ? 'Turn-in summary is on' : 'Turn-in summary is off'); return; }
+      if (k === 'officePdf') { SG.officePdf = !SG.officePdf; saveOpt('officePdfPreviews', SG.officePdf); t.setAttribute('aria-checked', SG.officePdf); t.querySelector('.sw').classList.toggle('on', SG.officePdf); FSX.saved(SG.officePdf ? 'Office files show as PDFs' : 'Office files show originals'); return; }
+      if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); FSX.saved(SG.previews ? 'File previews are on' : 'File previews are off'); return; }
+      if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (r.ok) FSX.saved('Notifications updated'); else toast('Couldn\'t save that. Try again in a moment.'); }); return; }
+      if (k === 'hideGrades') { const on = !optGet().hideGrades; optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Grades are hidden' : 'Grades are showing'); return; }
+      if (k === 'hideLocked') { const on = !optGet().hideLockedHome; optSet('hideLockedHome', on || null); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Locked work is hidden' : 'Locked work is showing'); return; }
+      if (k === 'letters') { const on = optGet().stickerLetters === false; optSet('stickerLetters', on ? null : false); sgPane(); FSX.saved(on ? 'Stickers show letters' : 'Stickers show scores'); return; }
       SG[k] = !SG[k];
       // switches that change what else shows redraw the section; the rest just flip
       if (['notif', 'nDue', 'cal', 'early'].includes(k)) { SGV.flip = k; redraw(); }
@@ -6025,14 +6025,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         const nm = x => 'Almost Intelligent Search ' + (x === 'q8' ? '8-bit' : '4-bit'), old = AIX.st.v;
         const go = () => {
           if (!(AIX.st.on && AIX.st.saved)) { try { const o = JSON.parse(localStorage.getItem('averages_ai') || '{}') || {}; o.v = v; localStorage.setItem('averages_ai', JSON.stringify(o)); } catch (_) {} }
-          A.download(v).then(() => FSX.saved(`Installed ${nm(v)}.`), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
+          A.download(v).then(() => FSX.saved('A.I. search installed'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
         };
         // only one version is kept: installing the other deletes the one on this device, so ask first
         if (AIX.st.any || AIX.st.saved || AIX.st.on) dlgOpen({ title: 'Replace your current model?', ok: 'Delete and install', danger: true, body: `<p>Only one on device model can be selected at a time. Installing <b>${nm(v)}</b> will uninstall <b>${nm(old)}</b>.</p><p>You can download it again any time.</p>`, onOk: go });
         else go();
         return;
       }
-      if (s.dataset.seg === 'lang') { const L = window.AvI18n; if (L && L.choice !== s.dataset.v) { s.parentElement.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-pressed', b === s)); try { sessionStorage.setItem('averages_fs_saved', 'Language updated.'); } catch (_) {} L.switchTo(s.dataset.v); } return; }   // the logo while the page comes back in the new language; syncs to your other devices
+      if (s.dataset.seg === 'lang') { const L = window.AvI18n; if (L && L.choice !== s.dataset.v) { s.parentElement.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-pressed', b === s)); try { sessionStorage.setItem('averages_fs_saved', 'Language updated'); } catch (_) {} L.switchTo(s.dataset.v); } return; }   // the logo while the page comes back in the new language; syncs to your other devices
       const k = s.dataset.seg, v = s.dataset.v; if (SG[k] === v) return; SG[k] = v;
       s.parentElement.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-pressed', b === s)); segSync(s.parentElement.parentElement, true); sgSave(); sgNav();
       if (k === 'layout' && v === 'windowed') {
@@ -6041,36 +6041,36 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (window.__averagesSplash && window.__averagesSplash.show) window.__averagesSplash.show(4000);
         location.replace('/wn/settings');
       }
-      if (k === 'theme') { sgPane(); FSX.syncPush(); FSX.saved(v === 'dark' ? 'Dark colors on.' : v === 'auto' ? 'Pages follow your device now.' : 'Light colors on.'); }
-      if (k === 'openIn') { try { localStorage.setItem('averages_default_editor', v === 'onedrive' ? 'onedrive' : v === 'drive' ? 'gdrive' : 'canva'); } catch (_) {} if (window.AvPrefs) window.AvPrefs.changed('averages_default_editor'); FSX.saved(`Office files open in ${APPS[v]}.`); }
+      if (k === 'theme') { sgPane(); FSX.syncPush(); FSX.saved(v === 'dark' ? 'Dark mode is on' : v === 'auto' ? 'Matching your device' : 'Light mode is on'); }
+      if (k === 'openIn') { try { localStorage.setItem('averages_default_editor', v === 'onedrive' ? 'onedrive' : v === 'drive' ? 'gdrive' : 'canva'); } catch (_) {} if (window.AvPrefs) window.AvPrefs.changed('averages_default_editor'); FSX.saved(`Opening in ${APPS[v]}`); }
       return;
     }
     const sw = e.target.closest('[data-accent]');
-    if (sw) { if (SG.accent === sw.dataset.accent) return; SG.accent = sw.dataset.accent; applyAccent(); $('sgPane').querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-pressed', b === sw)); sgSave(); sgNav(); FSX.syncPush(); FSX.saved('Accent color updated.'); return; }
+    if (sw) { if (SG.accent === sw.dataset.accent) return; SG.accent = sw.dataset.accent; applyAccent(); $('sgPane').querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-pressed', b === sw)); sgSave(); sgNav(); FSX.syncPush(); FSX.saved('Accent color updated'); return; }
     const md = e.target.closest('[data-mode]'); if (md) { if (md.getAttribute('aria-disabled') === 'true') { toast(FSD.me.incognito ? 'Accounts under 13 stay in Incognito.' : `Incognito turns off sync across devices, so it can't be used with ${PLANS[SG.plan].t}. Cancel it in Plan first.`); return; } setMode(md.dataset.mode); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const k = a.dataset.act;
     if (k === 'aimodel') aiGo(a.dataset.arg);
     else if (k === 'aimodelback') aiGo(null);
     else if (k === 'askcancel') window.axCancel();
-    else if (k === 'askunauth') dlgOpen({ title: 'Unauthorize Ask A.I.?', body: '<p>Are you sure? Ask A.I. will be removed from the app, and you will need to authorize it again to use it.</p>', ok: 'Unauthorize', danger: true, onOk: () => { SGV.askAuth = false; sgPane(); FSX.saved('Ask A.I. is unauthorized.'); } });
+    else if (k === 'askunauth') dlgOpen({ title: 'Unauthorize Ask A.I.?', body: '<p>Are you sure? Ask A.I. will be removed from the app, and you will need to authorize it again to use it.</p>', ok: 'Unauthorize', danger: true, onOk: () => { SGV.askAuth = false; sgPane(); FSX.saved('Ask A.I. unauthorized'); } });
     else if (k === 'aidown') {
       const A = window.AvAI, st = AIX.st; if (!A || !st) return;
       const q = SGV.aiModel === 'search8' ? 'q8' : 'q4', to = (SGV.aiVer || {})[q], up = to === A.VARIANTS[q].model, verb = up ? 'Update' : 'Downgrade';
       dlgOpen({ title: verb + ' to this version?', body: '<p>Are you sure? This replaces the version on this device with <b>' + esc(to) + '</b>. It downloads again (' + A.mb(A.VARIANTS[q].bytes) + ').</p>', ok: verb, danger: !up,
-        onOk: () => { SGV.aiInst = Object.assign(SGV.aiInst || {}, { [q]: to }); A.remove().then(() => A.download(q)).then(() => FSX.saved((up ? 'Updated to ' : 'Downgraded to ') + to + '.'), e => { if (e && e.message === 'stopped') return; toast('The download didn\'t finish. Try again.'); }); } });
+        onOk: () => { SGV.aiInst = Object.assign(SGV.aiInst || {}, { [q]: to }); A.remove().then(() => A.download(q)).then(() => FSX.saved((up ? 'Updated to ' : 'Downgraded to ') + to), e => { if (e && e.message === 'stopped') return; toast('The download didn\'t finish. Try again.'); }); } });
     }
     else if (k === 'aiuninstall') {
       const A = window.AvAI, st = AIX.st; if (!A || !st) return;
       dlgOpen({ title: 'Uninstall this model?', body: '<p>Are you sure? This removes the download from this device (' + A.mb(st.bytes || 0) + '). You can download it again any time.</p>', ok: 'Uninstall', danger: true,
-        onOk: () => A.remove().then(() => FSX.saved('Uninstalled. A.I. search is off until you download it again.')) });
+        onOk: () => A.remove().then(() => FSX.saved('A.I. search uninstalled')) });
     }
     else if (k === 'aiopts') {
       const A = window.AvAI, st = AIX.st; if (!A || !st) return;
       let pick = st.on ? 'off' : 'on';
       const opt = (id, t, d) => `<button type="button" class="sg-opt" data-dact="${id}" aria-pressed="${pick === id}" style="text-align:left"><b>${t}</b><small>${d}</small></button>`;
       const d = dlgOpen({ title: 'Options', ok: 'Apply', body: '<div class="sg-opts" role="radiogroup" style="grid-template-columns:1fr">' + (st.on ? opt('off', 'Turn this model off', 'Search stops using it. The download stays on this device, so turning it back on is instant.') : opt('on', 'Turn this model on', 'Search uses it again. It is already on this device.')) + opt('del', 'Delete it', 'Removes the download from this device (' + A.mb(st.bytes || 0) + '). You can download it again any time.') + '</div>',
-        onOk: () => { if (pick === 'del') A.remove().then(() => FSX.saved('Deleted. A.I. search is off until you turn it on again.')); else { const on = pick === 'on'; (on ? A.download(st.v) : A.remove()).then(() => FSX.saved(on ? 'A.I. search is on.' : 'A.I. search is off. We deleted its download from this device.'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); }); } } });
+        onOk: () => { if (pick === 'del') A.remove().then(() => FSX.saved('A.I. search deleted')); else { const on = pick === 'on'; (on ? A.download(st.v) : A.remove()).then(() => FSX.saved(on ? 'A.I. search is on' : 'A.I. search is off'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); }); } } });
       d.onAct = (id, el) => { pick = id; el.querySelectorAll('[data-dact]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dact === id)); };
     }
     else if (k === 'askauth' && askIncog()) return;
@@ -6138,7 +6138,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'startdd') ddOpen(a);
     else if (k === 'profile') { if (!PROF_LOCKED) editProfile(); }
     else if (k === 'kbset') kbRecord(a.dataset.arg);
-    else if (k === 'kbreset') { if (window.AveragesShortcuts) window.AveragesShortcuts.set(a.dataset.arg, null); sgPane(); FSX.saved('Back to the usual keys.'); }
+    else if (k === 'kbreset') { if (window.AveragesShortcuts) window.AveragesShortcuts.set(a.dataset.arg, null); sgPane(); FSX.saved('Keys reset'); }
     else if (k === 'avemail') { if (!incog()) editEmail(); }
     else if (k === 'signout') {
       a.outerHTML = `<div class="sg-soc" role="group" aria-label="Sign out"><span class="t"><b>Sign out of Averages.io?</b><small>You can sign back in with Schoology any time.</small></span><button class="btn" data-act="socancel">Cancel</button><button class="btn sg-soyes" data-act="soyes">Sign out</button></div>`;
@@ -6157,10 +6157,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'pay' || k === 'receipts') stripe('portal');
     else if (k === 'endnow') endEarly();
     else if (k === 'cmove') courseMove(a.dataset.cid, +a.dataset.d);
-    else if (k === 'scdel') { let rows = scRows().map(r => r.filter(x => x !== a.dataset.sc)); if (!rows[0].length && rows[1]) rows = [rows[1]]; rows = rows.filter((r, i) => i === 0 || r.length); scSaveRows(rows); redraw(); FSX.saved('Shortcut removed from Home.'); }
+    else if (k === 'scdel') { let rows = scRows().map(r => r.filter(x => x !== a.dataset.sc)); if (!rows[0].length && rows[1]) rows = [rows[1]]; rows = rows.filter((r, i) => i === 0 || r.length); scSaveRows(rows); redraw(); FSX.saved('Shortcut removed'); }
     else if (k === 'scadd') scAdd(a.dataset.sc);
-    else if (k === 'screset') { scSave(SC_DEF.slice(), true); redraw(); FSX.saved('Home shortcuts are back to the default.'); }
-    else if (k === 'creset') { FSX.courseOrder.clear(); CLASSES.sort((a, b) => a.period - b.period); renderSide(); redraw(); FSX.saved('Back to period order.'); }
+    else if (k === 'screset') { scSave(SC_DEF.slice(), true); redraw(); FSX.saved('Shortcuts reset'); }
+    else if (k === 'creset') { FSX.courseOrder.clear(); CLASSES.sort((a, b) => a.period - b.period); renderSide(); redraw(); FSX.saved('Back to period order'); }
     else if (k === 'credits') FSX.newTab('https://github.com/averages-io/averages.io/blob/main/THIRD-PARTY-NOTICES.md');
     // the whole guide (/agents.md) onto the clipboard, to paste into an agent. ClipboardItem takes the read as a promise, so Safari still counts the tap.
     else if (k === 'agentcopy') {
@@ -6171,7 +6171,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         else text().then(t => navigator.clipboard.writeText(t)).then(ok, bad);
       } catch (err) { bad(); }
     }
-    else if (k === 'aidel') { if (window.AvAI) window.AvAI.remove().then(() => FSX.saved('Deleted. A.I. search is off until you turn it on again.')); }
+    else if (k === 'aidel') { if (window.AvAI) window.AvAI.remove().then(() => FSX.saved('A.I. search deleted')); }
     else if (k === 'airetest') { if (window.AvAI) window.AvAI.retest().then(ok => toast(ok ? 'It works in this browser now. Try it in search anything.' : 'Still not in this browser. Try Chrome or Edge.'), e => { if (!e || e.message !== 'stopped') toast('Couldn\'t check just now. Try again.'); }); }
     else if (k === 'airetry') { if (window.AvAI && AIX.st) window.AvAI.download(AIX.st.v).catch(() => {}); }
     else if (k === 'askhistclear') {
@@ -6182,7 +6182,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'install') { if (window.AVI) window.AVI.prompt().then(r => { if (r === 'accepted') toast('Installed. Averages opens in its own window now.'); }); }
     else if (k === 'cache') { try { CACHE_KEYS.forEach(x => sessionStorage.removeItem(x)); Object.keys(sessionStorage).filter(x => x.startsWith('averages_extras_')).forEach(x => sessionStorage.removeItem(x)); } catch (_) {} redraw(); toast('Cleared. Pages load fresh from Schoology next time.'); }
     else if (k === 'test') testNote();
-    else if (k === 'connect') { const app = a.dataset.app; FST.connect(app).then(() => { if (app !== 'canva') { SG[app] = FST.connected(app); if (SG[app] && !SG[SG.openIn]) SG.openIn = app; redraw(); FSX.saved(`Connected ${APPS[app]}.`); } }, e => toast(FST.message(e))); }
+    else if (k === 'connect') { const app = a.dataset.app; FST.connect(app).then(() => { if (app !== 'canva') { SG[app] = FST.connected(app); if (SG[app] && !SG[SG.openIn]) SG.openIn = app; redraw(); FSX.saved(`${APPS[app]} connected`); } }, e => toast(FST.message(e))); }
     else if (k === 'disconnect') disconnect(a.dataset.app);
     else if (k === 'calcopy') { const v = $('sgCalLink').value; try { navigator.clipboard.writeText(v); } catch (err) {} $('sgCalLink').select(); toast('Copied your calendar link.'); }
     else if (k === 'calg') FSX.newTab('https://calendar.google.com/calendar/r?cid=' + encodeURIComponent($('sgCalLink').value));
@@ -6244,7 +6244,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const next = v === 'auto' || !ZONES.includes(v) && v !== 'UTC' ? null : v;
     if ((optGet().timeZone || null) === next) { if (inp) inp.value = next ? tzLabel(next) : (window.AvI18n ? AvI18n.t('Automatic') : 'Automatic'); return; }
     optSet('timeZone', next); sgPane();
-    FSX.saved(next ? `Time zone set to ${tzLabel(next)}.` : 'Time zone follows this device again.');
+    FSX.saved(next ? 'Time zone updated' : 'Time zone is automatic');
     const again = $('sgPane').querySelector('[data-tzin]'); if (again) again.focus({ preventScroll: true });
   }
   $('sgPane').addEventListener('focusin', e => { if (e.target.matches('[data-tzin]')) tzOpen(e.target); });
@@ -6300,10 +6300,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const pk = dd && dd.pk, tk = dd && dd.tk, from = dd && dd.b;
     ddClose(true);
     // Grading period: Advanced opens the per-class popup; the others apply to every class
-    if (tk) { if (v === 'adv') FSX.term.open(from); else if (v !== FSX.term.mode()) { FSX.term.set(v); FSX.saved(v === 'final' ? 'Every class now shows the whole course.' : 'Every class now shows the current grading period.'); } return; }
+    if (tk) { if (v === 'adv') FSX.term.open(from); else if (v !== FSX.term.mode()) { FSX.term.set(v); FSX.saved('Grading period updated'); } return; }
     if (pk) { const P = PICKS[pk]; if (pickNow(pk) === v) return; optSet(P.k, v === P.list[0][0] ? null : v); sgPane(); FSX.saved(P.done(v)); return; }
     if (startNow() === v) return;
-    optSet('openTo', v === 'home' ? null : v); sgPane(); FSX.saved(`Averages opens to ${startOf(v)[1]} next time.`);
+    optSet('openTo', v === 'home' ? null : v); sgPane(); FSX.saved(`Opens to ${startOf(v)[1]}`);
   }
   document.addEventListener('pointerdown', e => { if (dd && !e.target.closest('.sg-ddm') && !e.target.closest('[data-act="startdd"]')) ddClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd) { e.preventDefault(); e.stopImmediatePropagation(); ddClose(true); } }, true);
