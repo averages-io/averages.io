@@ -1251,6 +1251,8 @@
     hold: function (v) { v = !!v; if (v !== HELD) { HELD = v; show(); } },
     setPerms: function (list) { LS.set('averages_ask_perms', JSON.stringify((list || []).map(Boolean))); synced(); },
     open: pageOpen, popup: popOpen, ready: function () { return check(); },
+    /** Plus just started or ended (Settings > Plan): ask again instead of using the kept answer. */
+    recheck: function () { return check().then(function (ok) { ALLOWED = ok; KNOWN = true; show(); if (ok && !incog()) loadChoice(); return ok; }); },
     /** Chat history and on-device prep (Settings > A.I. Models > Ask A.I.): one setting, for the Averages app on a computer. */
     labs: {
       available: webApp, wanted: labsWanted, on: labsOn,

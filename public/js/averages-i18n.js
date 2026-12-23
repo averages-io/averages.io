@@ -427,6 +427,8 @@
     },
     items: items, harvest: harvest, shortDate: shortDate, names: names,
     timeOf: function (ms) { if (lang === 'en') return null; try { var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined; var o = { hour: 'numeric', minute: '2-digit', timeZone: z }; if (window.FSX && window.FSX.h24 && window.FSX.h24()) o.hourCycle = 'h23'; return new Date(ms).toLocaleTimeString(LOCALE[lang], o); } catch (e) { return null; } },
+    /** Plus just started or ended (Settings > Plan). */
+    plusChanged: function (ok) { plusOk = !!ok; },
     // Advanced translation
     trOn: function () { return TR_ON; },
     setItems: function (on) {
