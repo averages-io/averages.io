@@ -32,6 +32,8 @@ const AVATAR_FILE = path.resolve(HERE, "../public/js/averages-avatar.js");
 const AI_FILE = path.resolve(HERE, "../public/js/averages-ai.js");
 // Ask A.I. (server answers, Plus): the top-bar button, its window and page, the sidebar link
 const ASK_FILE = path.resolve(HERE, "../public/js/averages-ask.js");
+// Ask A.I.'s answers laid out to fit the question, and the questions suggested under them
+const ASKV_FILE = path.resolve(HERE, "../public/js/averages-ask-view.js");
 // A.I. agents in the student's browser: read-only tools for Chrome's WebMCP (off unless the "webmcp" switch is on)
 const WEBMCP_FILE = path.resolve(HERE, "../public/js/averages-webmcp.js");
 // Other languages: the word lists in public/i18n and the script that uses them, first in <head> so the page draws in the student's language
@@ -299,7 +301,7 @@ function build() {
   const JSV_TAG = `<script>window.AVG_JSV=${JSON.stringify(JSV)};window.AVG_BUILD=${JSON.stringify(APP_BUILD)};window.AVG_APP=${JSON.stringify(APP_MANIFEST)};</script>`;
   const I18NV = fs.existsSync(I18N_DIR) ? Object.fromEntries(fs.readdirSync(I18N_DIR).filter((f) => /^[a-z]{2}\.json$/.test(f)).sort().map((f) => [f.slice(0, 2), ver(path.join(I18N_DIR, f))])) : {};
   const I18N_TAG = `<script>window.AVG_I18NV=${JSON.stringify(I18NV)};</script>\n<script src="/js/averages-i18n.js?v=${ver(I18N_FILE)}"></script>`;
-  const tag = `<script src="/js/averages-tz.js?v=${ver(TZ_FILE)}"></script>\n<script src="/js/averages-install.js?v=${ver(INSTALL_FILE)}"></script>\n${JSV_TAG}\n${I18N_TAG}\n${SPLASH_TAG}\n<script src="/js/averages-avatar.js?v=${ver(AVATAR_FILE)}"></script>\n<script src="/js/averages-note.js?v=${ver(NOTE_FILE)}"></script>\n<script src="/js/averages-fs.js?v=${ver(JS_FILE)}"></script>\n<script src="/js/averages-fs-data.js?v=${ver(DATA_FILE)}"></script>\n<script src="/js/averages-live.js?v=${ver(LIVE_FILE)}" defer></script>\n<script src="/js/averages-gpa.js?v=${ver(GPA_FILE)}" defer></script>\n<script src="/js/averages-preview.js?v=${ver(PREVIEW_FILE)}" defer></script>\n<script src="/js/averages-ai.js?v=${ver(AI_FILE)}" defer></script>\n<script src="/js/averages-ask.js?v=${ver(ASK_FILE)}" defer></script>\n<script src="/js/averages-webmcp.js?v=${ver(WEBMCP_FILE)}" defer></script>`;
+  const tag = `<script src="/js/averages-tz.js?v=${ver(TZ_FILE)}"></script>\n<script src="/js/averages-install.js?v=${ver(INSTALL_FILE)}"></script>\n${JSV_TAG}\n${I18N_TAG}\n${SPLASH_TAG}\n<script src="/js/averages-avatar.js?v=${ver(AVATAR_FILE)}"></script>\n<script src="/js/averages-note.js?v=${ver(NOTE_FILE)}"></script>\n<script src="/js/averages-fs.js?v=${ver(JS_FILE)}"></script>\n<script src="/js/averages-fs-data.js?v=${ver(DATA_FILE)}"></script>\n<script src="/js/averages-live.js?v=${ver(LIVE_FILE)}" defer></script>\n<script src="/js/averages-gpa.js?v=${ver(GPA_FILE)}" defer></script>\n<script src="/js/averages-preview.js?v=${ver(PREVIEW_FILE)}" defer></script>\n<script src="/js/averages-ai.js?v=${ver(AI_FILE)}" defer></script>\n<script src="/js/averages-ask-view.js?v=${ver(ASKV_FILE)}" defer></script>\n<script src="/js/averages-ask.js?v=${ver(ASK_FILE)}" defer></script>\n<script src="/js/averages-webmcp.js?v=${ver(WEBMCP_FILE)}" defer></script>`;
   let n = 0;
   const LIGHT_CSS = [
     ".sum-view{transition:opacity 150ms ease!important}.sum-view.switching{filter:none!important}",

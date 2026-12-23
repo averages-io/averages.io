@@ -104,6 +104,8 @@
     '.ask-u{align-self:flex-end;max-width:85%;padding:9px 14px;border-radius:18px;background:var(--panel);font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}',
     '.ask-a{display:grid;gap:10px;font-size:14.5px;line-height:1.55;font-weight:600}',
     '.ask-a p{margin:0;overflow-wrap:anywhere}',
+    // the words of an answer read a little larger on the page; what's laid out under them is averages-ask-view.js's
+    '.ask-pg .ask-a{font-size:15.5px;gap:14px}.ask-body{display:grid;gap:10px}.ask-pg .ask-body{gap:14px}.ask-pg .ask-body.laid>p[data-no-t]{font-size:17px;line-height:1.5}',
     '.ask-a p.ask-hd{font-size:13px;font-weight:800;color:var(--ink-2);margin-top:4px}',
     '.ask-a p.ask-more{width:auto;height:auto;font-size:13px;color:var(--muted)}',
     '.ask-a .ask-err{color:var(--muted)}',
@@ -642,6 +644,8 @@
     }
     return pump();
   }
+  // what the answer's layouts (averages-ask-view.js) use from here
+  var VIEW = { tile: function (r) { return tile(r); }, ok: function (h) { return okHref(h); }, may: function (p) { return perms().indexOf(p) >= 0; } };
   function Chat(root, onStatus) {
     var status = function (x) { if (onStatus) onStatus(x); };
     var log = root.querySelector('.ask-log'), form = root.querySelector('.ask-f'), q = root.querySelector('.ask-q'), send = root.querySelector('.ask-s');
@@ -698,18 +702,26 @@
       var h = e.target.closest('.ask-sh'); if (h && h.nextElementSibling) { var o = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(o)); h.nextElementSibling.hidden = !o; return; }
       // a step opens to what it ran (the live row, what it's doing now, has nothing under it)
       var r = e.target.closest('button.ask-sr'); if (r && !r.disabled && r.nextElementSibling) { var o2 = r.getAttribute('aria-expanded') !== 'true'; r.setAttribute('aria-expanded', String(o2)); r.nextElementSibling.hidden = !o2; return; }
+      var nx = e.target.closest('.ask-nx button'); if (nx) { ask(nx.getAttribute('data-nx')); return; }
       var ex = e.target.closest('button.ask-ex');
       if (ex) { q.value = ex.getAttribute('data-ex') || ''; fit(); q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (x) { /* not a text box */ } return; }
       var cp = e.target.closest('.ask-cp');
       if (cp) {
         var said = cp.closest('.ask-a').querySelector('.ask-body');
-        if (said && navigator.clipboard) navigator.clipboard.writeText(said.innerText.trim()).then(function () { cp.innerHTML = I_OK; setTimeout(function () { cp.innerHTML = I_COPY; }, 1500); }, function () { /* not allowed */ });
+        if (said && navigator.clipboard) navigator.clipboard.writeText(said.askText || said.innerText.trim()).then(function () { cp.innerHTML = I_OK; setTimeout(function () { cp.innerHTML = I_COPY; }, 1500); }, function () { /* not allowed */ });
         return;
       }
       var all = e.target.closest('.ask-all'); if (all) { all.parentNode.querySelectorAll('.ask-card[hidden]').forEach(function (x) { x.hidden = false; }); all.remove(); }
     });
+    /** Questions to ask next, under the newest answer only. each: the question, or [its label, the question]. */
+    function suggest(a, list) {
+      if (!list.length) return;
+      var n = document.createElement('div'); n.className = 'ask-nx'; n.setAttribute('role', 'group'); n.setAttribute('aria-label', t('Ask next'));
+      n.innerHTML = list.map(function (x) { var l = x.pop ? x : [x, x]; return '<button type="button" data-no-t data-nx="' + esc(l[1]) + '">' + esc(l[0]) + '</button>'; }).join('');
+      a.appendChild(n);
+    }
     // an answer as it's shown: the steps (or when it was saved), the text, its sources and the line under it
-    function paint(a, st, res, secs, at, old) {
+    function paint(a, st, res, secs, at, old, asked) {
       // the steps the API reported, exactly; an API that reports none shows none
       // (only the ones with something to open: the model's thinking was shown while it happened)
       var steps = (res.steps || []).filter(shown);
@@ -719,9 +731,15 @@
         st.querySelector('.ask-sh span').textContent = t('Used') + ' ' + steps.length + ' ' + t(steps.length === 1 ? 'step' : 'steps') + ' · ' + secs + 's';
       } else st.innerHTML = '<div class="ask-sh" style="cursor:default"><span>' + esc(t('Answered in') + ' ' + secs + 's') + '</span></div>';
       var refs = (res.refs || []).filter(function (r) { return okHref(r.href); });
-      var body = document.createElement('div'); body.className = 'ask-body'; body.style.cssText = 'display:grid;gap:8px';
+      var body = document.createElement('div'); body.className = 'ask-body';
+      // Copy gives the answer's words and its list, however it's laid out
+      body.askText = res.parts.map(function (p) { return (p.item ? '- ' : '') + String(p.text || '').replace(/\*\*/g, ''); }).join('\n');
       var cited = [];
-      res.parts.forEach(function (pt) {
+      // laid out to fit the question (a week, a chart, a slider…) when the API says what it looked up. A saved chat
+      // keeps its plain list: what's laid out would be today's numbers under an old answer.
+      var V = !old && window.AvAskView ? window.AvAskView.make(res, VIEW) : null;
+      if (V) body.classList.add('laid');
+      (V ? res.parts.slice(0, V.lead) : res.parts).forEach(function (pt) {
         var src = (pt.sources || []).filter(function (x) { return x.kind === 'example' || okHref(x.href); });   // an example has no link
         if (pt.item && src[0]) { body.insertAdjacentHTML('beforeend', card(src[0], 'ask-li')); return; }
         var el = document.createElement('p');
@@ -734,6 +752,7 @@
         src.forEach(function (x) { if (!cited.some(function (c) { return c.href === x.href && c.title === x.title; })) cited.push(x); });
       });
       a.appendChild(body);
+      if (V) { cited = []; body.insertAdjacentHTML('beforeend', V.html); V.after(body.lastChild); }
       // sources: what the answer's own words came from (the list lines are their own links)
       if (cited.length) {
         var box = document.createElement('div'); box.className = 'ask-srcs';
@@ -741,6 +760,7 @@
           (cited.length > 4 ? '<button type="button" class="ask-all">' + esc(t('Show all')) + ' ' + cited.length + '</button>' : '');
         a.appendChild(box);
       }
+      if (!old && window.AvAskView) suggest(a, window.AvAskView.next(res, V, VIEW, turns.map(function (x) { return x.q; }).concat(asked || '')));
       // under the answer, shown on hover: copy it, the neurons it used and today's share of the allowance (the tokens on
       // hover), and when. An older API without neurons shows the tokens, as before.
       var u = res.usage, used = u ? (Number(u.tokensIn) || 0) + (Number(u.tokensOut) || 0) : 0, nr = res.neurons;
@@ -761,6 +781,7 @@
       if (!text || busy) return;
       busy = true; var mine = gen, myTurns = turns, myMeta = meta;
       var em = log.querySelector('.ask-em'); if (em) em.remove();
+      log.querySelectorAll('.ask-nx').forEach(function (x) { x.remove(); });   // the last answer's suggestions
       var u = document.createElement('div'); u.className = 'ask-u'; u.textContent = text; u.setAttribute('data-no-t', ''); log.appendChild(u);
       var a = document.createElement('div'); a.className = 'ask-a'; log.appendChild(a);
       var t0 = Date.now();
@@ -791,15 +812,18 @@
         if (!res.parts) {
           st.remove();
           var p = document.createElement('p'); p.className = 'ask-err'; p.textContent = t(ERR[res.error] || ERR.ask_unavailable) + (res.error ? ' (' + res.error + ')' : ''); a.appendChild(p);
+          if (/^(network|ask_unavailable|ask_data_unavailable|schoology_busy)$/.test(res.error || '')) suggest(a, [[t('Try again'), text]]);
           down(); return;
         }
-        paint(a, st, res, secs, Date.now(), false);
+        paint(a, st, res, secs, Date.now(), false, text);
         // kept in this chat only, so a follow-up ("and in Biology?") knows what came before
         // (into this chat's own list, even if it moved from the window to the page meanwhile)
         myTurns.push({ q: text, a: res.parts.map(function (x) { return x.text; }).join('\n').slice(0, 1900) });
         while (myTurns.length > 4) myTurns.shift();
         keep(myMeta, text, res, secs);
-        down();
+        // an answer taller than the chat starts at its question, not at its end
+        var top = u.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 12;
+        log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, Math.max(0, top));
       }
       status('Thinking');
       // the dates imported from the school's calendar (Calendar page; kept on this device): only with "Read your calendar" on
