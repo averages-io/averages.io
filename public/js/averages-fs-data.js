@@ -2335,7 +2335,7 @@
                   var st = err && err.status;
                   if (st === 429 && ++tries < 3) { FSX.prev.hold(Math.min(120, Math.max(1, err.retry || 10)) * 1000); return go(url); }   // Schoology is busy: wait as asked, then this one again
                   if ((st === 403 || st === 400) && alt && url !== alt) { PREV_BAD[url] = 1; return go(alt); }   // an old pass (a list kept from hours ago): the usual way
-                  if (st === 413) el.setAttribute('data-pthumb-skip', 'big');
+                  el.setAttribute('data-pthumb-skip', st === 413 ? 'big' : 'fail');   // no picture: what's under it (or its icon) stays
                 }).then(function () { return prevDelay(PREV_GAP_MS); });
               });
             };

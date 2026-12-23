@@ -73,6 +73,8 @@
     '.askv-th{display:block;position:relative;overflow:hidden;border-radius:7px;background:#fff;box-shadow:0 0 0 1px rgba(20,21,31,.1),0 5px 14px rgba(20,21,31,.18);transition:transform .25s cubic-bezier(.2,.8,.2,1);aspect-ratio:80/104}',
     '.askv-th.v-slides,.askv-th.v-sheet,.askv-th.v-image{aspect-ratio:4/3}.askv-th.v-slides{aspect-ratio:16/9.5}',
     '.askv-th>svg{position:absolute;inset:0;width:100%;height:100%;display:block}.askv-pt,.askv-th img{position:absolute;inset:0;width:100%;height:100%}.askv-th img{object-fit:cover;object-position:top}.askv-pt canvas{display:block;width:100%!important;height:100%!important;object-fit:cover;object-position:top;background:#fff;animation:askvIn .3s ease}@keyframes askvIn{from{opacity:0}}',
+    // a file with no picture to show (a typed answer, a zip, a draft in another app, one that couldn't be drawn): a small card with its icon and name, never a made-up page
+    '.askv-gl .askv-f:is(.v-flat,:has([data-pthumb-skip])){padding:12px;border-radius:14px;background:var(--panel);align-self:end}.askv-gl .askv-f:is(.v-flat,:has([data-pthumb-skip])):hover{background:var(--inner)}.askv-gl .askv-f:is(.v-flat,:has([data-pthumb-skip])) .askv-nm{min-height:0;align-items:center}.askv-f:has([data-pthumb-skip]) .askv-th,.askv-fs .askv-f:has([data-pthumb-skip]),.askv-t .askv-f:has([data-pthumb-skip]){display:none}',
     '.askv-g{display:grid;gap:18px}.askv-gr{display:grid;gap:10px;min-width:0;align-content:end}.askv-gr h4{margin:0;font-size:13px;font-weight:800;color:var(--muted)}',
     '.askv-gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(134px,1fr));gap:18px 16px;align-items:end}',
     '.askv-gl .askv-f{display:grid;gap:10px}.askv-gl .askv-f:hover .askv-th{transform:translateY(-6px)}',
@@ -222,31 +224,42 @@
    * One file, ready to draw: { name, sub, kind, color, view (its address in the app's viewer), pdf (that's a PDF), key,
    * raw, href (where it goes when the viewer can't show it) }.
    */
+  // what Schoology makes a page of: a typed answer (.html) also comes with a "preview", but it's an empty page
+  const OFFICE = /\.(docx?|dotx?|pptx?|ppsx?|xlsx?|odt|odp|ods|rtf)$/i;
   function classFile(f) {
-    const url = X().fileUrl(f, true), isPdf = /\.pdf$/i.test(f.name), copy = !isPdf && f.preview === true && opt('officePdfPreviews');
+    const url = X().fileUrl(f, true), isPdf = /\.pdf$/i.test(f.name), copy = !isPdf && f.preview === true && OFFICE.test(f.name) && opt('officePdfPreviews');
     return { name: f.name, sub: f.parentTitle || '', kind: kindOf(f.name), color: color(cls(f.course)), raw: f, pdf: isPdf || copy, view: copy ? url.replace(/&view=1$/, '') + '&as=pdf' : url, dl: X().fileUrl(f, false),
       show: isPdf || copy || !!X().prev.kind(f.name), href: `/course-hub?course=${encodeURIComponent(f.course)}#materials/x${encodeURIComponent(f.id)}` };
   }
   function sentFile(f) {
-    const url = `${X().apiBase}/data/submission-file?section=${encodeURIComponent(f.course)}&assignment=${encodeURIComponent(f.assignment)}&revision=${encodeURIComponent(f.revision)}&file=${encodeURIComponent(f.id)}`, isPdf = /\.pdf$/i.test(f.name), copy = !isPdf && f.preview === true && opt('officePdfPreviews');
+    const url = `${X().apiBase}/data/submission-file?section=${encodeURIComponent(f.course)}&assignment=${encodeURIComponent(f.assignment)}&revision=${encodeURIComponent(f.revision)}&file=${encodeURIComponent(f.id)}`, isPdf = /\.pdf$/i.test(f.name), copy = !isPdf && f.preview === true && OFFICE.test(f.name) && opt('officePdfPreviews');
     return { name: f.name, sub: '', kind: kindOf(f.name), color: color(cls(f.course)), raw: f, pdf: isPdf || copy, view: copy ? `${url}&as=pdf` : `${url}&view=1`, dl: url, key: `sub-${f.revision}-${f.id}${isPdf ? '' : '-pdf'}`,
       show: isPdf || copy || !!X().prev.kind(f.name), href: `/course-hub?course=${encodeURIComponent(f.course)}&a=${encodeURIComponent(f.assignment)}` };
   }
+  /** Whether there's a real picture of the file to show. */
+  const pictured = (f) => !!(f.raw && X().prev && X().prev.on() && (f.pdf || X().prev.kind(f.name) === 'image'));
+  /** A file's picture: a drawing of a page while it loads, then the page. '' when there's none to show. */
   function thumb(f) {
-    let over = '';
-    if (f.raw && X().prev && X().prev.on()) {
-      if (f.pdf) over = `<span class="askv-pt" ${X().prev.attrs(f.raw, f.view, f.key || '')}></span>`;
-      else if (X().prev.kind(f.name) === 'image') over = `<img src="${esc(f.view)}" alt="" loading="lazy" onerror="this.remove()">`;
-    }
+    if (!pictured(f)) return '';
+    const over = f.pdf ? `<span class="askv-pt" ${X().prev.attrs(f.raw, f.view, f.key || '')}></span>` : `<img src="${esc(f.view)}" alt="" loading="lazy" onerror="this.setAttribute('data-pthumb-skip','fail')">`;
     return `<span class="askv-th v-${f.kind}">${drawn(f.kind, f.name, f.color)}${over}</span>`;
   }
+  /** Whether a drawn page is all one color: an empty page says nothing, so it isn't shown. */
+  function empty(c) {
+    try {
+      const s = document.createElement('canvas'); s.width = s.height = 48; const x = s.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data; for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 6) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  if (window.MutationObserver) new MutationObserver((ms) => ms.forEach((m) => { const el = m.target; if (el.classList && el.classList.contains('askv-pt') && el.classList.contains('has-pthumb') && !el.dataset.pthumbSkip) { const c = el.querySelector('canvas'); if (c && empty(c)) el.dataset.pthumbSkip = 'empty'; } })).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
   /** Files as buttons. named: with the name under each. */
   function fileBtns(list, named, place) {
     const g = LISTS.push(list) - 1;
     return list.map((f, i) => {
       const land = f.kind !== 'doc', at = place ? ` style="${place(i, land)}"` : '';
       const label = named && window.AveragesFileIcons ? `<span class="askv-nm">${window.AveragesFileIcons.html(f.type || f.name, { size: 30 })}<span><b data-no-t>${esc(f.name)}</b>${f.sub ? `<small data-no-t>${esc(f.sub)}</small>` : ''}</span></span>` : '';
-      return `<button type="button" class="askv-f avfi-host${land ? ' v-land' : ''}" data-fg="${g}" data-fi="${i}" aria-label="${esc(tx('Open {x}', f.name))}"${named ? '' : ` title="${esc(f.name)}"`}${at}>${thumb(f)}${label}</button>`;
+      return `<button type="button" class="askv-f avfi-host${land ? ' v-land' : ''}${pictured(f) ? '' : ' v-flat'}" data-fg="${g}" data-fi="${i}" aria-label="${esc(tx('Open {x}', f.name))}"${named ? '' : ` title="${esc(f.name)}"`}${at}>${thumb(f)}${label}</button>`;
     }).join('');
   }
   function openFile(g, i) {
@@ -293,7 +306,7 @@
     const boxes = [...root.querySelectorAll('.askv-fs[data-asg]')]; if (!boxes.length || !U.may('files')) return;
     files().then((all) => {
       boxes.forEach((b) => {
-        const [c, a] = b.dataset.asg.split(':'), list = all.filter((f) => f.kind === 'assignment' && String(f.course) === c && String(f.parent) === a).slice(0, 4).map(classFile);
+        const [c, a] = b.dataset.asg.split(':'), list = all.filter((f) => f.kind === 'assignment' && String(f.course) === c && String(f.parent) === a).map(classFile).filter(pictured).slice(0, 4);
         b.removeAttribute('data-asg'); if (list.length) b.innerHTML = fileBtns(list, false, fan(list.length));
       });
     }, () => { /* the assignments show without them */ });
@@ -397,7 +410,7 @@
         if (!list.length || !root.isConnected) return;
         const when = newest ? dots([esc(t('You turned this in')), esc(D().fmt.dayLabel(newest, Date.now()))]) : esc(t('You turned this in'));
         const btns = fileBtns(list, false), each = btns.split('</button>').filter(Boolean).map((b) => `${b}</button>`);
-        root.insertAdjacentHTML('beforeend', `<div class="askv-p askv-tl">${list.map((f, i) => `<div class="askv-t">${each[i]}<span class="askv-nm">${window.AveragesFileIcons ? window.AveragesFileIcons.html(f.name, { size: 30 }) : ''}<span><b data-no-t>${esc(f.name)}</b><small>${when}</small></span></span></div>`).join('')}</div>`);
+        root.insertAdjacentHTML('beforeend', `<div class="askv-p askv-tl">${list.map((f, i) => `<div class="askv-t">${pictured(f) ? each[i] : ''}<${pictured(f) ? 'span' : `a href="${esc(f.href)}"`} class="askv-nm">${window.AveragesFileIcons ? window.AveragesFileIcons.html(/\.html?$/i.test(f.name) ? 'txt' : f.name, { size: 30 }) : ''}<span>${/^written answer\.html?$/i.test(f.name) ? `<b>${esc(t('Written answer'))}</b>` : `<b data-no-t>${esc(f.name)}</b>`}<small>${when}</small></span></${pictured(f) ? 'span' : 'a'}></div>`).join('')}</div>`);
       }) };
   }
 
@@ -501,7 +514,7 @@
     U.lead = parts.slice(0, lead).map((p) => p.text).join(' ');
     const more = parts.slice(i).find((p) => /^and \d+ more$/.test(p.text || ''));
     let v = null; try { v = pick(U, res) || lines(U, res); } catch (e) { if (window.console) console.warn('[ask] layout', e); return null; }
-    return { kind: v.kind, lead, v, html: `<div class="askv${v.busy ? ' v-bz' : ''}">${v.html}${more ? `<p class="askv-more">${esc(t(more.text))}</p>` : ''}</div>`,
+    return { kind: v.kind, lead, v, html: `<div class="askv${v.busy ? ' v-bz' : ''}">${v.html}${more && !['result', 'one', 'class', 'need'].includes(v.kind) ? `<p class="askv-more">${esc(t(more.text))}</p>` : ''}</div>`,
       after: (root) => { try { drawCharts(root); fillFiles(root, U); if (v.after) Promise.resolve(v.after(root)).catch(() => { /* the answer stands without it */ }); } catch (e) { /* the answer stands without it */ } } };
   }
 
