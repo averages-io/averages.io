@@ -1134,6 +1134,7 @@
     }
     FS_READY = true;
     window.dispatchEvent(new CustomEvent('fs:ready'));
+    var kept = sget('averages_fs_saved'); if (kept) { sdel('averages_fs_saved'); setTimeout(function () { saved(kept); }, 400); }   // a change that reloaded the page
     var said = sget('averages_fs_toast'); if (said) { sdel('averages_fs_toast'); setTimeout(function () { if (typeof window.toast === 'function') window.toast(said); }, 400); }
     setTimeout(touchPush, 1500);
   }
@@ -1457,7 +1458,7 @@
     + '.fs-saved-stack.calm,.fs-saved-stack.calm .fs-saved{transition:none}'
     + '.fs-saved{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:56px;padding:8px 8px 8px 16px;border-radius:14px;background:#ecfdf3;color:#0b6b3a;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #a6e9c2;font-size:15px;font-weight:800}'
     + '.fs-saved .ok{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;background:#12965a;color:#fff}.fs-saved .ok svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}'
-    + '.fs-saved .t{flex:1;min-width:0}'
+    + '.fs-saved .t{flex:1;min-width:0}.fs-saved.back{overflow:hidden}.fs-saved.back>*{opacity:0}'
     + '.fs-saved button{width:32px;height:32px;flex:none;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer}.fs-saved button:hover{background:rgba(18,150,90,.12)}.fs-saved button:focus-visible{outline:2px solid #12965a;outline-offset:2px}'
     + '.fs-saved button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}'
     + 'html[data-theme=dark] .fs-saved{background:#0f2a1c;color:#7be0a8;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 0 1px #1e5a3a}html[data-theme=dark] .fs-saved .ok{background:#2fbf7a;color:#0f2a1c}'
@@ -1556,16 +1557,20 @@
     if (!stack) return;
     stack.classList.toggle('calm', stackCalm());
     var live = cards.filter(function (c) { return !c.gone; }), y = 0;
+    live.forEach(function (c) { c.el.style.height = ''; });
+    var front = live.length ? live[live.length - 1].el.offsetHeight : 0;
     live.slice().reverse().forEach(function (c, i) {   // i: 0 is the newest
-      var h = c.el.offsetHeight;
+      var h = c.el.offsetHeight, back = !stackOpen && i > 0;
+      // piled up, the ones behind are as tall as the front one and blank, so a longer message never sticks out
+      c.el.classList.toggle('back', back);
+      if (back) c.el.style.height = front + 'px';
       c.el.style.zIndex = String(100 - i);
       if (stackOpen) { c.el.style.transform = 'translateY(' + (-y) + 'px)'; c.el.style.opacity = '1'; }
       else { c.el.style.transform = 'translateY(' + (-i * PEEK) + 'px) scale(' + (1 - i * 0.05) + ')'; c.el.style.opacity = i < SHOWN ? '1' : '0'; }
       c.el.style.pointerEvents = stackOpen || i === 0 ? '' : 'none';
       y += h + GAP;
     });
-    var newest = live.length ? live[live.length - 1].el.offsetHeight : 0;
-    stack.style.height = (stackOpen ? Math.max(0, y - GAP) : newest + Math.min(live.length - 1, SHOWN - 1) * PEEK) + 'px';
+    stack.style.height = (stackOpen ? Math.max(0, y - GAP) : front + Math.min(live.length - 1, SHOWN - 1) * PEEK) + 'px';
   }
   function cardGo(c) {
     if (c.gone) return; c.gone = true; clearTimeout(c.t);
@@ -1578,8 +1583,8 @@
   }
   function cardTimer(c) { clearTimeout(c.t); c.t = setTimeout(function () { if (!stackOpen) cardGo(c); }, LIFE); }
   function saved(text) {
-    // the A.I. search's starting card sits in the same corner: while it shows, no saved cards
-    if (document.querySelector('.av-ai-init')) return;
+    // the A.I. search's starting card sits in the same corner: while it shows, the page's plain note says it instead
+    if (document.querySelector('.av-ai-init')) { if (typeof window.toast === 'function') window.toast(text); return; }
     termCss();
     if (!stack || !stack.isConnected) {
       stack = document.createElement('div'); stack.className = 'fs-saved-stack'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite');
@@ -1594,7 +1599,7 @@
     }
     var el = document.createElement('div');
     el.className = 'fs-saved';
-    el.innerHTML = '<span class="ok" aria-hidden="true">' + CK + '</span><span class="t">' + termEsc(text || termT('Changes saved')) + '</span><button type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    el.innerHTML = '<span class="ok" aria-hidden="true">' + CK + '</span><span class="t">' + termEsc(termT(text || 'Changes saved')) + '</span><button type="button" aria-label="' + termEsc(termT('Close')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     var c = { el: el, gone: false, t: 0 };
     el.querySelector('button').addEventListener('click', function () { cardGo(c); });
     // comes up from below the stack, then settles into place
@@ -1606,11 +1611,11 @@
   }
   function choose(cid, v) {
     var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
-    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved(termT('Grading period updated.')); return; }
+    if (!cid) { if (termPlanSet({ mode: 'adv', all: v, per: {} })) saved('Grading period updated.'); return; }
     var per = {}, cids = termCids(), base = p.mode === 'auto' ? 'auto' : p.mode === 'final' ? 'final' : (p.all || 'auto');
     cids.forEach(function (c) { var cur = p.mode === 'adv' ? (p.per[c] || base) : base; if (cur !== base) per[c] = cur; });
     per[cid] = v;
-    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved(termT('Grading period updated.'));
+    if (termPlanSet({ mode: 'adv', all: base, per: per })) saved('Grading period updated.');
   }
   /** A class's emoji as the page draws it (its Twemoji art when the page has it), else the emoji itself. */
   function termEmoji(e) {
@@ -1752,6 +1757,8 @@
     },
     glow: glow,
     pop: pop,
+    /** The green "it's saved" card, for a setting that just changed. Errors and notes stay on the page's toast(). */
+    saved: saved,
     /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
     freshClasses: function (map) {
       var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'odds', 'dir', 'updated', 'points', 'dates', 'titles'];
