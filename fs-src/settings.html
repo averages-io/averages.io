@@ -4777,8 +4777,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // Settings opens on Account. The address names another tab: /settings?plan (or the older ?section=plan).
   const SG_SECS = ['account', 'plan', 'appearance', 'language', 'ai', 'personal', 'notifications', 'apps', 'privacy', 'about'];
   { const q = FSX.q.get('section') || SG_SECS.find(k => FSX.q.has(k)); if (q && SG_SECS.includes(q)) SG.sec = q; }
-  // back from Stripe: checkout (?billing=success or cancelled) and Manage plan both return to ?section=account, but the ticket is in Plan
-  const BACK = FSX.q.get('billing') || (() => { try { const t = +sessionStorage.getItem('averages_fs_portal'); sessionStorage.removeItem('averages_fs_portal'); return t && Date.now() - t < 36e5 ? 'portal' : ''; } catch (_) { return ''; } })();
+  // back from Stripe: ?section=plan&billing=success, cancelled (checkout) or portal (Manage plan)
+  const BACK = FSX.q.get('billing') || '';
   if (BACK) SG.sec = 'plan';
   if (FSX.q.get('billing')) { try { const u = new URL(location.href); u.searchParams.delete('billing'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {} }   // once: a reload doesn't tear it again
   // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications
@@ -5882,7 +5882,6 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     FSX.api('/billing/' + which, { method: 'POST', json: {} }).then(j => {
       const url = j && typeof j.url === 'string' ? j.url : '';
       if (!/^https:\/\/(checkout|billing)\.stripe\.com\//.test(url)) { stop('Couldn\'t open that page. Try again.'); return; }
-      if (which === 'portal') { try { sessionStorage.setItem('averages_fs_portal', String(Date.now())); } catch (_) {} }
       location.assign(url); setTimeout(stop, 15000);   // still here: the page didn't open
     }, e => {
       const m = e && e.message;
