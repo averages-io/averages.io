@@ -1523,7 +1523,7 @@
 
   // ---- the Advanced popup: every class with its own term, and a row that sets every class at once ----
   var CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+  var TERM_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
   /** The choices in a class's menu (or the every-class menu when cid is ''). */
   function termChoices(cid) {
     var D = window.FSD, cT = termOf(D.TERM);
@@ -1628,7 +1628,7 @@
   function termDraw() {
     var D = window.FSD; if (!termPop || !D) return;
     var rows = termPop.el.querySelector('.fs-term-rows'), had = document.activeElement && document.activeElement.getAttribute('data-cid');
-    var dd = function (cid, label) { var v = choiceOf(cid); return '<button class="fs-term-dd" type="button" data-cid="' + termEsc(cid) + '" aria-haspopup="listbox" aria-expanded="false" aria-label="' + termEsc(label) + ': ' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '"><span>' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '</span>' + CHEV + '</button>'; };
+    var dd = function (cid, label) { var v = choiceOf(cid); return '<button class="fs-term-dd" type="button" data-cid="' + termEsc(cid) + '" aria-haspopup="listbox" aria-expanded="false" aria-label="' + termEsc(label) + ': ' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '"><span>' + termEsc(v ? choiceLabel(v) : termT('Mixed')) + '</span>' + TERM_CHEV + '</button>'; };
     rows.innerHTML = '<div class="fs-term-row all"><span class="tx"><b>' + termEsc(termT('Every class')) + '</b><small>' + termEsc(termT('Sets all of them at once')) + '</small></span>' + dd('', termT('Every class')) + '</div>'
       + (D.CLASSES || []).map(function (c) {
         var shown = termFor(D.TERMS, D.TERM, D.termPlan, String(c.id)), g = termGrade(c.id, shown);
