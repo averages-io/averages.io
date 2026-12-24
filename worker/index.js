@@ -56,60 +56,20 @@ export function frontDoor(request) {
 }
 
 /**
- * Opened from inside Schoology.
- * Schoology opens the App URL with a SAML packet (form field SAMLResponse, base64) that names the student (uid) and
- * their school's Schoology address (domain); it used to get "405 Method Not Allowed". Its signature isn't checked
- * here on purpose: the packet is only a hint for which school to send them to. Who they are is still proven by
- * Schoology's own sign-in (OAuth), so a made-up packet can't sign anyone in. Answers where to go, or null.
- * @param {string} body the form body
+ * Opened from inside Schoology: it posts a signed note (SAMLResponse) about who and which school to the App URL, "/".
+ * The API is what checks it (averages.api src/schoologyLaunch.ts), so the browser is sent on to it with the same form
+ * (307), then comes back to the sign-in page. Nothing in the note is read or believed here.
+ * @param {URL} url @param {string} [query] the note, when it came in the address
  */
-export function schoologyLaunch(body) {
-  let saml = "";
-  try { saml = new URLSearchParams(body).get("SAMLResponse") || ""; } catch { return null; }
-  if (!saml || saml.length > 200000) return null;
-  let xml = "";
-  try { xml = atob(saml.replace(/\s+/g, "")); } catch { return null; }
-  const attr = (name) => {
-    const m = new RegExp(`<(?:[\\w-]+:)?Attribute\\b[^>]*\\bName="${name}"[^>]*>\\s*<(?:[\\w-]+:)?AttributeValue\\b[^>]*>([^<]{1,255})<`, "i").exec(xml);
-    return m ? m[1].trim() : "";
-  };
-  // a plain host name only (schoolname.schoology.com, app.schoology.com, or a school's own lms.school.org)
-  const domain = attr("domain").toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(domain)) return null;
-  const uid = attr("uid");
-  const q = new URLSearchParams({ launch: domain });
-  if (/^[0-9]{1,20}$/.test(uid)) q.set("as", uid);
-  return "/?" + q.toString();
+export function launchRedirect(url, query) {
+  const api = /(^|\.)averages\.io$/.test(url.hostname) ? "https://api.averages.io" : "http://localhost:8787";
+  return new Response(null, {
+    status: query === undefined ? 307 : 302,
+    headers: { Location: `${api}/auth/schoology/launch${query === undefined ? "" : "?SAMLResponse=" + encodeURIComponent(query)}`, "Cache-Control": "no-store" },
+  });
 }
-
-/**
- * Who Schoology says opened the app is only believed when Schoology sent them. Any site
- * could post a made-up packet here, or link to "/?launch=…&as=…", and the sign-in page signs out whoever is signed in
- * when that uid isn't theirs: a way to sign anyone out from another site. So the uid now rides in a short cookie, set
- * only when the request came from a Schoology page (Origin, or Referer when there's no Origin), and the address
- * carries just the school (picking it is harmless). Answers the redirect.
- * @param {Request} request @param {string | null} go schoologyLaunch's answer
- */
-export function launchRedirect(request, go) {
-  const headers = { Location: "/", "Cache-Control": "no-store" };
-  if (!go) return new Response(null, { status: 303, headers });
-  const to = new URL(go, "https://app.averages.io");
-  const as = to.searchParams.get("as") || "", domain = to.searchParams.get("launch") || "";
-  to.searchParams.delete("as");
-  headers.Location = to.pathname + to.search;
-  const res = new Response(null, { status: 303, headers });
-  if (as && launchFromSchoology(request, domain)) res.headers.append("Set-Cookie", `${LAUNCH_AS}=${as}; Path=/; Max-Age=120; Secure; SameSite=Lax`);
-  return res;
-}
-const LAUNCH_AS = "averages_launch_as";
-/** @param {Request} request @param {string} domain */
-function launchFromSchoology(request, domain) {
-  const origin = request.headers.get("Origin"), referer = request.headers.get("Referer");
-  let host = "";
-  try { host = origin && origin !== "null" ? new URL(origin).hostname : referer ? new URL(referer).hostname : ""; } catch { host = ""; }
-  host = host.toLowerCase();
-  return !!host && (host === domain || host === "schoology.com" || host.endsWith(".schoology.com"));
-}
+/** Whether a form body holds a note. @param {string} body */
+export const hasNote = (body) => { try { return body.length < 200000 && !!new URLSearchParams(body).get("SAMLResponse"); } catch { return false; } };
 
 /**
  * The sign-in page, shown at "/" (fs-src/signin.html, built to /signin). The address stays "/", so nothing
@@ -188,11 +148,9 @@ export default {
       res.headers.set("Cache-Control", "no-store");
       return res;
     }
-    // opened from inside Schoology: on to the sign-in page, with their school picked (see schoologyLaunch)
     if (request.method === "GET" && url.pathname === "/" && url.searchParams.has("SAMLResponse")) {
       // the same packet in the address (the docs don't say how it comes, so both are taken)
-      const go = schoologyLaunch(new URLSearchParams({ SAMLResponse: url.searchParams.get("SAMLResponse") || "" }).toString());
-      return launchRedirect(request, go);
+      return launchRedirect(url, url.searchParams.get("SAMLResponse") || "");
     }
     // Share to Averages reaching here means the app's service worker (public/sw.js), which takes the files, wasn't
     // running: Turn in opens without them instead of an error page
@@ -202,8 +160,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/") {
       let body = "";
       try { body = (request.headers.get("Content-Type") || "").includes("form") ? await request.text() : ""; } catch { body = ""; }
-      const go = schoologyLaunch(body);
-      return launchRedirect(request, go);
+      return hasNote(body) ? launchRedirect(url) : new Response(null, { status: 303, headers: { Location: "/", "Cache-Control": "no-store" } });
     }
     const to = frontDoor(request);
     if (to === HOME) return homePage(request, env);

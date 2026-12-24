@@ -1,23 +1,17 @@
-// Opened from inside Schoology (worker/index.js launchRedirect): who Schoology says it is
-// is believed only when Schoology sent them, so another site can't sign anyone out. Run by npm run verify.
-import worker, { schoologyLaunch } from '../worker/index.js';
-const saml = (d, u) => btoa(`<samlp:Response><saml:Attribute Name="domain"><saml:AttributeValue>${d}</saml:AttributeValue></saml:Attribute><saml:Attribute Name="uid"><saml:AttributeValue>${u}</saml:AttributeValue></saml:Attribute></samlp:Response>`);
+// Opened from inside Schoology (worker/index.js launchRedirect): the note goes on to the API unread. Run by npm run verify.
+import worker from '../worker/index.js';
 const env = { ASSETS: { fetch: async () => new Response('page') } };
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : fail++; console.log((c ? '  PASS ' : '  FAIL ') + n); };
-const post = (origin, d = 'school.schoology.com', u = '146180046', extra = {}) => worker.fetch(new Request('https://app.averages.io/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(origin ? { Origin: origin } : {}), ...extra }, body: new URLSearchParams({ SAMLResponse: saml(d, u) }).toString() }), env);
-let r = await post('https://school.schoology.com');
-ok('from Schoology: school in the address, uid only in a 2-minute cookie', r.status === 303 && r.headers.get('Location') === '/?launch=school.schoology.com' && /^averages_launch_as=146180046; Path=\/; Max-Age=120; Secure; SameSite=Lax$/.test(r.headers.get('Set-Cookie') || ''));
-r = await post('https://app.schoology.com'); ok('app.schoology.com counts', !!r.headers.get('Set-Cookie'));
-r = await post('https://lms.school.org', 'lms.school.org'); ok("a school's own Schoology address (the packet's domain) counts", !!r.headers.get('Set-Cookie'));
-r = await post('https://evil.example'); ok('another site: school only, no uid, nobody gets signed out', r.headers.get('Location') === '/?launch=school.schoology.com' && !r.headers.get('Set-Cookie'));
-r = await post('https://schoology.com.evil.example'); ok('look-alike host: no uid', !r.headers.get('Set-Cookie'));
-r = await post('null'); ok('Origin null, no Referer: no uid', !r.headers.get('Set-Cookie'));
-r = await post(null, undefined, undefined, { Referer: 'https://school.schoology.com/apps/123' }); ok('no Origin, Referer from Schoology: uid kept', !!r.headers.get('Set-Cookie'));
-r = await post(null, undefined, undefined, { Referer: 'https://evil.example/x' }); ok('no Origin, Referer elsewhere: no uid', !r.headers.get('Set-Cookie'));
-r = await post('https://school.schoology.com', 'bad domain!', '1'); ok('a strange domain: plain "/", nothing set', r.headers.get('Location') === '/' && !r.headers.get('Set-Cookie'));
-r = await post('https://school.schoology.com', 'school.schoology.com', '1; Domain=.averages.io'); ok('a strange uid never reaches the cookie', !r.headers.get('Set-Cookie'));
-r = await worker.fetch(new Request('https://app.averages.io/?SAMLResponse=' + encodeURIComponent(saml('school.schoology.com', '42')), { headers: { Referer: 'https://evil.example/' } }), env);
-ok('the GET form from another site: no uid', r.status === 303 && !r.headers.get('Set-Cookie'));
-ok('schoologyLaunch itself unchanged', schoologyLaunch(new URLSearchParams({ SAMLResponse: saml('school.schoology.com', '42') }).toString()) === '/?launch=school.schoology.com&as=42');
+const post = (body, type = 'application/x-www-form-urlencoded', host = 'app.averages.io', cookie = '') => worker.fetch(new Request(`https://${host}/`, { method: 'POST', headers: { 'Content-Type': type, ...(cookie ? { Cookie: cookie } : {}) }, body }), env);
+const LAUNCH = 'https://api.averages.io/auth/schoology/launch';
+let r = await post('SAMLResponse=PHg%2B&other=1');
+ok('a note goes to the API as the same form (307), nothing set', r.status === 307 && r.headers.get('Location') === LAUNCH && !r.headers.get('Set-Cookie') && r.headers.get('Cache-Control') === 'no-store');
+r = await post('SAMLResponse=x', undefined, undefined, 'averages_signed_in=1'); ok('the same when someone is signed in here', r.status === 307 && r.headers.get('Location') === LAUNCH);
+r = await post('hello=1'); ok('a form without a note: plain "/"', r.status === 303 && r.headers.get('Location') === '/');
+r = await post('{"SAMLResponse":"x"}', 'application/json'); ok('not a form: plain "/"', r.status === 303 && r.headers.get('Location') === '/');
+r = await post('SAMLResponse=' + 'A'.repeat(200001)); ok('far too big: plain "/"', r.status === 303);
+r = await worker.fetch(new Request('https://app.averages.io/?SAMLResponse=PHg%2B%26a'), env); ok('in the address: to the API the same way', r.status === 302 && r.headers.get('Location') === LAUNCH + '?SAMLResponse=PHg%2B%26a');
+r = await worker.fetch(new Request('https://evil.example/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'SAMLResponse=x' }), env); ok('only our API or a local one, never the request\'s host', r.headers.get('Location') === 'http://localhost:8787/auth/schoology/launch');
+r = await worker.fetch(new Request('https://app.averages.io/?launch=1', { headers: { Cookie: 'averages_signed_in=1' } }), env); ok('back with launch=1: the sign-in page, even with someone signed in', r.status === 200 && await r.text() === 'page');
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
