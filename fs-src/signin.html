@@ -3048,6 +3048,7 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
   .si-picked > svg.i { width: 22px; height: 22px; flex: none; color: var(--good); }
   .si-picked .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .si-picked .tx b { font-size: 15px; font-weight: 800; }
+  .si-picked .tx > * { overflow-wrap: anywhere; }
   .si-picked .tx small { font-size: 13px; font-weight: 700; color: var(--muted); }
   .si-picked .btn { flex: none; background: var(--panel); }
   .si-picked .btn:hover { background: var(--inner); }
@@ -3065,6 +3066,14 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
   .si-note { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--field); font-size: 13px; font-weight: 700; color: var(--ink-2); line-height: 1.5; }
   .si-note[hidden] { display: none; }
   .si-ask { display: grid; gap: 16px; }
+  /* how to open it from Schoology: numbered steps, with the Apps icon drawn in the line */
+  .si-how { padding: 16px; border-radius: 16px; background: var(--field); }
+  .si-how > b { font-size: 15px; font-weight: 800; }
+  .si-how ol { list-style: none; counter-reset: how; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+  .si-how li { counter-increment: how; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; line-height: 1.5; color: var(--ink-2); }
+  .si-how li::before { content: counter(how); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--inner); font-size: 13px; font-weight: 800; color: var(--ink); }
+  .si-apps { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 8px; background: var(--inner); font-weight: 800; color: var(--ink); white-space: nowrap; vertical-align: top; }
+  .si-apps svg { width: 14px; height: 14px; fill: currentColor; }
   .si-hint { margin: -8px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
   /* the API key way */
   /* signed in */
@@ -3188,12 +3197,20 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
           <div class="si-view" data-view="school" hidden>
             <button class="si-back" data-go="platform"><svg class="i"><use href="#i-chev-l"/></svg>Back</button>
             <h2>Schoology log in</h2>
-            <p class="lead">Find your school, then log in on its own sign-in page. Averages.io never sees your password.</p>
+            <p class="lead" id="siLead">Find your school, then log in on its own sign-in page. Averages.io never sees your password.</p>
             <div class="pp-field" id="siSchoolF">
               <b id="siSchoolL">Your school or district</b>
               <div class="si-fw" id="siFw"><label class="find"><svg class="i"><use href="#i-search"/></svg><input id="siFind" placeholder="Search for your school or district" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="siRes" aria-autocomplete="list" aria-labelledby="siSchoolL"></label>
                 <div class="si-res" id="siRes" role="listbox" aria-label="Schools" hidden></div></div>
               <div class="si-picked" id="siPicked" hidden></div>
+            </div>
+            <div class="si-how" id="siHow" hidden>
+              <b>Open Averages.io in Schoology</b>
+              <ol>
+                <li><span>Log in to Schoology.</span></li>
+                <li><span>At the top right, click the <span class="si-apps"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>Apps</span> icon.</span></li>
+                <li><span>Pick Averages.io.</span></li>
+              </ol>
             </div>
             <div class="si-age" id="siAgeF">
               <div class="si-chk"><button role="checkbox" aria-checked="false" id="siAge"><span class="si-box" aria-hidden="true"><svg class="i"><use href="#i-ok"/></svg></span>I'm 13 or older</button><button class="si-why" id="siWhy" aria-expanded="false" aria-controls="siWhyNote">Why?</button></div>
@@ -3204,7 +3221,7 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
             <button class="pp-btn primary" id="siGo" disabled><svg class="i"><use href="#i-up"/></svg><span>Log in with Schoology</span></button>
             <div id="siTs" class="si-ts"></div>
             <p class="si-hint" id="siGoHint">Pick your school first.</p>
-            <div class="si-ask" id="siAsk" hidden><button class="pp-btn ghost" id="siAskCopy"><svg class="i"><use href="#i-msg"/></svg><span>Copy a message to your school</span></button><p class="si-hint">Not in your Schoology apps? Your school has to add it first.</p></div>
+            <div class="si-ask" id="siAsk" hidden><button class="pp-btn ghost" id="siAskCopy"><svg class="i"><use href="#i-msg"/></svg><span>Copy a note for your school</span></button><p class="si-hint">Don't see it in your apps? Your school has to add it first.</p></div>
           </div>
 
           <!-- opened from inside Schoology -->
@@ -4148,7 +4165,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function schoolDraw() {
     const s = SI.school;
     $('siFw').hidden = !!s; $('siPicked').hidden = !s;
-    if (s) $('siPicked').innerHTML = `<svg class="i"><use href="#i-ok"/></svg><span class="tx"><b>${esc(s.name)}</b><small>${esc(s.domain)}</small></span><button class="btn" id="siChange">Change</button>`;
+    if (s) $('siPicked').innerHTML = `<svg class="i"><use href="#i-ok"/></svg><span class="tx"><b>${esc(s.name)}</b>${s.name === s.domain ? '' : `<small>${esc(s.domain)}</small>`}</span><button class="btn" id="siChange">Change</button>`;
     ageDraw();
     // ticking the box keeps the card the same size: the "Not 13 yet?" line keeps its room, just unseen
     $('siUnder').hidden = !s;
@@ -4156,8 +4173,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('siGo').disabled = !s; $('siGoHint').textContent = s ? `You'll log in on ${s.domain}, then come back here.` : 'Pick your school first.';
     // a school that doesn't sign in here: Log in opens its Schoology, where Averages.io is opened from
     const away = !!s && SIGNS_IN[s.domain] === false;
-    $('siAgeF').hidden = away; $('siAsk').hidden = !away;
-    if (away) $('siGoHint').textContent = `Opens ${s.domain}. Open Averages.io from your apps there.`;
+    $('siAgeF').hidden = away; $('siAsk').hidden = $('siHow').hidden = !away;
+    $('siLead').textContent = away ? 'Students at your school open Averages.io from inside Schoology.' : 'Find your school, then log in on its own sign-in page. Averages.io never sees your password.';
+    if (away) $('siGoHint').textContent = `Opens ${s.domain}.`;
     if (s && !(s.domain in SIGNS_IN)) {
       SIGNS_IN[s.domain] = undefined;
       fetch(API + '/auth/schoology/status?domain=' + encodeURIComponent(s.domain), { credentials: 'omit' }).then(r => (r.ok ? r.json() : null))
@@ -4212,9 +4230,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const ASK_MSG = "Hi! I'd like to use Averages.io with Schoology. It's an app that shows students their own grades, assignments and messages in one place. Could our district take a look at adding it to Schoology? Information for schools: https://averages.io/support, or email schools@averages.io. Thank you!";
   $('siAskCopy').addEventListener('click', async () => {
     const t = $('siAskCopy').querySelector('span');
-    try { await navigator.clipboard.writeText(ASK_MSG); t.textContent = 'Copied. Paste it in an email to your school'; }
-    catch (e) { t.textContent = "Couldn't copy. Email schools@averages.io instead"; }
-    setTimeout(() => { t.textContent = 'Copy a message to your school'; }, 5000);
+    try { await navigator.clipboard.writeText(ASK_MSG); t.textContent = 'Copied! Paste it in an email'; }
+    catch (e) { t.textContent = "Couldn't copy. Try again"; }
+    setTimeout(() => { t.textContent = 'Copy a note for your school'; }, 5000);
   });
   // Why? opens its note by growing it from nothing, so everything under it (the Log in button) slides down smoothly;
   // closing shrinks it back. The card is tall enough for the open note, so the card itself never changes size.
