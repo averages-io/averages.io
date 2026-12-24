@@ -2508,6 +2508,41 @@
   // Settings > Appearance > Hide locked assignments: work still to do whose submissions the teacher locked stays off
   // Home and Assignments, and missing work like that doesn't pause the on-time streak
   FSX.lockedHidden = function (a) { return !!(a && a.locked && (a.st === 'missing' || a.st === 'due') && fsOpt().hideLockedHome); };
+  // Class leaderboards (averages-leaderboard.js) joined on this device: { class: what its grades and turn-ins looked like
+  // when the points were last worked out }. When that changes, the API works them out again, on whichever page the
+  // student is on, so classmates see new points without anyone opening the board.
+  FSX.boards = (function () {
+    var KEY = 'averages_leaderboards', busy = false;
+    function all() { var v = lget(KEY); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+    function put(v) { try { LS.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage full or off */ } }
+    function look(id) {
+      var s = '';
+      ((window.FSD && window.FSD.ASG) || []).forEach(function (a) { if (a.c === id && (a.got != null || a.turned)) s += a.id + ':' + (a.got != null ? a.got : '') + ':' + (a.turned ? 1 : 0) + ';'; });
+      var h = 5381; for (var i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+      return h.toString(36) + '.' + new Date().getMonth();
+    }
+    function sync(id) {
+      return FSX.api('/leaderboard/' + id + '/sync', { method: 'POST', json: {} }).then(function (r) {
+        var v = all(); if (id in v) { v[id] = look(id); put(v); }
+        if (window.AvLeaderboard) window.AvLeaderboard.fresh(id, r);
+      }, function (e) { if (e && (e.message === 'not_joined' || e.message === 'not_in_class')) note(id, false); });
+    }
+    /** Whether the student is in this class's leaderboard (the board says so each time it's opened). */
+    function note(id, on) { var v = all(); if (on === (id in v)) { if (!on) return; } if (on) v[id] = look(id); else delete v[id]; put(v); }
+    /** Something was just turned in here. */
+    function changed(id) { if (id in all()) setTimeout(function () { sync(id); }, 1500); }
+    function check() {
+      if (busy || !window.FSD || !window.FSD.me || window.FSD.me.incognito || lgetRaw('averages_account_mode') === 'incognito') return;
+      var v = all(), due = Object.keys(v).filter(function (id) { return /^\d+$/.test(id) && v[id] !== look(id); }).slice(0, 3);
+      if (!due.length) return; busy = true;
+      due.reduce(function (p, id) { return p.then(function () { return sync(id); }); }, Promise.resolve()).then(function () { busy = false; });
+    }
+    function lgetRaw(k) { try { return LS.getItem(k) || ''; } catch (e) { return ''; } }
+    // after the page has settled, and again when new grades arrive while it's open
+    window.addEventListener('fs:ready', function () { setTimeout(check, 6000); });
+    window.addEventListener('fs:fresh', function () { setTimeout(check, 1500); });
+    return { note: note, changed: changed, check: check };
+  })();
   // Anything with data-go="<address>" moves there (the pages use it for real links built from data).
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('[data-go]');

@@ -49,8 +49,9 @@ SOFTWARE.
 ## Twemoji graphics
 
 The emoji icons in the app (for example on course pages, Materials, Messages
-and in Ask A.I.'s answers) are Twemoji graphics, embedded as inline SVG in
-`pages-src/`, `fs-src/` and `public/js/` (`averages-ask.js`, `averages-note.js`).
+in Ask A.I.'s answers and on class leaderboards) are Twemoji graphics, embedded as inline SVG in
+`pages-src/`, `fs-src/` and `public/js/` (`averages-ask.js`, `averages-note.js`,
+`averages-leaderboard-art.js`).
 
 Copyright 2019 Twitter, Inc and other contributors.
 Copyright 2024 Twemoji contributors (https://github.com/jdecked/twemoji).
