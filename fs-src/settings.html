@@ -2946,7 +2946,7 @@
   .sg-sec > h3 small { letter-spacing: 0; text-transform: none; font-weight: 700; }
   .sg-grp { display: flex; flex-direction: column; border-radius: 16px; background: var(--field); overflow: hidden; }
   .sg-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 12px 16px; text-align: left; color: var(--ink); }
-  .sg-row + .sg-row::before, .sg-pool + .sg-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; border-top: 2px solid var(--panel); }   /* also under the shortcut pool */
+  .sg-row + .sg-row::before, .sg-pool + .sg-row::before, .tb-pool ~ .sg-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; border-top: 2px solid var(--panel); }   /* also under the shortcut pool */
   .sg-row.has-ic + .sg-row.has-ic::before { left: 54px; }
   button.sg-row { transition: background-color .15s ease; }
   button.sg-row:hover { background: color-mix(in srgb, var(--panel) 60%, var(--field)); }
@@ -3033,6 +3033,33 @@
   .sg-hc:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   body.sg-hcdrag, body.sg-hcdrag * { cursor: grabbing !important; }
   .sg-hc.drag { opacity: .3; }
+/* Top bar shortcuts: a bigger copy of the bar, then the ones to add. No accent color, as in the bar itself */
+  .tb-stage { min-height: 124px; padding: 24px 16px; display: flex; align-items: center; justify-content: center; border-radius: 16px 16px 0 0;
+    background-color: var(--sheet); background-image: radial-gradient(color-mix(in srgb, var(--muted) 16%, transparent) 1px, transparent 1.4px); background-size: 12px 12px; }
+  .tb-bar { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 20px; background: var(--inner); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .35); }
+  .tb-i, .tb-slot, .tb-bar .tb-me { width: 52px; height: 52px; flex: none; border-radius: 15px; }
+  .tb-i { position: relative; display: grid; place-items: center; color: var(--ink); background: color-mix(in srgb, var(--field) 60%, var(--inner)); cursor: grab; touch-action: none; user-select: none; transition: background-color .15s ease; }
+  .tb-i:hover, .tb-i.tb-ghost { background: var(--field); }
+  .tb-i svg.i { width: 24px; height: 24px; } .tb-i .badge { width: 32px; height: 32px; border-radius: 10px; background: none !important; }
+  .tb-x { position: absolute; right: -5px; top: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--field); opacity: 0; transform: scale(.7); transition: opacity .15s ease, transform .15s ease; }
+  .tb-x::after { content: ""; position: absolute; inset: -6px; }
+  .tb-i .tb-x svg.i { width: 12px; height: 12px; stroke-width: 3; }
+  .tb-i:hover .tb-x, .tb-i:focus-visible .tb-x { opacity: 1; transform: none; }
+  @media (hover: none) { .tb-x { opacity: 1; transform: none; } }
+  .tb-slot { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--muted) 28%, transparent); }
+  .tb-bar.over .tb-slot { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 55%, transparent); }
+  .tb-bar .tb-me { margin-left: 6px; border-radius: 50%; font-size: 18px; }
+  .tb-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 20px 16px 24px; border-top: 2px dashed color-mix(in srgb, var(--muted) 28%, transparent); }
+  .tb-pool.over { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 40%, transparent); }
+  .tb-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 11px; background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 800; cursor: grab; user-select: none; touch-action: pan-y; }
+  .tb-chip svg.i { width: 16px; height: 16px; flex: none; }
+  .tb-chip.kls { padding-left: 6px; } .tb-chip .badge { width: 24px; height: 24px; border-radius: 7px; background: none !important; }
+  .tb-chip[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .tb-i:focus-visible, .tb-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .tb-i.drag, .tb-chip.drag { opacity: .3; } .tb-i.drag .tb-x { display: none; }
+  .tb-ghost { position: fixed; left: 0; top: 0; z-index: 200; margin: 0; pointer-events: none; transition: none; box-shadow: 0 12px 28px rgba(0, 0, 0, .4); }
+  body.tb-drag, body.tb-drag * { cursor: grabbing !important; }
+  @media (max-width: 560px) { .tb-i, .tb-slot, .tb-bar .tb-me { width: 44px; height: 44px; border-radius: 13px; } .tb-bar .tb-me { border-radius: 50%; } .tb-bar { gap: 4px; } }
   .sg-ghost { position: fixed; left: 0; top: 0; z-index: 200; margin: 0; pointer-events: none; opacity: 1; box-shadow: 0 12px 28px rgba(0, 0, 0, .35); transform-origin: 0 0; }
   .sg-scchip:disabled { opacity: .45; cursor: default; }
   /* tags: Active is a green dot, Free is plain grey text */
@@ -3888,9 +3915,7 @@
     <button class="nt-btn" id="ntBtn" aria-haspopup="dialog" aria-expanded="false"><svg class="i"><use href="#i-bell"/></svg><span class="nt-l">Notifications</span><em class="sv-ct" id="ntCt"></em></button>
     <div class="qbox">
     <div class="quick" role="group" aria-label="Shortcuts">
-      <div class="quick-btns">
-        <button class="ibtn hide-sm" data-toast="the Grades page" aria-label="Grades" data-tip="Grades"><svg class="i"><use href="#i-chart"/></svg></button>
-        <button class="ibtn hide-sm" data-toast="the Calendar" aria-label="Calendar" data-tip="Calendar"><svg class="i"><use href="#i-cal"/></svg></button>
+      <div class="quick-btns"><!-- your shortcuts: FSX.topBar -->
         <button class="ibtn" data-toast="your Schoology account settings, in a new tab" aria-label="Open Schoology" data-tip="Open in Schoology"><svg class="i"><use href="#i-up"/></svg></button>
       </div>
     </div>
@@ -4812,7 +4837,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     { id: 'account', t: 'Account', ic: 'user', c: '#3e64b0', d: 'You, your school and how you sign in' },
     { id: 'notifications', t: 'Notifications', ic: 'bell', c: '#d0393e', d: 'What your browser tells you about' },
     { id: 'appearance', t: 'Appearance', ic: 'brush', c: '#7a3fa0', d: 'Window, theme, colors and speed' },
-    { id: 'personal', t: 'Personalization', ic: 'sliders', c: '#b25600', d: 'Course order and Home shortcuts' },
+    { id: 'personal', t: 'Personalization', ic: 'sliders', c: '#b25600', d: 'Course order and shortcuts' },
     { id: 'apps', t: 'Connected apps', ic: 'link', c: '#2e7d4f', d: 'Google Drive, Canva, OneDrive and calendars' },
     // A.I. search (public/js/averages-ai.js): only listed where it's offered (AIX.ok)
     { id: 'ai', t: 'A.I. Models', ic: 'ai', c: '#3a3d4f', d: '' },
@@ -4882,7 +4907,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ['appearance', 'clock', 'Clock', 'time clock 12 24 hour military am pm format'], ['appearance', 'duestyle', 'Due dates', 'due date dates countdown days left until'], ['appearance', 'fstheme', 'Theme', 'is industry standard look style fullscreen theme'], ['appearance', 'theme', 'Mode', 'dark mode light system auto colors night'], ['appearance', 'accent', 'Accent color', 'color highlight buttons'],
     ['ai', 'aiOn', 'A.I. search', 'ai artificial intelligence ask question model download device search smart'], ['ai', 'askLabs', 'Chat history and on-device prep', 'ask ai chat history saved chats past conversations on-device prep app installed computer'], ['ai', 'agentGuide', 'Onboard your AI agent', 'agent agents webmcp chrome mcp tools guide onboard copy claude chatgpt gemini'], ['ai', 'aiQ', 'A.I. quality', 'ai standard higher quality model size download'], ['appearance', 'aitools', 'A.I. tools', 'ai model saved device storage delete space download'],
     ['language', 'lang', 'Language', 'language english spanish espanol french francais portuguese german deutsch chinese translate'], ['language', 'trItems', 'Advanced translation', 'translate names titles posts messages plus auto translate'],
-    ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['privacy', 'facPhotos', 'Faculty photos', 'teacher teachers faculty staff profile pictures pfp avatars plus'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
+    ['personal', 'corder', 'Course order', 'courses order move up down reorder sort classes'], ['personal', 'shortcuts', 'Home shortcuts', 'shortcuts home buttons chips quick actions customize add remove'], ['personal', 'topbar', 'Top bar shortcuts', 'shortcuts top bar header buttons icons quick calendar messages grades customize add remove'], ['privacy', 'ctSchool', 'Only search my school', 'add contacts people search school everyone schoology find'], ['privacy', 'mateShare', 'Show my photo to classmates', 'profile picture photo avatar classmates share see'], ['privacy', 'facPhotos', 'Faculty photos', 'teacher teachers faculty staff profile pictures pfp avatars plus'], ['appearance', 'potato', 'Potato mode', 'performance animations chromebook slow fast font'], ['appearance', 'motion', 'Reduce motion', 'animation accessibility'], ['appearance', 'previews', 'File previews', 'thumbnails images pdf'], ['appearance', 'officePdf', 'Office files as PDFs', 'word powerpoint excel docx pptx xlsx convert pdf previews original'], ['appearance', 'cache', 'Saved on this device', 'cache storage clear space'], ['appearance', 'tnPop', 'Summary after turning in', 'turn in popup summary streak grade missing submit after'],
     ['notifications', 'notif', 'Browser notifications', 'alerts push notices'], ['notifications', 'nGrades', 'Grade updates', 'scores new grade'], ['notifications', 'nAssign', 'New assignments', 'work posted homework'],
     ['notifications', 'nDue', 'Due date reminders', 'due soon remind tomorrow'], ['notifications', 'nMsgs', 'Messages', 'inbox chat'], ['notifications', 'nAnn', 'Announcements', 'updates posts course'], ['notifications', 'quiet', 'Quiet during class', 'school hours do not disturb silence'], ['notifications', 'test', 'Send a test notification', 'try check'],
     ['account', 'term', 'Grading period', 'term quarter semester change'], ['apps', 'drive', 'Google Drive', 'docs files connect disconnect'], ['apps', 'canva', 'Canva', 'designs connect disconnect'], ['apps', 'onedrive', 'OneDrive', 'microsoft files connect'],
@@ -5260,7 +5285,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     personal: () => `
       ${grp('Course order', courseRows(), FSX.courseOrder.get().length ? 'Your order. Windowed and the sidebar use it too.' : 'In period order. Move a course to set your own; Windowed and the sidebar use it too.')}
-      ${grp('Home shortcuts', scRowsHTML(), 'Drag a shortcut onto an empty slot or between others. Drag one below the line to take it off Home.')}`,
+      ${grp('Home shortcuts', scRowsHTML(), 'Drag a shortcut onto an empty slot or between others. Drag one below the line to take it off Home.')}
+      ${grp('Top bar shortcuts', tbHTML(), 'Up to 4, the same on every page.')}`,
 
     notifications: () => {
       const P = LIVE.push, cfg = LIVE.pushCfg, can = window.AveragesPush ? window.AveragesPush.supported() : false;
@@ -5822,6 +5848,71 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'ArrowUp' || k === 'ArrowDown') { const rj = ri + (k === 'ArrowUp' ? -1 : 1); if (!rows[rj] || rows[rj].length >= SC_ROW_MAX[rj]) return; e.preventDefault(); rows[ri].splice(ci, 1); rows[rj].splice(Math.min(ci, rows[rj].length), 0, id); }
     else return;
     scSaveRows(rows); redraw(); hRefocus(id); FSX.saved('Shortcuts updated');
+  });
+  // ---------- Top bar shortcuts (FSX.topBar): the buttons left of your picture, the same on every page ----------
+  const TB = FSX.topBar, tbItem = id => { const x = TB.ITEMS.find(k => k[0] === id); if (x) return { id, t: esc(x[1]), pic: ico(x[2]) }; const c = CLASSES.find(k => 'c-' + k.id === id); return c ? { id, t: esc(c.name), pic: badge(c), cls: true } : null; };
+  function tbHTML() {
+    const on = TB.get(), full = on.length >= TB.MAX;
+    const tile = it => `<span class="tb-i" role="listitem" tabindex="0" data-tb="${esc(it.id)}" title="${it.t}" aria-label="${it.t}" aria-describedby="tbHow">${it.pic}<button class="tb-x" tabindex="-1" data-tbx aria-label="Remove from the top bar">${ico('x')}</button></span>`;
+    const chip = it => `<span class="tb-chip${it.cls ? ' kls' : ''}" role="button" tabindex="0" data-tb="${esc(it.id)}" data-tbadd${full ? ' aria-disabled="true"' : ''}>${it.pic}<span>${it.t}</span></span>`;
+    const pool = TB.ITEMS.map(x => x[0]).concat(CLASSES.map(c => 'c-' + c.id)).filter(id => !on.includes(id));
+    return `<div class="tb-stage" data-set="topbar"><div class="tb-bar" role="list" aria-label="Top bar shortcuts">${on.map(id => tile(tbItem(id))).join('')}${'<span class="tb-slot" aria-hidden="true"></span>'.repeat(TB.MAX - on.length)}<span class="av tb-me" data-av aria-hidden="true"></span></div></div>`
+      + `<div class="tb-pool" role="group" aria-label="Shortcuts you can add">${pool.map(id => chip(tbItem(id))).join('')}</div><span id="tbHow" hidden>Arrow keys move it. Delete takes it off.</span>`
+      + (on.join() === TB.DEF.join() ? '' : row('topbar-reset', 'Default shortcuts', '', btn('tbreset', 'Reset')));
+  }
+  // focus: the shortcut to focus after the redraw, when the keyboard made the change
+  const tbSave = (l, msg, focus) => { TB.set(l); redraw(); FSX.saved(msg); if (focus) { const e = $('sgPane').querySelector(`[data-tb="${CSS.escape(focus)}"]`); if (e) e.focus({ preventScroll: true }); } };
+  // at: where in the bar (the end, when it isn't given). Also moves one that's already there
+  const tbPut = (id, at, kb) => {
+    const l = TB.get(), was = l.indexOf(id);
+    if (was < 0 && l.length >= TB.MAX) { toast('All 4 spots are used. Take one off first.'); return; }
+    let i = at == null ? l.length : at;
+    if (was >= 0) { l.splice(was, 1); if (i > was) i--; }
+    l.splice(i, 0, id); if (l.join() === TB.get().join()) return;
+    tbSave(l, was < 0 ? 'Shortcut added' : 'Shortcuts updated', kb && id);
+  };
+  const tbOff = (id, kb) => { const l = TB.get(), i = l.indexOf(id); if (i < 0) return; l.splice(i, 1); tbSave(l, 'Shortcut removed', kb && (l[Math.min(i, l.length - 1)] || id)); };
+  let tbDrag = null;
+  const tbOver = (d, e) => {
+    const inn = sel => { const el = document.querySelector(sel), b = el && el.getBoundingClientRect(); return !!b && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; };
+    d.stage = !!e && inn('.tb-stage'); d.pool = !!e && !d.add && inn('.tb-pool');
+    document.querySelector('.tb-bar')?.classList.toggle('over', d.stage); document.querySelector('.tb-pool')?.classList.toggle('over', d.pool);
+  };
+  document.addEventListener('pointerdown', e => {
+    const c = e.target.closest && e.target.closest('[data-tb]'); if (!c || e.button || tbDrag || e.target.closest('[data-tbx]')) return;
+    tbDrag = { c, id: c.dataset.tb, p: e.pointerId, x: e.clientX, y: e.clientY, add: c.hasAttribute('data-tbadd'), touch: e.pointerType === 'touch' };
+  });
+  document.addEventListener('pointermove', e => {
+    const d = tbDrag; if (!d || e.pointerId !== d.p) return;
+    if (!d.g) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+      if (d.add && (d.touch || d.c.getAttribute('aria-disabled'))) { d.no = true; return; }   // by touch, the ones to add scroll the page: a tap adds
+      const b = d.c.getBoundingClientRect(); d.dx = d.x - b.left; d.dy = d.y - b.top;
+      d.g = d.c.cloneNode(true); d.g.querySelector('.tb-x')?.remove(); d.g.removeAttribute('data-tb'); d.g.removeAttribute('tabindex'); d.g.setAttribute('aria-hidden', 'true');
+      d.g.classList.add('tb-ghost'); d.g.style.width = b.width + 'px'; d.g.style.height = b.height + 'px';
+      document.body.append(d.g); d.c.classList.add('drag'); document.body.classList.add('tb-drag');
+    }
+    e.preventDefault(); d.g.style.transform = `translate(${e.clientX - d.dx}px, ${e.clientY - d.dy}px)`; tbOver(d, e);
+  }, { passive: false });
+  const tbDrop = e => {
+    const d = tbDrag; if (!d || e.pointerId !== d.p) return; tbDrag = null;
+    if (!d.g) { if (d.add && !d.no && e.type === 'pointerup') tbPut(d.id); return; }
+    d.g.remove(); d.c.classList.remove('drag'); document.body.classList.remove('tb-drag');
+    document.querySelectorAll('.tb-bar.over, .tb-pool.over').forEach(x => x.classList.remove('over'));
+    if (e.type !== 'pointerup') return;
+    if (d.stage) tbPut(d.id, [...document.querySelectorAll('.tb-bar .tb-i')].filter(t => { const b = t.getBoundingClientRect(); return e.clientX > b.left + b.width / 2; }).length);
+    else if (d.pool) tbOff(d.id);
+  };
+  document.addEventListener('pointerup', tbDrop); document.addEventListener('pointercancel', tbDrop);
+  document.addEventListener('click', e => { const x = e.target.closest('[data-tbx]'); if (x) tbOff(x.closest('[data-tb]').dataset.tb); });
+  document.addEventListener('keydown', e => {
+    const c = e.target.matches && e.target.matches('[data-tb]') && e.target; if (!c || tbDrag) return;
+    const id = c.dataset.tb, k = e.key;
+    if (c.hasAttribute('data-tbadd')) { if (k === 'Enter' || k === ' ') { e.preventDefault(); if (!e.repeat) tbPut(id, null, true); } return; }
+    const l = TB.get(), i = l.indexOf(id);
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) tbOff(id, true); }
+    else if (k === 'ArrowLeft' && i > 0) { e.preventDefault(); tbPut(id, i - 1, true); }
+    else if (k === 'ArrowRight' && i < l.length - 1) { e.preventDefault(); tbPut(id, i + 2, true); }
   });
   const courseIds = () => { const saved = FSX.courseOrder.get().filter(id => CLASSES.some(c => c.id === id)); return saved.concat(CLASSES.slice().sort((a, b) => a.period - b.period).map(c => c.id).filter(id => !saved.includes(id))); };
   function courseRows() {
@@ -6392,6 +6483,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (k === 'cmove') courseMove(a.dataset.cid, +a.dataset.d);
     else if (k === 'scdel') { let rows = scRows().map(r => r.filter(x => x !== a.dataset.sc)); if (!rows[0].length && rows[1]) rows = [rows[1]]; rows = rows.filter((r, i) => i === 0 || r.length); scSaveRows(rows); redraw(); FSX.saved('Shortcut removed'); }
     else if (k === 'scadd') scAdd(a.dataset.sc);
+    else if (k === 'tbreset') tbSave(TB.DEF.slice(), 'Shortcuts reset');
     else if (k === 'screset') { scSave(SC_DEF.slice(), true); redraw(); FSX.saved('Shortcuts reset'); }
     else if (k === 'creset') { FSX.courseOrder.clear(); CLASSES.sort((a, b) => a.period - b.period); renderSide(); redraw(); FSX.saved('Back to period order'); }
     else if (k === 'credits') FSX.newTab('https://github.com/averages-io/averages.io/blob/main/THIRD-PARTY-NOTICES.md');

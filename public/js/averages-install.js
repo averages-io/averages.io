@@ -118,11 +118,11 @@
   })();
 
   // ---------- Sync Across Devices: choices the pages keep on the device (settings.prefs) ----------
-  // Home's layout and shortcut tiles, keyboard shortcuts, "Open in", the course page's cards, the grading term picked,
+  // Home's layout and shortcut tiles, the top bar's shortcuts, keyboard shortcuts, "Open in", the course page's cards, the grading term picked,
   // Files' own folders (and which files are in them), stars and folder colors, and pinned and muted conversations.
   // Each is one entry in the synced record, named by its key here, and merged on its own (BY_SETTING). The API keeps
   // the account's entries when a save leaves some out (a page that doesn't know them, a device that never set them).
-  var PREFS = ['fsmock_order', 'fsmock_hidden2', 'fsmock_charts', 'fsmock_sumfirst', 'fsmock_shortcuts2', 'fsmock_sc_edit', 'fsmock_sc_ask',
+  var PREFS = ['fsmock_order', 'fsmock_hidden2', 'fsmock_charts', 'fsmock_sumfirst', 'fsmock_shortcuts2', 'fsmock_sc_edit', 'fsmock_sc_ask', 'averages_topbar',
     'averages_shortcuts', 'averages_default_editor', 'fshub_cards', 'averages_term',
     'fsfiles_myfolders', 'fsfiles_infolder', 'fsfiles_stars', 'fshub_foldercolors', 'fsmsg_pins', 'fsmsg_muted'];
   var PREF_RAW = { averages_default_editor: 1 };   // a plain word, not JSON

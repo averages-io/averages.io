@@ -2414,6 +2414,86 @@
     },
   };
   FSX.st = fsSt;
+  /**
+   * The top bar's shortcuts, the buttons left of your picture: up to 4, the same on every page, picked in Settings >
+   * Personalization (synced: AvPrefs in averages-install.js). Drawn as soon as the bar is on the page (build-fs.mjs), and
+   * again once your classes are known. Where a page has something closer, the button opens that: Home's popups, a
+   * course page's own Grades tab, What-if, Turn in and calendar, and each page's own "Open in Schoology".
+   */
+  FSX.topBar = (function () {
+    var KEY = 'averages_topbar', MAX = 4, DEF = ['cal', 'msg', 'grades'];
+    // [id, name, icon, page, its address options]
+    var ITEMS = [['cal', 'Calendar', 'cal', 'calendar'], ['msg', 'Messages', 'msg', 'messages'], ['grades', 'Grades', 'chart', 'grades'],
+      ['whatif', 'What-if grades', 'calc', 'grades', { whatif: 1 }], ['turnin', 'Turn in', 'upload', 'assignments', { turnin: 1 }],
+      ['asg', 'Assignments', 'inbox', 'assignments'], ['missing', 'Missing work', 'alert', 'assignments', { show: 'missing' }],
+      ['courses', 'Courses', 'binder', 'courses'], ['files', 'Files', 'folder', 'files'], ['sgy', 'Open in Schoology', 'up']];
+    var BY = {}, last = null;
+    ITEMS.forEach(function (x) { BY[x[0]] = x; });
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    var ico = function (n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+    var classes = function () { return (window.FSD && window.FSD.CLASSES) || null; };   // null until the page's data is in
+    var classOf = function (id) { var l = classes() || []; for (var i = 0; i < l.length; i++) if ('c-' + l[i].id === id) return l[i]; return null; };
+    /** The saved list (the default when there's none). A class you no longer have is left out; an empty list stays empty. */
+    function get() {
+      var v = FSX.lget(KEY), seen = {}; if (!Array.isArray(v)) return DEF.slice();
+      return v.filter(function (id) {
+        if (typeof id !== 'string' || seen[id]) return false; seen[id] = 1;
+        return !!BY[id] || (/^c-[\w-]{1,40}$/.test(id) && (!classes() || !!classOf(id)));
+      }).slice(0, MAX);
+    }
+    function set(l) {
+      try { localStorage.setItem(KEY, JSON.stringify(l.slice(0, MAX))); } catch (e) { /* storage off */ }
+      if (window.AvPrefs) window.AvPrefs.changed(KEY);
+      draw();
+    }
+    function button(id, first) {
+      var x = BY[id], sm = first ? '' : ' hide-sm', to = '', label, tip, pic;
+      if (!x) {
+        var c = classOf(id); if (!c) return '<span class="ibtn' + sm + '" aria-hidden="true"></span>';   // its place, until the classes are in
+        label = tip = c.name; to = 'data-go="' + esc(FSX.hubUrl(c.id)) + '"';
+        pic = '<span class="badge" style="--c:' + esc(c.color) + '" aria-hidden="true">' + termEmoji(c.emoji) + '</span>';
+      } else {
+        label = tip = x[1]; pic = ico(x[2]);
+        var hub = page === 'course-hub' && courseQ;
+        var pop = page === 'home' && { cal: 'week', msg: 'threads', turnin: 'turnin', missing: 'missing' }[id];
+        if (pop) to = 'data-pop="' + pop + '" aria-haspopup="dialog" aria-expanded="false"';
+        else if (id === 'whatif' && (page === 'home' || page === 'grades' || hub)) to = 'data-whatif="' + (hub ? esc(courseQ) : '') + '" aria-haspopup="dialog"';
+        else if (id === 'turnin' && page === 'assignments') to = 'data-asturnin="" aria-haspopup="dialog"';
+        else if (id === 'turnin' && hub) to = 'data-turnin="" aria-haspopup="dialog"';
+        else if (id === 'grades' && hub) to = 'data-hubtab="grades"';
+        else if (id === 'cal' && hub) to = 'data-go="' + esc(FSX.url('calendar', { course: courseQ })) + '"';
+        else if (id === 'sgy') to = 'data-sgy';
+        else to = 'data-go="' + esc(FSX.url(x[3], x[4])) + '"';
+        if (hub && id === 'grades') label = 'This class grades';
+        if (hub && id === 'whatif') label = 'What-if grades for this class';
+        if (hub && id === 'cal') { label = 'This class calendar'; tip = 'Class calendar'; }
+      }
+      return '<button class="ibtn' + sm + '" ' + to + ' aria-label="' + esc(label) + '" data-tip="' + esc(tip) + '">' + pic + '</button>';
+    }
+    function draw() {
+      var quick = document.querySelector('.top .quick'), box = quick && quick.querySelector('.quick-btns'); if (!box) return;
+      // the page's own Schoology button (its script knows where it goes) stays on the page, out of sight unless it's picked
+      var own = quick.querySelector('[data-own]'), keep = quick.querySelector('.quick-own');
+      if (!own) { own = box.querySelector('#asSgy, #flSgy, [data-toast*="Schoology"]'); if (own) own.setAttribute('data-own', ''); }
+      if (!keep) { keep = document.createElement('span'); keep.className = 'quick-own'; keep.hidden = true; quick.appendChild(keep); }
+      var ids = get(), html = ids.map(function (id, i) { return button(id, !i); }).join('');
+      if (html === last || box.querySelector('[aria-expanded="true"]')) return;   // its popup is open: next time
+      last = html;
+      if (own) keep.appendChild(own);
+      box.innerHTML = html;
+      var at = own && box.querySelector('[data-sgy]');
+      if (at) { own.classList.toggle('hide-sm', at.classList.contains('hide-sm')); at.replaceWith(own); }
+      quick.hidden = !ids.length;
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.top [data-sgy]')) { e.preventDefault(); FSX.newTab(FSX.schoology('/home')); }
+    });
+    window.addEventListener('fs:ready', draw);
+    window.addEventListener('fs:fresh', draw);
+    window.addEventListener('fs:synced-settings', draw);
+    window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });   // changed in another tab
+    return { MAX: MAX, DEF: DEF, ITEMS: ITEMS, get: get, set: set, draw: draw };
+  })();
   /** "Turned in" and when ("Turned in today"), or just "Turned in" when the time isn't known. */
   FSX.turnedIn = turnedIn;
   // Settings > Appearance: decimals on grades (97.3% or 97%), the calendar's first day, 12- or 24-hour time, due dates as countdowns

@@ -313,6 +313,7 @@ function build() {
   const SIDE_CSS = [
     ".app{--rail:56px;--side-open:260px}",
     "#side [hidden]{display:none!important}",
+    ".quick-btns .badge{width:24px;height:24px;background:none!important}",   // a class in the top bar's shortcuts
     "a.brand{color:inherit;text-decoration:none;border-radius:12px;cursor:pointer}a.brand:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}",
     "#side{display:flex;flex-direction:column;overflow:hidden!important;padding:0;border-radius:0!important}",
     "@media (min-width:681px){#side{transition:width " + EASE + ",box-shadow .25s ease!important}#side:is(:hover,.hold,:has(:focus-visible)){transition-delay:.06s,0s!important}" +
@@ -374,7 +375,7 @@ function build() {
   ].join("");
   // hold: the sidebar stays open on the new page until the pointer really leaves it. A pointermove with no movement is
   // the browser re-checking the hover after the restored scroll (not the student moving): it never closes it.
-  const CHROME_JS = `(function(){var d=document,r=d.documentElement,a=d.getElementById('app'),s=d.getElementById('side');if(!a||!s)return;r.classList.add('fs-boot');try{if(localStorage.getItem('averages_asg_dot')==='1')r.classList.add('asg-new')}catch(e){}try{window.__fsSide&&window.__fsSide()}catch(e){}
+  const CHROME_JS = `(function(){var d=document,r=d.documentElement,a=d.getElementById('app'),s=d.getElementById('side');if(!a||!s)return;r.classList.add('fs-boot');try{if(localStorage.getItem('averages_asg_dot')==='1')r.classList.add('asg-new')}catch(e){}try{window.__fsSide&&window.__fsSide()}catch(e){}try{window.FSX&&FSX.topBar.draw()}catch(e){}
 try{var pin=false;try{pin=JSON.parse(localStorage.getItem('fsmock_pinned'))===true}catch(e){}if(pin)a.classList.add('pinned');
 var j=JSON.parse(sessionStorage.getItem('averages_fs_chrome')||'null');if(j&&Date.now()-j.at<15000&&Date.now()>=j.at){
 var c=d.getElementById('sideClasses');if(c&&!c.children.length&&j.cls){c.innerHTML=j.cls;[].forEach.call(c.querySelectorAll('.here,[aria-current]'),function(x){x.classList.remove('here');x.removeAttribute('aria-current')})}
