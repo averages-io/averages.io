@@ -37,11 +37,11 @@ html[data-theme="dark"] .avt{--f:#22212a;--i:#f5f3f1;--m:#b6b4bd;--p:#34333e;--l
 .avt div{display:grid;gap:8px;margin-top:22px}
 .avt a,.avt button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:46px;margin:0;padding:0 18px;border:0;border-radius:13px;font:inherit;font-size:15.5px;font-weight:800;text-decoration:none;cursor:pointer}
 .avt a{background:#b8322b;color:#fff}.avt a:hover{background:#a32a24}.avt button{background:var(--p);color:var(--i)}
-.avt:focus{outline:0}.avt :focus-visible{outline:3px solid #ff8b61;outline-offset:2px}
+.avt:focus{outline:0}.avt a:focus{outline:3px solid #ff8b61;outline-offset:2px}.avt :focus-visible{outline:3px solid #ff8b61;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){body:not(.potato-mode) .avt[open]{animation:avtIn .28s cubic-bezier(.2,.8,.2,1)}@keyframes avtIn{from{opacity:0;transform:translateY(10px) scale(.97)}}}`;
   // the small window, and the tab it becomes
-  const ART = '<svg viewBox="0 0 188 112" fill="none" aria-hidden="true"><rect x="3" y="41" width="70" height="62" rx="10" stroke="var(--l)" stroke-width="3" stroke-dasharray="6 6"/><path d="M84 72h17m-7-7 7 7-7 7" stroke="var(--m)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'
-    + '<path d="M113 24a9 9 0 0 1 9-9h31a9 9 0 0 1 9 9v12h-49z" fill="#e85a3f"/><path d="M113 36h65a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8h-57a8 8 0 0 1-8-8z" fill="var(--p)"/><path d="M113 36h65a8 8 0 0 1 8 8v6h-73z" fill="#e85a3f"/><path d="M130 31.5 134.8 20h5.400L145 31.5h-4.700l-.8-2.300h-4l-.8 2.300zM136.5 26.2h2l-1-3z" fill="#fff"/><path d="M123 63h38M123 75h52M123 87h28" stroke="var(--l)" stroke-width="4" stroke-linecap="round"/></svg>';
+  const ART = '<svg viewBox="0 0 188 112" fill="none" aria-hidden="true"><rect x="16" y="34" width="54" height="54" rx="8" stroke="var(--l)" stroke-width="3" stroke-dasharray="6 6"/>'
+    + '<path d="M82 61h24m-7-7 7 7-7 7" stroke="var(--m)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="118" y="34" width="54" height="54" rx="8" fill="#e85a3f"/><path d="M118 42V31a6 6 0 0 1 6-6h19a6 6 0 0 1 6 6v11z" fill="#e85a3f"/></svg>';
 
   function ask() {
     if (document.querySelector('.avt')) return;
@@ -59,12 +59,12 @@ html[data-theme="dark"] .avt{--f:#22212a;--i:#f5f3f1;--m:#b6b4bd;--p:#34333e;--l
       setTimeout(() => {
         window.close();
         // a browser that won't let a page close this window: say so, instead of asking again
-        setTimeout(() => { d.querySelector('h2').textContent = 'Averages is in your new tab'; d.querySelector('p').textContent = 'You can close this window.'; go.remove(); d.querySelector('button').textContent = 'Stay here'; }, 300);
+        setTimeout(() => { d.querySelector('h2').textContent = 'Averages is in your new tab'; d.querySelector('p').textContent = 'You can close this window.'; go.remove(); d.querySelector('button').textContent = 'Stay here'; d.querySelector('button').focus(); }, 300);
       }, 400);
     });
     d.querySelector('button').addEventListener('click', () => d.close());
     d.addEventListener('close', () => { if (!moved) keep('localStorage', STAYED, String((Number(read('localStorage', STAYED)) || 0) + 1)); d.remove(); });
-    document.body.append(d); d.tabIndex = -1; d.showModal(); d.focus({ preventScroll: true });   // on the window itself: no ring until Tab is pressed
+    document.body.append(d); d.showModal(); go.focus({ preventScroll: true });   // on Move to a tab, so Enter moves
   }
   const soon = () => setTimeout(ask, 500);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon, { once: true }); else soon();
