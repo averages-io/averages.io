@@ -4206,6 +4206,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   $('siAge3').addEventListener('click', () => { SI.age13 = !SI.age13; siSave(); ageDraw(); });
   // Opened from inside Schoology (the API checked it was): who and which school, and whether someone else is signed in here
   let LAUNCH = null, OTHER = false;
+  // this window came from Schoology: "Move to a real tab?" (averages-totab.js) asks only then
+  const fromSchoology = () => { try { sessionStorage.setItem('averages_from_schoology', '1'); } catch (e) {} };
   function launchDraw() {
     if (!LAUNCH) return;
     const known = SCHOOLS.find(s => s.domain === LAUNCH.domain), n = known ? known.name : LAUNCH.domain;
@@ -4222,7 +4224,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       window.__avWipe(); SI.age13 = age;
     }
     SI.school = { domain: LAUNCH.domain, name: (SCHOOLS.find(s => s.domain === LAUNCH.domain) || {}).name || LAUNCH.domain };
-    siSave(); saveAge(); rememberSchool(); setHint(false);
+    siSave(); saveAge(); rememberSchool(); setHint(false); fromSchoology();
     try { localStorage.setItem('averages_launch_last', LAUNCH.uid); } catch (e) {}
     location.href = `${API}/auth/schoology/continue?under13=${SI.age13 ? '0' : '1'}`;
     setTimeout(() => { if (document.visibilityState === 'visible') unstick(); }, 20000);
@@ -4372,6 +4374,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const who = await opened;
       if (launch && !who) { show('school', false); err('siErr', SAY_SGY.launch_expired + ' (launch_expired)'); reveal(); return; }
       if (who) {
+        fromSchoology();
         const me = r.ok ? await r.clone().json().catch(() => null) : null;
         if (!me || String(me.uid) !== who.uid) {   // the same student already signed in goes straight on, below
           let last = ''; try { last = localStorage.getItem('averages_launch_last') || ''; } catch (e) {}

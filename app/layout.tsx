@@ -87,6 +87,7 @@ export default function RootLayout({
         {/* this build's id, for "Finish updating" (averages-install.js; scripts/port-pages.mjs) */}
         <script dangerouslySetInnerHTML={{ __html: `window.AVG_BUILD=${JSON.stringify(APP_BUILD)};window.AVG_APP=${JSON.stringify(APP_MANIFEST)};` }} />
         <script src={JS["averages-install.js"]} />
+        <script src={JS["averages-totab.js"]} />
         <script src={JS["averages-file-icons.js"]} />
         <script src={JS["averages-drive-open.js"]} />
         <script src={JS["averages-avatar.js"]} />
