@@ -48,6 +48,7 @@ h2{margin:32px 0 12px;font-size:15px;font-weight:500}
 .r b{font-weight:500}
 .r p{margin-top:2px;font-size:14px;line-height:1.45;color:var(--soft)}
 .r.sub{padding-left:48px}
+.r.sub .btn.sm{margin-right:58px}
 .r.off b{color:#77777d}
 .btn{flex:none;min-height:40px;padding:8px 16px;border:1px solid var(--edge);border-radius:8px;background:#fff;font-size:14px;font-weight:500}
 .btn:hover{background:var(--hover)}
@@ -108,6 +109,7 @@ dialog{width:min(440px,100% - 32px);padding:24px;border:0;border-radius:14px;bac
 dialog::backdrop{background:rgba(20,21,31,.38)}
 dialog h2{margin:0;font-size:18px;font-weight:600;line-height:1.35}
 dialog p{margin-top:8px;color:var(--soft)}
+dialog a{color:inherit;text-underline-offset:3px}
 dialog ul{display:grid;gap:4px;margin-top:10px;padding-left:20px}
 dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 
@@ -138,6 +140,7 @@ dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 @media (max-width:560px){
   .r{gap:12px;padding:14px 16px}
   .r.sub{padding-left:28px}
+  .r.sub .btn.sm{margin-right:54px}
   #index{grid-template-columns:1fr}
   #index section{padding:20px 16px 22px}
   #index h2{margin-bottom:10px}
@@ -179,8 +182,15 @@ dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
   <h2 id="askT">Turn off Sync across devices?</h2>
   <p>Everyone will use Averages.io in Incognito, so these turn off too:</p>
   <ul><li>Averages Plus, with Ask A.I., Notifications, Calendar sync and Translation</li><li>Canva</li><li>Photos for classmates</li><li>Class leaderboards</li></ul>
-  <p>What students saved is kept for 30 days, in case you turn it back on.</p>
+  <p>Students who already pay for Plus lose it right away, and their plans won’t renew. What students saved is kept for 30 days, in case you turn it back on.</p>
   <footer><button type="button" class="btn" id="no" autofocus>Cancel</button><button type="button" class="btn red" id="yes">Turn off</button></footer>
+</dialog>
+<dialog id="askPlus" aria-labelledby="askPlusT">
+  <h2 id="askPlusT">Turn off Averages Plus?</h2>
+  <p>Ask A.I., Notifications, Calendar sync and Translation turn off too, and nobody new can subscribe.</p>
+  <p>Students who already pay keep Plus until the month they paid for ends. They won’t be charged again.</p>
+  <p>Need it off for everyone now? Email <a href="mailto:schools@averages.io">schools@averages.io</a>.</p>
+  <footer><button type="button" class="btn" id="noPlus" autofocus>Cancel</button><button type="button" class="btn red" id="yesPlus">Turn off</button></footer>
 </dialog>
 
 <script>
@@ -190,8 +200,9 @@ const $ = id => document.getElementById(id);
 // needs: the switch this one can't work without. does/keeps are the docs, from averages.io/your-data and the A.I. policy
 const GROUPS = [
   ['Averages Plus', [
-    { k: 'plus', name: 'Averages Plus', needs: 'sync', text: 'Optional paid extras, for students 13 and older.',
-      does: 'Lets students buy Averages Plus for themselves. Everything else in the app stays free. Turning this off also turns off the four features under it. Students who already pay keep Plus until the end of the month they paid for, and it doesn’t renew.',
+    { k: 'plus', name: 'Averages Plus', needs: 'sync', text: 'Optional paid extras, for students 13 and older. One switch for everything below.',
+      off: 'Off. Students who already paid keep it until their month ends.',
+      does: 'Lets students buy Averages Plus for themselves. Everything else in the app stays free. It has one switch, so every student who pays gets the same thing: Ask A.I., Notifications, Calendar sync and Translation. Turning it off turns all of them off. Students who already pay keep Plus until the end of the month they paid for, and it doesn’t renew.',
       keeps: 'If a student subscribes: their Stripe customer and subscription IDs, whether Plus is active, and when it renews. Never their card. Stripe handles payments.' },
     { k: 'ask', name: 'Ask A.I.', needs: 'plus', text: 'Answers questions about their own schoolwork.',
       does: 'Students ask about their own classes, like what is due or the score they need. They turn it on themselves and tick what it may read. It can only read, never change or turn in anything.',
@@ -225,7 +236,9 @@ const GROUPS = [
       keeps: 'A made-up name, the background they picked and two point totals for each class. The totals are partly worked out from grades, but the grades aren’t kept.' }]],
 ];
 const ALL = GROUPS.flatMap(g => g[1]), F = Object.fromEntries(ALL.map(f => [f.k, f]));
-const NEED = { sync: 'Sync across devices', plus: 'Averages Plus' };
+const NEED = { sync: 'Sync across devices' };
+// what Plus includes has no switch of its own: it's on or off with Plus
+const switchOf = k => F[k].needs === 'plus' ? 'plus' : k;
 
 // on: what the admin chose. A feature only works while the ones it needs work too. The API works it out the same way.
 const on = Object.fromEntries(ALL.map(f => [f.k, true]));
@@ -233,7 +246,7 @@ const works = k => on[k] && (!F[k].needs || works(F[k].needs));
 const missing = k => { const n = F[k].needs; return !n || works(n) ? '' : !works('sync') && n === 'sync' ? 'sync' : n; };
 
 $('rows').innerHTML = GROUPS.map(([title, list]) => `<h2>${title}</h2><div class="box">${list.map(f =>
-  `<div class="r${f.needs === 'plus' ? ' sub' : ''}" id="r-${f.k}"><div><b id="n-${f.k}">${f.name}</b><p aria-live="polite"></p></div><button type="button" class="btn sm" data-doc="${f.k}" aria-label="Docs for ${f.name}">Docs</button><button type="button" class="sw" role="switch" data-sw="${f.k}" aria-labelledby="n-${f.k}"></button></div>`).join('')}</div>`).join('');
+  `<div class="r${f.needs === 'plus' ? ' sub' : ''}" id="r-${f.k}"><div><b id="n-${f.k}">${f.name}</b><p aria-live="polite"></p></div><button type="button" class="btn sm" data-doc="${f.k}" aria-label="Docs for ${f.name}">Docs</button>${f.needs === 'plus' ? '' : `<button type="button" class="sw" role="switch" data-sw="${f.k}" aria-labelledby="n-${f.k}"></button>`}</div>`).join('')}</div>`).join('');
 
 // general docs: [heading, text] parts, or [heading, [steps]]
 const START = [
@@ -244,8 +257,9 @@ const START = [
     ['Who they affect', 'A switch changes the app for every student in your district.'],
     ['What students see', 'A feature you turn off is marked “Turned off by your school” in their Settings, and can’t be used. Class leaderboards are hidden instead.'],
     ['When it happens', 'Changes reach students within about a minute. A page they already have open may need a refresh.'],
+    ['Students who pay for Plus', 'If you turn off Averages Plus, they keep it until the month they paid for ends, and they aren’t charged again. If you turn off Sync across devices, Plus stops right away and doesn’t renew. Turning Plus back on doesn’t restart anyone’s payments. Students choose that themselves.'],
     ['If you turn it back on', 'What students saved for a feature is kept for 30 days after you turn it off. Turn it back on in that time and everything is where they left it. After that, it’s deleted.'],
-    ['Switches that go together', 'Some features need another one to work. Ask A.I., Notifications, Calendar sync and Translation need Averages Plus. Averages Plus, Canva, Photos for classmates and Class leaderboards need Sync across devices.'],
+    ['Switches that go together', 'Ask A.I., Notifications, Calendar sync and Translation are part of Averages Plus, so one switch covers them all. Averages Plus, Canva, Photos for classmates and Class leaderboards need Sync across devices.'],
     ['What has no switch', 'Grades, assignments, turning in work, what-if grades, the calendar, files, messages and themes are built into the app.']] },
   { k: 'students', name: 'Tell your students', parts: [
     ['How they start', ['Open Averages.io from their Schoology apps.', 'Say whether they’re 13 or older.', 'Approve Averages.io in Schoology.']],
@@ -276,10 +290,10 @@ $('index').innerHTML = AREAS.map(([t, list]) => cell(t, list.map(link))).join(''
 
 function article(k) {
   const area = AREAS.find(g => g[1].some(d => d.k === k)), d = area[1].find(x => x.k === k);
-  const parts = d.parts || [['What it does', d.does], ['What we keep', d.keeps]].concat(d.needs ? [['What it needs', `<a href="#docs-${d.needs}">${NEED[d.needs]}</a> has to be on too.`]] : []);
+  const parts = d.parts || [['What it does', d.does], ['What we keep', d.keeps]].concat(d.needs === 'plus' ? [['How to turn it off', 'It’s part of <a href="#docs-plus">Averages Plus</a>, so it goes on and off with that switch.']] : d.needs ? [['What it needs', `<a href="#docs-${d.needs}">${NEED[d.needs]}</a> has to be on too.`]] : []);
   const rest = area[1].filter(x => x !== d);
   $('art').innerHTML = `<div class="crumb"><a href="#docs">All docs</a><span aria-hidden="true">/</span><span>${area[0]}</span></div>
-    <div class="head"><h1 tabindex="-1">${d.name}</h1>${F[k] ? `<span class="st" data-st="${k}"></span><button type="button" class="btn" data-go="${k}">Go to switch</button>` : ''}</div>
+    <div class="head"><h1 tabindex="-1">${d.name}</h1>${F[k] ? `<span class="st" data-st="${k}"></span><button type="button" class="btn" data-go="${switchOf(k)}">Go to switch</button>` : ''}</div>
     <div class="txt">${parts.map(([h, t]) => `<h2>${h}</h2>${Array.isArray(t) ? `<ol>${t.map(x => `<li>${x}</li>`).join('')}</ol>` : `<p>${t}</p>`}`).join('')}</div>
     <div class="more"><h2>More in ${area[0]}</h2><ul>${rest.map(x => `<li>${link(x)}</li>`).join('')}</ul></div>`;
   paint();
@@ -289,7 +303,7 @@ function paint() {
   ALL.forEach(f => {
     const w = works(f.k), m = missing(f.k), r = $('r-' + f.k), sw = r.querySelector('.sw'), p = r.querySelector('p'), st = document.querySelector('[data-st="' + f.k + '"]');
     const t = m === 'sync' ? 'Off while Sync across devices is off.' : m ? 'Off with Averages Plus.' : w ? f.text : f.off || 'Students see “Turned off by your school.”';
-    r.classList.toggle('off', !w); sw.setAttribute('aria-checked', w); sw.disabled = !!m;
+    r.classList.toggle('off', !w); if (sw) { sw.setAttribute('aria-checked', w); sw.disabled = !!m; }
     if (p.textContent !== t) p.textContent = t;
     if (st) { st.textContent = w ? 'On' : 'Off'; st.classList.toggle('on', w); }
   });
@@ -332,12 +346,15 @@ $('win').addEventListener('click', e => {
   } else if (sw) {
     const k = sw.dataset.sw;
     if (k === 'sync' && on.sync) { $('ask').showModal(); return; }
+    if (k === 'plus' && on.plus) { $('askPlus').showModal(); return; }
     save(k, !on[k]);
   }
 });
-$('no').onclick = () => $('ask').close();
-$('ask').addEventListener('click', e => { if (e.target === $('ask')) $('ask').close(); });
-$('yes').onclick = () => { $('ask').close(); save('sync', false); };
+[['ask', 'no', 'yes', 'sync'], ['askPlus', 'noPlus', 'yesPlus', 'plus']].forEach(([d, no, yes, k]) => {
+  $(no).onclick = () => $(d).close();
+  $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
+  $(yes).onclick = () => { $(d).close(); save(k, false); };
+});
 
 // saved cards: each goes after 4 seconds, and none goes while the mouse is on the pile
 const pile = $('pile'); let cards = [], spread = false;
@@ -386,7 +403,7 @@ async function api(method, path, json) {
 function gate(title, html, focus) {
   $('win').hidden = true; $('gate').hidden = false; clearInterval(beat); inside = false;
   $('gateT').textContent = title; $('gateB').innerHTML = html;
-  if ($('ask').open) $('ask').close();
+  ['ask', 'askPlus'].forEach(d => { if ($(d).open) $(d).close(); });
   if (focus) $('gateT').focus();
 }
 const STEPS = '<ol><li>Log in to Schoology as an admin.</li><li>Click the Apps icon at the top right.</li><li>Pick Averages.io.</li></ol>';

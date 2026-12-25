@@ -1157,6 +1157,16 @@
 
   var earlyBundle = bundle(); earlyBundle.catch(function () {});
 
+  // Their school turned Averages Plus off: a banner for a student who's paying (averages-school-plus.js, loaded only then)
+  function schoolPlus() {
+    var me = window.FSD && window.FSD.me;
+    if (!me || !me.uid || !Array.isArray(me.schoolOff) || me.schoolOff.indexOf('plus') < 0) return;
+    var v = (window.AVG_JSV || {})['averages-school-plus.js'], sc = document.createElement('script');
+    sc.src = '/js/averages-school-plus.js' + (v ? '?v=' + v : '');
+    sc.onload = function () { if (window.AvSchoolPlus) window.AvSchoolPlus(me, getJSON); };
+    document.head.appendChild(sc);
+  }
+
   // ---------- what comes after the page is drawn (@later in extrasPlan) ----------
   // Asked for once the page is up, together. When they're in, FSD takes them in place (the page's own references keep
   // working), the bell gets what they add (quietly: it's not news, just late) and the page hears 'fs:more'.
@@ -1339,7 +1349,7 @@
       window.location.replace(cid ? '/course-hub?course=' + encodeURIComponent(cid) + (cid !== qid ? '#materials/' + encodeURIComponent(qid) : (location.hash || '')) : '/courses');
       return;
     }
-    return domReady.then(runPage).then(loadLater).then(prefetchHubs);
+    return domReady.then(runPage).then(loadLater).then(prefetchHubs).then(schoolPlus);
   }).catch(function (err) {
     if (err && err.signedOut) { window.location.replace('/'); return; }
     if (window.console) console.error('[fs] load failed', err);
