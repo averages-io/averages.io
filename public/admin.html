@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Panel | Averages.io</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- The admin panel, for a district's Schoology admins. The API (averages.api src/adminRoutes.ts) decides who is one and
+     what each switch does; this page only shows it. The sign-in needs a key kept in this tab, so closing the tab ends it. -->
+<style>
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin.woff2) format("woff2")}
+:root{color-scheme:light only;--bg:#e9e9e9;--win:#fff;--page:#fafafa;--line:#e5e5e5;--edge:#d9d9d9;--hover:#f2f2f2;--ink:#1d1d1f;--soft:#66666b;--blue:#2f7cf6;--red:#d92d20}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1,h2,p,dl,dd,ul{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* the window: a menu on the left, a page of settings on the right */
+#win{position:fixed;inset:32px;max-width:1360px;margin:0 auto;display:grid;grid-template-columns:268px minmax(0,1fr);overflow:hidden;background:var(--win);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.14)}
+#side{display:flex;flex-direction:column;padding:24px 12px;border-right:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:12px;padding:0 4px 20px}
+.who svg{width:28px;flex:none;stroke:none}
+.who b{display:block;font-weight:500}
+.who small{display:block;font-size:14px;color:var(--soft)}
+nav{display:grid;gap:2px}
+.item{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:none;text-align:left}
+.item{color:inherit;text-decoration:none}
+.item:hover,.item[aria-current]{background:var(--hover)}
+.item svg{width:18px;height:18px;flex:none;color:var(--soft)}
+#out{margin-top:auto}
+main{overflow-y:auto;background:var(--page);scrollbar-width:thin;scrollbar-color:#c4c4c9 transparent}
+.pg{max-width:1000px;padding:48px 64px 64px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.lead{margin-top:6px;color:var(--soft)}
+h2{margin:32px 0 12px;font-size:15px;font-weight:500}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px}
+.note{margin-top:24px;font-size:13px;color:#737378}
+
+/* a feature's row */
+.r{display:flex;align-items:center;gap:16px;min-height:76px;padding:14px 24px}
+.r+.r{border-top:1px solid var(--line)}
+.r>div{flex:1}
+.r b{font-weight:500}
+.r p{margin-top:2px;font-size:14px;line-height:1.45;color:var(--soft)}
+.r.sub{padding-left:48px}
+.r.off b{color:#77777d}
+.btn{flex:none;min-height:40px;padding:8px 16px;border:1px solid var(--edge);border-radius:8px;background:#fff;font-size:14px;font-weight:500}
+.btn:hover{background:var(--hover)}
+.btn.sm{position:relative;min-height:32px;padding:4px 12px}
+.btn.sm::before{content:"";position:absolute;inset:-7px -2px}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.red:hover{background:#b42318}
+.sw{position:relative;flex:none;width:42px;height:24px;padding:0;border:0;border-radius:12px;background:#c9c9ce;transition:background .16s}
+.sw::before{content:"";position:absolute;inset:-10px -5px}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .16s}
+.sw[aria-checked=true]{background:var(--blue)}
+.sw[aria-checked=true]::after{transform:translateX(18px)}
+.sw:disabled{opacity:.45;cursor:default}
+.sw[aria-busy=true]{cursor:progress}
+
+/* docs: a grid of topics, and a page for each one */
+.pg a{color:#1a5fd0;text-decoration:none}
+.pg a:hover{text-decoration:underline;text-underline-offset:3px}
+#index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:28px;overflow:hidden;background:var(--line);border:1px solid var(--line);border-radius:12px}
+#index section{padding:28px 24px 32px;background:#fff}
+#index h2{margin:0 0 20px;font-weight:600}
+#index ul{display:grid;gap:2px;padding:0;list-style:none}
+#index a{display:inline-block;padding:4px 0}
+#index a svg{width:14px;height:14px;margin-left:6px;vertical-align:-2px}
+.crumb{display:flex;flex-wrap:wrap;gap:4px 8px;margin-bottom:20px;font-size:14px;color:var(--soft)}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.head h1:focus{outline:none}
+.st{padding:2px 10px;border-radius:99px;background:#ececef;font-size:13px;font-weight:500;color:var(--soft)}
+.st.on{background:#e8f1ff;color:#1a5fd0}
+.head .btn{margin-left:auto}
+#art .txt{max-width:68ch}
+#art h2{margin:28px 0 6px;font-size:16px;font-weight:600}
+#art p,#art li{color:#46464b}
+#art ol{display:grid;gap:8px;margin:0;padding-left:22px}
+#art .more{margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+#art .more h2{margin:0 0 8px;font-size:14px;color:var(--soft);font-weight:500}
+#art .more ul{display:flex;flex-wrap:wrap;gap:4px 24px;padding:0;list-style:none}
+#art .more a{display:inline-block;padding:4px 0}
+.r{scroll-margin:96px;transition:background .3s}
+.r.hit{background:#eef4ff}
+
+/* the app's own saved cards: a pile, newest in front, that spreads out under the mouse */
+#pile{position:absolute;right:20px;bottom:20px;z-index:5;width:min(340px,100% - 40px);height:0;transition:height .3s cubic-bezier(.2,.8,.2,1)}
+.card{position:absolute;right:0;bottom:0;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 8px 8px 16px;border-radius:14px;background:#ecfdf3;color:#0b6b3a;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #a6e9c2;font-weight:800;transform-origin:center bottom;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.card i{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#12965a;color:#fff}
+.card svg{width:16px;height:16px;stroke-width:2.4}
+.card i svg{width:12px;height:12px;stroke-width:3.2}
+.card span{flex:1}
+.card button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none}
+.card button:hover{background:rgba(18,150,90,.12)}
+.card.back{overflow:hidden}
+.card.back>*{opacity:0}
+.card.bad{background:#fef3f2;color:#b42318;box-shadow:0 12px 32px rgba(20,21,31,.16),inset 0 0 0 1px #fecdca}
+.card.bad i{background:var(--red)}
+.card.bad button:hover{background:rgba(217,45,32,.12)}
+
+dialog{width:min(440px,100% - 32px);padding:24px;border:0;border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 24px 60px rgba(20,21,31,.28)}
+dialog::backdrop{background:rgba(20,21,31,.38)}
+dialog h2{margin:0;font-size:18px;font-weight:600;line-height:1.35}
+dialog p{margin-top:8px;color:var(--soft)}
+dialog ul{display:grid;gap:4px;margin-top:10px;padding-left:20px}
+dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:16px}
+#gate div{width:min(380px,100%);padding:32px 24px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 16px 48px rgba(0,0,0,.14);text-align:center}
+#gate svg{width:40px;stroke:none}
+#gate h1{margin-top:12px}
+#gate p{margin:6px 0 0;color:var(--soft)}
+#gate ol{margin:14px 0 0;padding-left:22px;text-align:left;color:var(--soft);display:grid;gap:4px}
+#gate .btn{margin-top:20px}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.main:hover{background:#1f69df}
+
+@media (max-width:860px){
+  body{background:var(--page)}
+  #win{position:static;display:block;border:0;border-radius:0;box-shadow:none;overflow:visible}
+  #side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:16px;border-right:0;border-bottom:1px solid var(--line)}
+  .who{padding:0}
+  nav{grid-column:1/-1;grid-row:2;grid-template-columns:1fr 1fr}
+  .item{min-height:44px}
+  nav .item{justify-content:center}
+  #out{margin:0}
+  main{overflow:visible}
+  .pg{padding:24px 16px 96px}
+  #index{grid-template-columns:1fr 1fr}
+  #pile{position:fixed;right:16px;bottom:16px;width:min(340px,100% - 32px)}
+}
+@media (max-width:560px){
+  .r{gap:12px;padding:14px 16px}
+  .r.sub{padding-left:28px}
+  #index{grid-template-columns:1fr}
+  #index section{padding:20px 16px 22px}
+  #index h2{margin-bottom:10px}
+  #index a{padding:8px 0}
+  .head .btn{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="win" hidden>
+  <div id="side">
+    <div class="who"><svg viewBox="0 0 452 454" aria-hidden="true"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7a50"/><stop offset="1" stop-color="#e5484d"/></linearGradient></defs><path fill="url(#ga)" fill-rule="evenodd" d="M0.02 452.75C0.15 442.97 5.78 407.10 10.02 389.00C11.63 382.12 15.00 367.50 17.51 356.50C28.03 310.27 40.89 265.53 58.60 213.50C77.33 158.47 85.57 136.89 103.25 96.50C118.88 60.79 129.55 39.21 141.04 20.00C144.17 14.78 147.92 8.14 149.38 5.25L152.03 0.00L226.00 0.00L299.97 0.00L302.62 5.25C304.08 8.14 307.83 14.78 310.96 20.00C322.28 38.92 336.94 68.63 348.06 95.18C350.75 101.61 354.55 110.26 356.49 114.41C367.49 137.90 397.74 222.92 410.96 267.50C419.09 294.91 429.04 332.52 434.49 356.50C437.00 367.50 440.37 382.12 441.98 389.00C446.22 407.10 451.85 442.97 451.98 452.75C452.00 453.74 436.27 454.00 376.64 454.00L301.28 454.00L299.60 442.75C296.88 424.51 291.11 392.27 288.63 381.50L286.34 371.50L223.34 371.24L160.34 370.99L158.19 380.33C155.44 392.33 149.65 424.19 147.53 439.00C146.63 445.32 145.66 451.29 145.38 452.25C144.90 453.90 140.55 454.00 72.43 454.00C15.14 454.00 0.00 453.74 0.02 452.75ZM184.00 348.25C189.69 345.41 191.44 335.66 187.41 329.29C184.35 324.47 172.42 324.01 167.19 328.51C164.78 330.58 164.50 331.51 164.50 337.31C164.50 344.14 166.09 347.25 170.50 349.05C173.93 350.46 180.35 350.07 184.00 348.25ZM274.28 347.02C284.17 342.33 288.64 332.80 287.74 318.33C286.79 303.07 279.66 295.00 265.16 292.75C256.25 291.37 245.93 293.01 240.22 296.71C232.38 301.79 228.36 311.77 229.23 323.96C230.09 335.93 235.58 344.50 244.50 347.78C249.77 349.72 251.32 349.90 260.50 349.59C267.31 349.35 270.66 348.73 274.28 347.02ZM220.00 325.25L220.00 301.50L209.50 301.50L199.00 301.50L199.00 325.25L199.00 349.00L209.50 349.00L220.00 349.00L220.00 325.25ZM252.40 330.90C250.89 329.22 250.50 327.26 250.50 321.31C250.50 314.35 250.70 313.66 253.31 311.41C256.89 308.33 260.44 308.35 263.55 311.45C265.70 313.61 266.00 314.79 266.00 321.23C266.00 330.70 264.56 333.00 258.60 333.00C255.51 333.00 253.78 332.41 252.40 330.90ZM218.38 292.67C221.03 290.93 222.25 286.49 221.33 281.90C220.47 277.58 215.94 275.01 209.18 275.00C200.42 275.00 197.08 277.76 197.03 285.08C197.01 288.68 197.53 290.15 199.48 291.98C203.75 295.99 212.81 296.32 218.38 292.67ZM258.58 254.35C258.23 253.44 256.13 245.45 253.90 236.60C244.34 198.58 227.57 140.97 224.09 134.18L222.37 130.84L216.22 150.67C207.52 178.73 204.15 190.56 195.49 223.50C191.29 239.45 187.63 253.29 187.36 254.25C186.90 255.89 189.07 256.00 223.04 256.00C256.26 256.00 259.16 255.87 258.58 254.35Z"/></svg><div><b>Admin Panel</b><small id="school"></small></div></div>
+    <nav aria-label="Admin Panel">
+      <a class="item" href="#features" data-pg="features" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Features</a>
+      <a class="item" href="#docs" data-pg="docs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 3 4.500v14c4 0 7 .5 9 2 2-1.500 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.500v14"/></svg>Docs</a>
+    </nav>
+    <button type="button" class="item" id="out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</button>
+  </div>
+  <main id="main">
+    <div class="pg" id="pgFeatures">
+      <h1>Features</h1>
+      <p class="lead">Choose what students in your district can use.</p>
+      <div id="rows"></div>
+    </div>
+    <div class="pg" id="pgDocs" hidden>
+      <h1>All docs</h1>
+      <p class="lead">What each switch does, what we keep, and how to run Averages.io in your district.</p>
+      <div id="index"></div>
+    </div>
+    <div class="pg" id="pgArt" hidden><div id="art"></div></div>
+  </main>
+  <div id="pile" role="status" aria-live="polite"></div>
+</div>
+
+<div id="gate"><div><svg viewBox="0 0 452 454" aria-hidden="true"><defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7a50"/><stop offset="1" stop-color="#e5484d"/></linearGradient></defs><path fill="url(#gb)" fill-rule="evenodd" d="M0.02 452.75C0.15 442.97 5.78 407.10 10.02 389.00C11.63 382.12 15.00 367.50 17.51 356.50C28.03 310.27 40.89 265.53 58.60 213.50C77.33 158.47 85.57 136.89 103.25 96.50C118.88 60.79 129.55 39.21 141.04 20.00C144.17 14.78 147.92 8.14 149.38 5.25L152.03 0.00L226.00 0.00L299.97 0.00L302.62 5.25C304.08 8.14 307.83 14.78 310.96 20.00C322.28 38.92 336.94 68.63 348.06 95.18C350.75 101.61 354.55 110.26 356.49 114.41C367.49 137.90 397.74 222.92 410.96 267.50C419.09 294.91 429.04 332.52 434.49 356.50C437.00 367.50 440.37 382.12 441.98 389.00C446.22 407.10 451.85 442.97 451.98 452.75C452.00 453.74 436.27 454.00 376.64 454.00L301.28 454.00L299.60 442.75C296.88 424.51 291.11 392.27 288.63 381.50L286.34 371.50L223.34 371.24L160.34 370.99L158.19 380.33C155.44 392.33 149.65 424.19 147.53 439.00C146.63 445.32 145.66 451.29 145.38 452.25C144.90 453.90 140.55 454.00 72.43 454.00C15.14 454.00 0.00 453.74 0.02 452.75ZM184.00 348.25C189.69 345.41 191.44 335.66 187.41 329.29C184.35 324.47 172.42 324.01 167.19 328.51C164.78 330.58 164.50 331.51 164.50 337.31C164.50 344.14 166.09 347.25 170.50 349.05C173.93 350.46 180.35 350.07 184.00 348.25ZM274.28 347.02C284.17 342.33 288.64 332.80 287.74 318.33C286.79 303.07 279.66 295.00 265.16 292.75C256.25 291.37 245.93 293.01 240.22 296.71C232.38 301.79 228.36 311.77 229.23 323.96C230.09 335.93 235.58 344.50 244.50 347.78C249.77 349.72 251.32 349.90 260.50 349.59C267.31 349.35 270.66 348.73 274.28 347.02ZM220.00 325.25L220.00 301.50L209.50 301.50L199.00 301.50L199.00 325.25L199.00 349.00L209.50 349.00L220.00 349.00L220.00 325.25ZM252.40 330.90C250.89 329.22 250.50 327.26 250.50 321.31C250.50 314.35 250.70 313.66 253.31 311.41C256.89 308.33 260.44 308.35 263.55 311.45C265.70 313.61 266.00 314.79 266.00 321.23C266.00 330.70 264.56 333.00 258.60 333.00C255.51 333.00 253.78 332.41 252.40 330.90ZM218.38 292.67C221.03 290.93 222.25 286.49 221.33 281.90C220.47 277.58 215.94 275.01 209.18 275.00C200.42 275.00 197.08 277.76 197.03 285.08C197.01 288.68 197.53 290.15 199.48 291.98C203.75 295.99 212.81 296.32 218.38 292.67ZM258.58 254.35C258.23 253.44 256.13 245.45 253.90 236.60C244.34 198.58 227.57 140.97 224.09 134.18L222.37 130.84L216.22 150.67C207.52 178.73 204.15 190.56 195.49 223.50C191.29 239.45 187.63 253.29 187.36 254.25C186.90 255.89 189.07 256.00 223.04 256.00C256.26 256.00 259.16 255.87 258.58 254.35Z"/></svg><h1 id="gateT" tabindex="-1">Checking…</h1><div id="gateB" style="all:unset"></div></div></div>
+
+<dialog id="ask" aria-labelledby="askT">
+  <h2 id="askT">Turn off Sync across devices?</h2>
+  <p>Everyone will use Averages.io in Incognito, so these turn off too:</p>
+  <ul><li>Averages Plus, with Ask A.I., Notifications, Calendar sync and Translation</li><li>Canva</li><li>Photos for classmates</li><li>Class leaderboards</li></ul>
+  <p>What students saved is kept for 30 days, in case you turn it back on.</p>
+  <footer><button type="button" class="btn" id="no" autofocus>Cancel</button><button type="button" class="btn red" id="yes">Turn off</button></footer>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// needs: the switch this one can't work without. does/keeps are the docs, from averages.io/your-data and the A.I. policy
+const GROUPS = [
+  ['Averages Plus', [
+    { k: 'plus', name: 'Averages Plus', needs: 'sync', text: 'Optional paid extras, for students 13 and older.',
+      does: 'Lets students buy Averages Plus for themselves. Everything else in the app stays free. Turning this off also turns off the four features under it. Students who already pay keep Plus until the end of the month they paid for, and it doesn’t renew.',
+      keeps: 'If a student subscribes: their Stripe customer and subscription IDs, whether Plus is active, and when it renews. Never their card. Stripe handles payments.' },
+    { k: 'ask', name: 'Ask A.I.', needs: 'plus', text: 'Answers questions about their own schoolwork.',
+      does: 'Students ask about their own classes, like what is due or the score they need. They turn it on themselves and tick what it may read. It can only read, never change or turn in anything.',
+      keeps: 'Which boxes they ticked. Questions and answers are never stored on our servers. The A.I. runs on Cloudflare.' },
+    { k: 'bell', name: 'Notifications', needs: 'plus', text: 'New grades, work and messages.',
+      does: 'Tells students when something new shows up in Schoology. It checks about every 20 minutes, and students pick which kinds they get.',
+      keeps: 'Their browser’s notification address, their encrypted sign-in, and short scrambled codes for what was last seen. Never a grade, a title or a name.' },
+    { k: 'cal', name: 'Calendar sync', needs: 'plus', text: 'Due dates in their own calendar.',
+      does: 'Gives students a private link that shows their due dates in a calendar app, like Google Calendar.',
+      keeps: 'The encrypted link and sign-in, their time zone, and when the calendar was last read. Never the calendar itself.' },
+    { k: 'lang', name: 'Translation on our server', needs: 'plus', text: 'For browsers that can’t translate.',
+      does: 'Translates class names, titles, posts and messages when a student’s browser can’t do it on its own. Chrome and Edge on a computer translate on the device instead.',
+      keeps: 'Nothing. Text is translated and sent straight back.' }]],
+  ['Connected apps', [
+    { k: 'canva', name: 'Canva', needs: 'sync', text: 'Edit and turn in designs.',
+      does: 'Opens a teacher’s file as a Canva copy, then turns the finished design in to Schoology. Each student connects their own Canva account.',
+      keeps: 'Their encrypted Canva sign-in, Canva name and list of drafts. Designs stay in Canva.' },
+    { k: 'drive', name: 'Google Drive and OneDrive', text: 'Open, save and turn in files.',
+      does: 'Lets students open, save and turn in files from their own Drive or OneDrive. It also works in Incognito, connected in that browser only.',
+      keeps: 'Their encrypted sign-in, the account’s email and name, and their Google Drive drafts list. Never the files. In Incognito, nothing is kept on our servers.' }]],
+  ['Accounts and classes', [
+    { k: 'sync', name: 'Sync across devices', text: 'Their colors, layout and settings.',
+      does: 'Keeps a student’s setup the same on every device they sign in on. Turning this off puts everyone in Incognito, which turns off everything that needs an account with us.',
+      keeps: 'Their profile, look and settings, and the ID numbers of things they’ve opened in the last 15 days. Never a grade, an assignment or a message.' },
+    { k: 'photo', name: 'Photos for classmates', needs: 'sync', text: 'Students can share profile pictures with classmates.',
+      does: 'A student can choose to show their photo to classmates who also use Averages.io. It starts off for everyone.',
+      keeps: 'The ID numbers of their classes, next to their photo. Deleted right away when they turn it off.' },
+    { k: 'board', name: 'Class leaderboards', needs: 'sync', text: 'Made-up names, for students who join.',
+      off: 'The Leaderboard tab is hidden for students.',
+      does: 'Students who join a class’s leaderboard earn points for on-time work and good grades. Real names never show, and nobody is told who’s last.',
+      keeps: 'A made-up name, the background they picked and two point totals for each class. The totals are partly worked out from grades, but the grades aren’t kept.' }]],
+];
+const ALL = GROUPS.flatMap(g => g[1]), F = Object.fromEntries(ALL.map(f => [f.k, f]));
+const NEED = { sync: 'Sync across devices', plus: 'Averages Plus' };
+
+// on: what the admin chose. A feature only works while the ones it needs work too. The API works it out the same way.
+const on = Object.fromEntries(ALL.map(f => [f.k, true]));
+const works = k => on[k] && (!F[k].needs || works(F[k].needs));
+const missing = k => { const n = F[k].needs; return !n || works(n) ? '' : !works('sync') && n === 'sync' ? 'sync' : n; };
+
+$('rows').innerHTML = GROUPS.map(([title, list]) => `<h2>${title}</h2><div class="box">${list.map(f =>
+  `<div class="r${f.needs === 'plus' ? ' sub' : ''}" id="r-${f.k}"><div><b id="n-${f.k}">${f.name}</b><p aria-live="polite"></p></div><button type="button" class="btn sm" data-doc="${f.k}" aria-label="Docs for ${f.name}">Docs</button><button type="button" class="sw" role="switch" data-sw="${f.k}" aria-labelledby="n-${f.k}"></button></div>`).join('')}</div>`).join('');
+
+// general docs: [heading, text] parts, or [heading, [steps]]
+const START = [
+  { k: 'who', name: 'Choose who gets it', parts: [
+    ['In Schoology', ['Open the App Center and go to Organization Apps.', 'Next to Averages.io, choose Install/Remove.', 'Pick who gets it, like students and admins.']],
+    ['After that', 'Averages.io shows up in their Schoology apps. There are no new accounts to make.']] },
+  { k: 'switches', name: 'How switches work', parts: [
+    ['Who they affect', 'A switch changes the app for every student in your district.'],
+    ['What students see', 'A feature you turn off is marked “Turned off by your school” in their Settings, and can’t be used. Class leaderboards are hidden instead.'],
+    ['When it happens', 'Changes reach students within about a minute. A page they already have open may need a refresh.'],
+    ['If you turn it back on', 'What students saved for a feature is kept for 30 days after you turn it off. Turn it back on in that time and everything is where they left it. After that, it’s deleted.'],
+    ['Switches that go together', 'Some features need another one to work. Ask A.I., Notifications, Calendar sync and Translation need Averages Plus. Averages Plus, Canva, Photos for classmates and Class leaderboards need Sync across devices.'],
+    ['What has no switch', 'Grades, assignments, turning in work, what-if grades, the calendar, files, messages and themes are built into the app.']] },
+  { k: 'students', name: 'Tell your students', parts: [
+    ['How they start', ['Open Averages.io from their Schoology apps.', 'Say whether they’re 13 or older.', 'Approve Averages.io in Schoology.']],
+    ['Good to know', 'They sign in on Schoology, so Averages.io never sees their password. It only shows them what their own Schoology account can already see.']] }];
+const PRIV = [
+  { k: 'modes', name: 'Incognito and Classic', parts: [
+    ['Incognito', 'Nothing about the student is stored on our servers, except short technical logs that are deleted within 7 days. Sync across devices, Averages Plus, Canva, photos for classmates and leaderboards are off. Google Drive and OneDrive still work in that browser.'],
+    ['Classic', 'Settings follow the student to every device they sign in on, and they can turn on the other features one at a time.'],
+    ['Switching to Incognito', 'It turns those features off and deletes what they stored. Turning off Sync across devices puts everyone in Incognito too, but what they saved is kept for 30 days in case you turn it back on.']] },
+  { k: 'under13', name: 'Students under 13', parts: [
+    ['Always in Incognito', 'Averages.io asks each student if they’re 13 or older before they sign in. Under 13, it stays in Incognito and Classic can’t be turned on.'],
+    ['No Averages Plus', 'Plus can’t be bought in Incognito, so it isn’t offered to anyone under 13.']] },
+  { k: 'schoolwork', name: 'Grades and schoolwork', parts: [
+    ['Never stored', 'Grades, assignments, files, teacher comments and messages pass through to the student. They aren’t saved on our servers.'],
+    ['One thing worked out from it', 'If a student joins a class leaderboard, we keep their point totals. The totals are partly worked out from grades, but the grades aren’t kept.'],
+    ['Never sold', 'No ads, and nothing is sold to advertisers or data brokers.']] },
+  { k: 'delete', name: 'Deleting data', parts: [
+    ['Students can do it', 'Settings > Privacy has Download your data and Delete your account. Deleting removes everything we store about them right away.'],
+    ['It also happens by itself', 'If a student doesn’t use Averages.io for 6 months, everything we keep about them is deleted. That doesn’t apply while they have Averages Plus.'],
+    ['Need help?', 'Email help@averages.io and a person will reply.']] }];
+const AREAS = [['Get started', START]].concat(GROUPS, [['Privacy', PRIV]]);
+const LINKS = [['Privacy Policy', 'https://averages.io/privacy-policy'], ['Everything we store', 'https://averages.io/your-data'], ['Ask A.I. Privacy', 'https://averages.io/ai/privacy-policy'], ['Support', 'https://averages.io/support'], ['Our code', 'https://github.com/averages-io']];
+const OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const cell = (t, items) => `<section><h2>${t}</h2><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
+const link = d => `<a href="#docs-${d.k}">${d.name}</a>`;
+$('index').innerHTML = AREAS.map(([t, list]) => cell(t, list.map(link))).join('')
+  + cell('More docs', LINKS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}${OUT}</a>`));
+
+function article(k) {
+  const area = AREAS.find(g => g[1].some(d => d.k === k)), d = area[1].find(x => x.k === k);
+  const parts = d.parts || [['What it does', d.does], ['What we keep', d.keeps]].concat(d.needs ? [['What it needs', `<a href="#docs-${d.needs}">${NEED[d.needs]}</a> has to be on too.`]] : []);
+  const rest = area[1].filter(x => x !== d);
+  $('art').innerHTML = `<div class="crumb"><a href="#docs">All docs</a><span aria-hidden="true">/</span><span>${area[0]}</span></div>
+    <div class="head"><h1 tabindex="-1">${d.name}</h1>${F[k] ? `<span class="st" data-st="${k}"></span><button type="button" class="btn" data-go="${k}">Go to switch</button>` : ''}</div>
+    <div class="txt">${parts.map(([h, t]) => `<h2>${h}</h2>${Array.isArray(t) ? `<ol>${t.map(x => `<li>${x}</li>`).join('')}</ol>` : `<p>${t}</p>`}`).join('')}</div>
+    <div class="more"><h2>More in ${area[0]}</h2><ul>${rest.map(x => `<li>${link(x)}</li>`).join('')}</ul></div>`;
+  paint();
+}
+
+function paint() {
+  ALL.forEach(f => {
+    const w = works(f.k), m = missing(f.k), r = $('r-' + f.k), sw = r.querySelector('.sw'), p = r.querySelector('p'), st = document.querySelector('[data-st="' + f.k + '"]');
+    const t = m === 'sync' ? 'Off while Sync across devices is off.' : m ? 'Off with Averages Plus.' : w ? f.text : f.off || 'Students see “Turned off by your school.”';
+    r.classList.toggle('off', !w); sw.setAttribute('aria-checked', w); sw.disabled = !!m;
+    if (p.textContent !== t) p.textContent = t;
+    if (st) { st.textContent = w ? 'On' : 'Off'; st.classList.toggle('on', w); }
+  });
+}
+let saving = false;
+/** One switch. The page only changes once the API says it's saved. */
+async function save(k, to) {
+  if (saving) return;
+  saving = true;
+  const sw = $('r-' + k).querySelector('.sw'); sw.setAttribute('aria-busy', 'true');
+  const r = await api('PUT', '/admin/switches', { key: k, on: to });
+  sw.removeAttribute('aria-busy'); saving = false;
+  if (r.ok) { take(r.data); card('Changes saved'); } else if (r.status === 401) signedOut(); else card(r.status === 0 ? 'Couldn’t save. Check your connection.' : 'Couldn’t save. Try again.', true);
+}
+function take(d) { ALL.forEach(f => { on[f.k] = d.on[f.k] !== false; }); $('school').textContent = d.school || 'Your district'; paint(); }
+
+// #features, #docs or #docs-<topic>, so the browser's Back button works
+function route(focus) {
+  const h = location.hash.slice(1), k = h.startsWith('docs-') ? h.slice(5) : '', art = AREAS.some(g => g[1].some(d => d.k === k));
+  if (art) article(k);
+  const page = art ? 'pgArt' : h.startsWith('docs') ? 'pgDocs' : 'pgFeatures';
+  ['pgFeatures', 'pgDocs', 'pgArt'].forEach(p => { $(p).hidden = p !== page; });
+  document.querySelectorAll('[data-pg]').forEach(b => { if ((b.dataset.pg === 'docs') === (page !== 'pgFeatures')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('main').scrollTop = 0; scrollTo(0, 0);
+  if (focus && art) $('art').querySelector('h1').focus({ preventScroll: true });
+}
+let jump = '';
+addEventListener('hashchange', () => {
+  route(true);
+  if (jump) {
+    const r = $('r-' + jump); jump = '';
+    r.scrollIntoView({ block: 'center' }); r.querySelector('.sw').focus({ preventScroll: true });
+    r.classList.add('hit'); setTimeout(() => r.classList.remove('hit'), 1600);
+  }
+});
+$('win').addEventListener('click', e => {
+  const doc = e.target.closest('[data-doc]'), go = e.target.closest('[data-go]'), sw = e.target.closest('[data-sw]');
+  if (doc) location.hash = 'docs-' + doc.dataset.doc;
+  else if (go) { jump = go.dataset.go; location.hash = 'features';
+  } else if (sw) {
+    const k = sw.dataset.sw;
+    if (k === 'sync' && on.sync) { $('ask').showModal(); return; }
+    save(k, !on[k]);
+  }
+});
+$('no').onclick = () => $('ask').close();
+$('ask').addEventListener('click', e => { if (e.target === $('ask')) $('ask').close(); });
+$('yes').onclick = () => { $('ask').close(); save('sync', false); };
+
+// saved cards: each goes after 4 seconds, and none goes while the mouse is on the pile
+const pile = $('pile'); let cards = [], spread = false;
+function lay() {
+  const live = cards.filter(c => !c.gone).reverse(), n = live.length;
+  live.forEach((c, i) => {
+    const s = c.el.style, back = !spread && i > 0;
+    c.el.classList.toggle('back', back); s.zIndex = 100 - i; s.pointerEvents = back ? 'none' : '';
+    s.transform = spread ? `translateY(${-i * 64}px)` : `translateY(${-i * 10}px) scale(${1 - i * .05})`;
+    s.opacity = spread || i < 3 ? 1 : 0;
+  });
+  pile.style.height = (!n ? 0 : spread ? n * 64 - 8 : 56 + Math.min(n - 1, 2) * 10) + 'px';
+}
+function drop(c) {
+  if (c.gone) return;
+  c.gone = true; clearTimeout(c.t); c.el.style.pointerEvents = 'none'; c.el.style.opacity = 0; c.el.style.transform += ' translateY(8px)';
+  setTimeout(() => { c.el.remove(); cards = cards.filter(x => x !== c); if (!cards.length) spread = false; }, 220);
+  lay();
+}
+function wait(c) { clearTimeout(c.t); c.t = setTimeout(() => { if (!spread) drop(c); }, 4000); }
+function card(text, bad) {
+  const el = document.createElement('div'), c = { el };
+  el.className = bad ? 'card bad' : 'card';
+  el.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + (bad ? 'M12 6v7M12 17.500h.01' : 'M5 12.500l4.500 4.500L19 7.500') + '"/></svg></i><span></span><button type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  el.querySelector('span').textContent = text;
+  el.querySelector('button').onclick = () => drop(c);
+  el.style.opacity = 0; el.style.transform = 'translateY(16px)';
+  pile.append(el); cards.push(c); void el.offsetHeight; lay(); if (!spread) wait(c);
+}
+pile.onmouseenter = () => { spread = true; cards.forEach(c => clearTimeout(c.t)); lay(); };
+pile.onmouseleave = () => { spread = false; cards.forEach(c => { if (!c.gone) wait(c); }); lay(); };
+
+/* ── Signing in ── */
+const API = location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
+// this tab's half of the sign-in. It's gone when the tab closes, and the cookie alone opens nothing
+const KEY = 'averages_admin_tab';
+const tabKey = () => { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+async function api(method, path, json) {
+  try {
+    const r = await fetch(API + path, { method, credentials: 'include', cache: 'no-store', headers: { 'X-Averages-Tab': tabKey(), ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json ? JSON.stringify(json) : undefined });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
+  } catch (e) { return { ok: false, status: 0, data: null }; }
+}
+
+/** The card shown instead of the panel. html is always written here, never anything from the API. */
+function gate(title, html, focus) {
+  $('win').hidden = true; $('gate').hidden = false; clearInterval(beat); inside = false;
+  $('gateT').textContent = title; $('gateB').innerHTML = html;
+  if ($('ask').open) $('ask').close();
+  if (focus) $('gateT').focus();
+}
+const STEPS = '<ol><li>Log in to Schoology as an admin.</li><li>Click the Apps icon at the top right.</li><li>Pick Averages.io.</li></ol>';
+const WHY = {
+  not_admin: ['This is for admins', '<p>Schoology says this account isn’t an admin.</p><a class="btn" href="/">Go to Averages.io</a>'],
+  one_school: ['This is for the whole district', '<p>Your account is an admin of one school. Switches change every school in the district, so ask a district admin.</p>'],
+  acting_as: ['You’re using someone else’s account', '<p>Schoology says you’re viewing it as another person. Switch back to your own account, then open Averages.io again.</p>'],
+  other_account: ['That was a different account', '<p>Schoology signed in someone other than the admin who opened Averages.io. Open it from Schoology again.</p>'],
+  not_open: ['Not open yet', '<p>The Admin Panel isn’t available for your district yet.</p>'],
+  denied: ['Not signed in', '<p>To open the Admin Panel, press Approve in Schoology.</p>' + STEPS],
+  expired: ['Open it from Schoology', '<p>That took too long, so start again:</p>' + STEPS],
+  schoology: ['Schoology didn’t answer', '<p>Wait a moment, then open Averages.io from Schoology again.</p>'],
+  not_configured: ['Something’s wrong on our side', '<p>Try again later, or email help@averages.io.</p>'],
+};
+const signedOut = () => gate('You’re signed out', '<p>To open the Admin Panel:</p>' + STEPS, true);
+
+let beat, inside = false;
+/** Asks the API for the switches. That's also what keeps the sign-in going. */
+async function check() {
+  const r = await api('GET', '/admin/session');
+  if (r.ok && r.data && r.data.on) { if (!saving) take(r.data); if (!inside) open(); return true; }
+  if (r.status === 401) { if (inside) signedOut(); return false; }
+  return inside;   // a moment without a connection doesn't close the panel
+}
+function open() {
+  inside = true; $('gate').hidden = true; $('win').hidden = false; route();
+  // leaving cuts the sign-in short, and after a refresh that can arrive late: asked again soon, then every 4 minutes
+  [4000, 11000].forEach(t => setTimeout(() => inside && check(), t));
+  clearInterval(beat); beat = setInterval(check, 240000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && inside) check(); });
+addEventListener('pageshow', e => { if (e.persisted && inside) check(); });
+// a second tab made from this one shares the key: when one of them leaves, the other keeps the sign-in going
+const others = 'BroadcastChannel' in window ? new BroadcastChannel('averages_admin') : null;
+if (others) others.onmessage = () => { if (inside) [500, 5000].forEach(t => setTimeout(check, t)); };
+addEventListener('pagehide', () => { if (!inside || !tabKey()) return; if (others) others.postMessage('leaving'); navigator.sendBeacon(API + '/admin/leaving', tabKey()); });
+$('out').onclick = async () => {
+  inside = false; clearInterval(beat);
+  await api('DELETE', '/admin/session');
+  try { sessionStorage.removeItem(KEY); } catch (e) { /* no storage */ }
+  gate('You’re logged out', '<p>To come back, open Averages.io from Schoology.</p>', true);
+};
+
+/** Continue: a new key for this tab, and on to Schoology with only its fingerprint. */
+async function go() {
+  const b = crypto.getRandomValues(new Uint8Array(32)), key = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  try { sessionStorage.setItem(KEY, key); } catch (e) { gate('This browser is blocking storage', '<p>Allow site data for app.averages.io, then open Averages.io from Schoology again.</p>', true); return; }
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  location.href = API + '/auth/schoology/admin?k=' + [...h].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+(async () => {
+  const q = new URLSearchParams(location.search), err = q.get('error'), launch = q.has('launch');
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  if (err) { const [t, h] = Object.hasOwn(WHY, err) ? WHY[err] : WHY.schoology; gate(t, h, true); return; }
+  if (launch) {
+    const r = await api('GET', '/auth/schoology/launched'), a = r.data && r.data.admin;
+    if (a && !a.problem) {
+      gate('Open the Admin Panel', '<p id="whose"></p><button type="button" class="btn main" id="go">Continue</button>');
+      $('whose').textContent = 'You’re opening it for ' + (a.school || 'your district') + '. Schoology may ask you to approve.';
+      $('go').onclick = () => { $('go').disabled = true; go(); }; $('go').focus();
+      return;
+    }
+    const [t, h] = WHY[r.status === 0 ? 'schoology' : a ? a.problem : 'expired'] || WHY.expired; gate(t, h, true); return;
+  }
+  if (!tabKey() || !(await check())) gate('Averages.io Admin Panel', '<p>To open it:</p>' + STEPS, true);
+})();
+}
+</script>
+</body>
+</html>

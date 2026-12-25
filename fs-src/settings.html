@@ -4807,7 +4807,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   if (BACK) SG.sec = 'plan';
   if (FSX.q.get('billing')) { try { const u = new URL(location.href); u.searchParams.delete('billing'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {} }   // once: a reload doesn't tear it again
   // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications
-  const LIVE = { billing: null, feats: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null };
+  const LIVE = { billing: null, feats: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null, school: null };
+  // what the school's admin turned off (the API's src/schoolRules.ts): plus, ask, bell, cal, lang, canva, drive, sync, photo, board
+  const bySchool = k => (LIVE.school || FSD.me.schoolOff || []).includes(k);
+  const BYS = 'Turned off by your school.';
   const SGV = { q: '', open: innerWidth > 860 || !!BACK };
   // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
   Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
@@ -4816,7 +4819,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('askai:state', () => { sgNav(); if (aiLeave()) return; if ((SG.sec === 'ai' && !SGV.askSetup) || SG.sec === 'personal') sgPane(); });
   // A.I. Models with nothing in it for this student: back to Account (only when both answers are in)
   function aiLeave() {
-    if (SG.sec !== 'ai' || !AIX.known || !AGX.known || !(window.AvAsk ? window.AvAsk.known() : true) || AIX.ok || askShown() || agentsShown()) return false;
+    if (SG.sec !== 'ai' || !AIX.known || !AGX.known || !(window.AvAsk ? window.AvAsk.known() : true) || AIX.ok || askShown() || agentsShown() || bySchool('ask')) return false;
     SG.sec = 'account'; sgPane(); return true;
   }
   const sgSave = () => store.set('fsset', Object.assign(store.get('fsset') || {}, { theme: SG.theme, accent: SG.accent, sec: SG.sec }));
@@ -4929,6 +4932,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (TK.tear) return 'wait';
     if (B.plus) return B.status === 'past_due' ? 'failed' : B.cancelAtPeriodEnd ? 'ending' : 'plus';
     if (B.error) return 'error';
+    if (bySchool('plus')) return 'school';
     if (!B.enabled) return 'open';
     if (TK.paid()) return 'wait';
     return B.manageable && (B.status === 'unpaid' || B.status === 'paused') ? 'held' : 'free';
@@ -4938,7 +4942,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     setPaid: v => { try { if (v) sessionStorage.setItem('averages_fs_paid', String(Date.now())); else sessionStorage.removeItem('averages_fs_paid'); } catch (_) {} } };
   const planDate = () => { const t = LIVE.billing && LIVE.billing.renewsAt; return t && t > Date.now() - 864e5 ? new Date(t).toLocaleDateString(LOC(), { month: 'short', day: 'numeric' }) : ''; };
   // with billing off, everything that would need Plus is free
-  const plusOk = () => plus() || !billingOn();
+  const plusOk = () => plus() || (!billingOn() && !bySchool('plus'));
   // A.I. search's icon is dim while it's off and lights up (the page's text color, like the icon on its own page) while it's on
   var AI_LIT = false;
   const tile = s => `<span class="sg-tile" style="--c:${s.id === 'ai' && AI_LIT ? 'var(--ink)' : s.c}" aria-hidden="true">${ico(s.ic)}</span>`;
@@ -4992,7 +4996,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const AGX = { on: false, known: !window.AvAgents };
   const agentsShown = () => AGX.on && !incog();
   if (window.AvAgents) window.AvAgents.featureOn().then(y => { AGX.on = !!y; AGX.known = true; sgNav(); if (aiLeave()) return; if (SG.sec === 'ai' && !SGV.aiModel) sgPane(); });
-  const secOn = s => s.id === 'plan' ? !incog() : s.id !== 'ai' || AIX.ok || askShown() || agentsShown();   // no Plan in Incognito: Plus can't be used there
+  const secOn = s => s.id === 'plan' ? !incog() : s.id !== 'ai' || AIX.ok || askShown() || agentsShown() || bySchool('ask');   // no Plan in Incognito: Plus can't be used there
   // the model page's download bar, changed in place while bytes arrive
   function dlBar(loaded, total) {
     if (!total) return;
@@ -5030,11 +5034,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (id === 'account') return esc(PROFILE.name);
     if (id === 'ai') { const st = AIX.st; return !st ? 'Checking…' : st.testing ? 'Checking…' : st.busy ? 'Downloading…' : st.on && st.saved && st.blocked ? 'Not in this browser yet' : st.on && st.saved ? `On, ${window.AvAI.VARIANTS[st.v].name}` : 'Off'; }
     if (id === 'appearance') return `${THEMES[SG.theme]}, ${accentOf(SG.accent)[1]}${document.body.classList.contains('potato-mode') ? ', Potato mode' : ''}`;
-    if (id === 'notifications') return incog() ? 'Off in Incognito' : !plusOk() ? 'Comes with Plus' : !SG.notif ? 'Off' : `On for ${nCount()} of 5 things`;
+    if (id === 'notifications') return incog() ? 'Off in Incognito' : bySchool('bell') ? 'Turned off by your school' : !plusOk() ? 'Comes with Plus' : !SG.notif ? 'Off' : `On for ${nCount()} of 5 things`;
     if (id === 'apps') { const a = appsOn().map(k => APPS[k]); return a.length ? a.join(', ') : 'Just Schoology'; }
     if (id === 'plan') {
       const st = planState(), d = esc(planDate());
-      return st === 'load' ? 'Checking…' : st === 'error' ? 'Couldn\'t check your plan' : st === 'open' ? 'Everything is free right now' : st === 'wait' ? 'Turning on Plus…'
+      return st === 'load' ? 'Checking…' : st === 'error' ? 'Couldn\'t check your plan' : st === 'school' ? 'Turned off by your school' : st === 'open' ? 'Everything is free right now' : st === 'wait' ? 'Turning on Plus…'
         : st === 'failed' || st === 'held' ? '<span class="tk-bad">Payment failed</span>' : st === 'ending' ? (d ? `Plus, ends ${d}` : 'Plus, canceled') : PLANS[SG.plan].t;
     }
     if (id === 'privacy') return (incog() ? 'Incognito' : 'Classic');
@@ -5112,6 +5116,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     plan: () => {
       const st = planState(), B = LIVE.billing;
       if (st === 'load') return grp('', row('current', 'Checking your plan…', ''));
+      if (st === 'school') return grp('', row('current', 'Averages Plus', BYS, B.manageable ? btn('pay', 'Manage plan') : chip('Off')));
       if (st === 'error') return grp('', row('current', 'Couldn\'t check your plan', 'Your plan hasn\'t changed. Try again in a moment.', btn('planretry', 'Try again')));
       const has = ['plus', 'ending', 'failed', 'open'].includes(st), d = esc(planDate()), T = s => window.AvI18n ? window.AvI18n.t(s) : s;
       const offer = priceParts(B.offer) || ['$2.99', 'a month plus tax'], mine = priceParts(B.price), canBuy = B.configured && B.eligible !== false;
@@ -5120,7 +5125,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         free: [offer[0], canBuy ? offer[1] : 'Not on sale yet.', canBuy ? 'plan' : '', 'Get Plus'],
         plus: [mine ? mine[0] : 'Active', d ? `Renews ${d}` : 'Thanks for supporting Averages.', B.manageable ? 'pay' : null, 'Manage plan'],
         open: ['Free', 'Everything is free right now', null, ''],
-        ending: [d || 'Canceled', 'Your last day of Plus', 'pay', 'Keep Plus'],
+        ending: [d || 'Canceled', 'Your last day of Plus', bySchool('plus') ? null : 'pay', 'Keep Plus'],
         failed: ['Payment failed', 'You still have Plus for now', 'pay', 'Update card'],
         held: ['Payment failed', 'Plus is off until it\'s paid', 'pay', 'Update card'],
         wait: ['Thanks!', 'Turning on Plus…', TK.slow ? 'plancheck' : null, 'Check again'],
@@ -5128,7 +5133,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const note = (icon, t, s2, bad) => `<div class="tk-note${bad ? ' bad' : ''}" role="status">${ico(icon)}<span><b>${t}</b>${s2}</span></div>`;
       const top = st === 'failed' ? note('alert', 'Your last payment didn\'t go through', 'We\'ll try your card again. Update it so you don\'t lose Plus.', true)
         : st === 'held' ? note('alert', 'Your last payment didn\'t go through', 'Update your card to get Plus back.', true)
-        : st === 'ending' ? note('clock', 'You canceled Plus', d ? `Everything keeps working until ${d}, and you won't be charged again.` : 'You won\'t be charged again.')
+        : st === 'ending' ? note('clock', bySchool('plus') ? 'Your school turned off Plus' : 'You canceled Plus', d ? `Everything keeps working until ${d}, and you won't be charged again.` : 'You won\'t be charged again.')
         : st === 'wait' && TK.slow && !TK.tear ? note('clock', 'Plus isn\'t on yet', 'This can take a few minutes. You don\'t need to pay again.') : '';
       const perks = perkList().map(p => `<li><span class="tk-em" style="--c:${p.c}" aria-hidden="true">${PERK_SVG[p.id]}</span><span class="tk-pt"><b>${p.t}</b><small>${p.d}</small></span>${!has ? '' : p.on ? `<span class="tk-on">${ico('ok')}On</span>` : btn('perk', p.a, ` data-app="${p.id}" aria-label="${T(p.a)}: ${T(p.t)}"`)}</li>`).join('');
       const foot = {
@@ -5252,6 +5257,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         (on && st.blocked && !st.busy ? row('aiBlocked', 'This browser can\'t run A.I. search yet', 'Its graphics support can\'t run the model yet, so search works as before. Try Chrome or Edge. It checks again by itself when this browser updates.', btn('airetest', 'Check again')) :
         st.error && st.error !== 'browser_cant' && !st.busy ? row('aiErr', st.error === 'start_failed' ? 'A.I. search didn\'t start' : 'The download didn\'t finish', esc(AI_ERR[st.error] || 'Check your connection and try again.'), btn('airetry', 'Try again')) : ''),
         pot ? 'Potato mode is on, so A.I. search is hidden in search anything. Turn off Potato mode to use it.' : '')}
+      ${!SGV.aiModel && bySchool('ask') ? grp('', row('ask', 'Ask A.I.', BYS, chip('Off'))) : ''}
       ${SGV.aiModel ? '' : sec('', `<div class="mc-grp"${AIX.ok ? '' : ' hidden'}><div class="mc-div"><span>Search</span></div><div class="mc-grid" role="group" aria-label="On-device models" data-set="aiQ">${[['q4', 'ai', 'Turns a question into a search of your classes, work and grades.'], ['q8', 'ai', 'The same search, with more ways to sort and filter.']].map(([v, ic, d]) => `<button class="sg-opt mc" data-act="aimodel" data-arg="${v === 'q8' ? 'search8' : 'search'}"><span class="mc-top"><span class="mc-id"><span class="mc-ic${on && cur === v ? ' live' : ''}">${on && cur === v ? '<span class="mc-live"></span>' : ''}<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><mask id="M4"><rect width="24" height="24" fill="#fff"/><rect x="9.4" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/><rect x="12.7" y="10.6" width="1.9" height="3.4" rx="0.95" fill="#000"/></mask><path mask="url(#M4)" fill="currentColor" d="M12 2.5c.8 0 1.5.5 1.8 1.2l6.9 16.1a1.6 1.6 0 0 1-1.5 2.2h-2.4a1.6 1.6 0 0 1-1.5-1l-1-2.6H9.7l-1 2.6a1.6 1.6 0 0 1-1.5 1H4.8a1.6 1.6 0 0 1-1.5-2.2l6.9-16.1c.3-.7 1-1.2 1.8-1.2z"/></svg></span><span><b>Almost Intelligent Search${v === 'q8' ? ' 8-bit' : ' 4-bit'}</b><small>Averages</small></span></span><span class="mc-desc">${d}</span><span class="mc-tags"><span class="mc-tag">On device</span><span class="mc-tag line">Function calling</span><span class="mc-tag line">Question-answering</span><span class="mc-tag line">Free</span></span></span><span class="mc-stat"><small>Download</small><b>${A.mb(V[v].bytes)}</b></span><span class="mc-foot">${on && cur === v ? 'In use' : 'Not in use'} · View details ›</span></button>`).join('')}</div>${st.any ? grp('Storage', row('aiSaved', 'Saved on this device', `${A.mb(st.bytes)}. Only one version is kept.`, btn('aidel', 'Delete', !st.busy ? '' : ' disabled'))) : ''}</div><div class="mc-grp"${askShown() ? '' : ' hidden'}><div class="mc-div big"><span>Chat</span></div><div class="mc-grid" role="group" aria-label="Cloud models"><button class="sg-opt mc" data-act="aimodel" data-arg="ask"><span class="mc-top"><span class="mc-id"><span class="mc-ic ph${SGV.askAuth ? ' on' : ''}" aria-hidden="true"></span><span><b>Ask A.I.</b><small>IBM Granite 4.0</small></span></span><span class="mc-desc">Strong at following instructions and calling functions, so it can pull the right posts and work from your classes and summarize them.</span><span class="mc-tags"><span class="mc-tag">Cloud hosted</span><span class="mc-tag line">Text generation</span><span class="mc-tag line">Summarization</span><span class="mc-tag line">RAG</span></span></span><span class="mc-stat"><small>Cost</small><b>Included with Plus</b></span><span class="mc-foot">${askIncog() ? 'Unavailable in Incognito' : SGV.askAuth ? 'In use' : 'Not in use'} · View details ›</span></button></div></div>${agentsShown() ? `<div class="mc-grp"><div class="mc-div big"><span>Agents</span></div><div class="ag-on" data-set="agentGuide">${btn('agentcopy', 'Onboard your AI agent')}</div></div>` : ''}`)}
       ${SGV.aiModel !== 'ask' ? '' : '<p class="sg-fine">A.I. can make mistakes.</p>'}`;
     },
@@ -5267,15 +5273,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       // server" is offered (the server-translate switch). Otherwise (Firefox, say, with the switch off) the switch did
       // nothing, so the whole group is hidden, and turned off if it was on.
       const trShown = SGV.trDevice === true || !!LIVE.serverTr;
-      if (!trShown && SGV.trDevice === false && on) L.setItems(false).then(() => { L.forget(); if (SG.sec === 'language') sgPane(); });
+      if (!trShown && SGV.trDevice === false && on && !bySchool('lang')) L.setItems(false).then(() => { L.forget(); if (SG.sec === 'language') sgPane(); });
       const opts = [['auto', 'Same as this device']].concat(Object.entries(L.LANGS));
       // Advanced translation is one switch: where this browser can't translate on its own
       // but our server can, the switch says so and turning it on uses the server (it used to need a second switch that
       // only showed up after the first). Locked without Plus: it says why, right on the row.
       return `
       ${sec('Language', `<div class="sg-opts sg-langs" role="group" aria-label="Language" data-set="lang">${opts.map(([v, t]) => `<button class="sg-opt" data-seg="lang" data-v="${v}" aria-pressed="${L.choice === v}">${v === 'auto' ? `<b>${t}</b><small data-no-t>${esc(L.LANGS[L.deviceLang])}</small>` : `<b data-no-t>${t}</b>`}</button>`).join('')}</div>`)}
-      ${!trShown ? '' : (() => { const viaServer = SGV.trDevice === false && !!LIVE.serverTr, locked = !plusOk();
-        const desc = locked ? 'Comes with Averages Plus.'
+      ${bySchool('lang') && SGV.trDevice === false ? grp('Advanced translation', tog('trItems', 'Translate class names, titles, posts and messages', BYS, false, true)) : !trShown ? '' : (() => { const viaServer = SGV.trDevice === false && !!LIVE.serverTr, locked = !plusOk();
+        const desc = locked ? (bySchool('plus') ? BYS : 'Comes with Averages Plus.')
           : viaServer ? 'Sent to our server to translate. We don\'t keep them.'
           : 'Point at a translated name to see the original.';
         return grp(`Advanced translation ${billingOn() || locked ? plusChip() : ""}`,
@@ -5290,10 +5296,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     notifications: () => {
       const P = LIVE.push, cfg = LIVE.pushCfg, can = window.AveragesPush ? window.AveragesPush.supported() : false;
-      const why = incog() ? 'Off in Incognito mode, since nothing about you is stored.' : !plusOk() ? 'Comes with Plus.' : !can ? 'This browser can\'t show notifications from websites.' : cfg && !cfg.publicKey ? 'Not set up on our side yet.' : P && P.on && !P.here ? 'On for another browser. Turn on here too.' : '';
-      const lock = incog() || !plusOk() || !can || (cfg && !cfg.publicKey), off = lock || !SG.notif;
+      const why = bySchool('bell') ? BYS : incog() ? 'Off in Incognito mode, since nothing about you is stored.' : !plusOk() ? 'Comes with Plus.' : !can ? 'This browser can\'t show notifications from websites.' : cfg && !cfg.publicKey ? 'Not set up on our side yet.' : P && P.on && !P.here ? 'On for another browser. Turn on here too.' : '';
+      const lock = incog() || bySchool('bell') || !plusOk() || !can || (cfg && !cfg.publicKey), off = lock || !SG.notif;
       return `
-      ${!plusOk() && !incog() ? `<div class="sg-lock">${ico('star')}<span class="tx"><b>Browser notifications come with Plus</b><small>New grades, assignments, due dates and messages, even with Averages closed.</small></span>${btn('goplan', 'See Plus')}</div>` : ''}
+      ${!plusOk() && !incog() && !bySchool('bell') ? `<div class="sg-lock">${ico('star')}<span class="tx"><b>Browser notifications come with Plus</b><small>New grades, assignments, due dates and messages, even with Averages closed.</small></span>${btn('goplan', 'See Plus')}</div>` : ''}
       ${grp('', tog('notif', 'Browser notifications', why, !lock && SG.notif, lock))}
       ${grp('Notify me about',
         tog('nGrades', 'Grade updates', 'A new grade or a changed score.', SG.nGrades && !lock, off) +
@@ -5306,12 +5312,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
     apps: () => {
       const app = (k, art, sub) => {
-        const on = SG[k], blocked = incog() && k === 'canva', ready = FST.configured(k);
-        const right = blocked ? chip('Off in Incognito') : !ready ? chip('Not available yet') : on ? btn('disconnect', 'Disconnect', ` data-app="${k}"`) : btn('connect', 'Connect', ` data-app="${k}"`, ' primary');
-        return `<div class="sg-row has-ic" data-set="${k}">${art}${tx(APPS[k], blocked ? 'Canva needs an account with us, so it\'s off in Incognito.' : on ? sub + (k !== 'canva' ? ' Connected in this browser.' : (LIVE.canva && LIVE.canva.name ? ` Connected as ${esc(LIVE.canva.name)}.` : '')) : sub)}${right}</div>`;
+        const on = SG[k], off = bySchool(k === 'canva' ? 'canva' : 'drive'), blocked = incog() && k === 'canva', ready = FST.configured(k);
+        const right = off ? chip('Off') : blocked ? chip('Off in Incognito') : !ready ? chip('Not available yet') : on ? btn('disconnect', 'Disconnect', ` data-app="${k}"`) : btn('connect', 'Connect', ` data-app="${k}"`, ' primary');
+        return `<div class="sg-row has-ic" data-set="${k}">${art}${tx(APPS[k], off ? BYS : blocked ? 'Canva needs an account with us, so it\'s off in Incognito.' : on ? sub + (k !== 'canva' ? ' Connected in this browser.' : (LIVE.canva && LIVE.canva.name ? ` Connected as ${esc(LIVE.canva.name)}.` : '')) : sub)}${right}</div>`;
       };
       const offs = ['canva', 'drive', 'onedrive'].filter(k => !SG[k]), oi = SG[SG.openIn] ? SG.openIn : (['canva', 'drive', 'onedrive'].find(k => SG[k]) || SG.openIn);
-      const C2 = LIVE.cal, calOn = !!(C2 && C2.on && C2.url), calLock = incog() || (C2 && C2.plusRequired && !plus()) || (C2 && C2.enabled === false);
+      const C2 = LIVE.cal, calOn = !!(C2 && C2.on && C2.url), calLock = incog() || bySchool('cal') || (C2 && C2.plusRequired && !plus()) || (C2 && C2.enabled === false);
       const webcal = calOn ? C2.url.replace(/^https?:/, 'webcal:') : '';
       return `
       ${grp('Files and designs',
@@ -5320,21 +5326,21 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         app('onedrive', `<span class="sg-app od">${ico('cloud')}</span>`, 'Save and add files.'),
         'Averages only sees the files you pick, and doesn\'t keep them. Work you turn in goes to Schoology. Google Drive is a trademark of Google LLC.')}
       ${grp('Editing', `<div class="sg-row wrapr" data-set="openIn">${tx('Open Word, PowerPoint and Excel files in', offs.length === 3 ? 'Connect Canva, Google Drive or OneDrive to edit these.' : 'Where they open when you press Edit.')}${seg('openIn', [['canva', 'Canva'], ['drive', 'Google Drive'], ['onedrive', 'OneDrive']], oi, 'Open Office files in', offs)}</div>`)}
-      ${grp('Calendar', tog('cal', 'Calendar sync', !C2 ? 'Checking…' : incog() ? 'Off in Incognito mode.' : C2.enabled === false ? 'Not available right now.' : C2.plusRequired && !plus() ? 'Comes with Plus. Your due dates in Google Calendar or Apple Calendar, kept up to date.' : 'Your due dates in Google Calendar or Apple Calendar, kept up to date.', calOn, !C2 || calLock, `<span class="sg-app">${ico('cal')}</span>`) +
+      ${grp('Calendar', tog('cal', 'Calendar sync', bySchool('cal') ? BYS : !C2 ? 'Checking…' : incog() ? 'Off in Incognito mode.' : C2.enabled === false ? 'Not available right now.' : C2.plusRequired && !plus() ? 'Comes with Plus. Your due dates in Google Calendar or Apple Calendar, kept up to date.' : 'Your due dates in Google Calendar or Apple Calendar, kept up to date.', calOn, !C2 || calLock, `<span class="sg-app">${ico('cal')}</span>`) +
         (calOn ? `<div class="sg-row wrapr" data-set="calLink"><div class="sg-link"><input id="sgCalLink" readonly value="${esc(webcal)}" aria-label="Your calendar link">${btn('calcopy', ico('copy') + 'Copy')}</div><div class="sg-btns">${btn('calg', 'Add to Google Calendar')}${btn('cala', 'Add to Apple Calendar')}${btn('calnew', 'New link')}</div></div>` : ''),
         calOn ? 'Anyone with this link can see your due dates, so keep it to yourself. New link makes the old one stop working.' : '')}`;
     },
 
     privacy: () => `
       ${grp('What we keep',
-        `<button class="sg-row" role="radio" aria-checked="${!incog()}" data-mode="classic" data-set="mode"${FSD.me.incognito ? ' aria-disabled="true"' : ''}><span class="sg-rd" aria-hidden="true"></span>${tx('Classic', FSD.me.incognito ? 'Not for accounts under 13. Incognito keeps everything on this device.' : SG.plan !== 'free' ? 'Subscribed to Plus' : 'Your settings, starred things and drafts are saved, so they follow you to every device.')}</button>` +
-        `<button class="sg-row" role="radio" aria-checked="${incog()}" data-mode="incognito"${SG.plan !== 'free' || FSD.me.incognito ? ' aria-disabled="true"' : ''}><span class="sg-rd" aria-hidden="true"></span>${tx('Incognito', SG.plan !== 'free' ? 'Unavailable in Plus' : 'Nothing about you is stored on our servers. Everything stays in this browser.')}</button>`)}
-      ${grp('', row('sync', 'Sync across devices', incog() ? 'Off in Incognito. Settings stay in this browser.' : 'Always on in Classic.', chip(incog() ? 'Off' : ico('ok') + 'On', incog() ? '' : ' on')))}
+        `<button class="sg-row" role="radio" aria-checked="${!incog()}" data-mode="classic" data-set="mode"${FSD.me.incognito ? ' aria-disabled="true"' : ''}><span class="sg-rd" aria-hidden="true"></span>${tx('Classic', FSD.me.schoolIncognito ? BYS : FSD.me.incognito ? 'Not for accounts under 13. Incognito keeps everything on this device.' : SG.plan !== 'free' ? 'Subscribed to Plus' : 'Your settings, starred things and drafts are saved, so they follow you to every device.')}</button>` +
+        `<button class="sg-row" role="radio" aria-checked="${incog()}" data-mode="incognito"${SG.plan !== 'free' || FSD.me.incognito ? ' aria-disabled="true"' : ''}><span class="sg-rd" aria-hidden="true"></span>${tx('Incognito', FSD.me.schoolIncognito ? 'Nothing new is saved on our servers. What was saved before is deleted 30 days after your school turned off sync.' : SG.plan !== 'free' ? 'Unavailable in Plus' : 'Nothing about you is stored on our servers. Everything stays in this browser.')}</button>`)}
+      ${grp('', row('sync', 'Sync across devices', bySchool('sync') ? BYS : incog() ? 'Off in Incognito. Settings stay in this browser.' : 'Always on in Classic.', chip(incog() ? 'Off' : ico('ok') + 'On', incog() ? '' : ' on')))}
       ${grp('Contacts', tog('ctSchool', 'Only search my school', 'Add contacts finds people at your school. Turn this off to find anyone on Schoology, at any school or district.', SG.ctSchool) +
         // your photo for classmates who use Averages too; theirs show for you the same way. Off to start.
         // faculty's Schoology pictures (src/photos.ts in the API): Plus while billing is on, like the other perks
-        (() => { const locked = !plusOk(); return tog('facPhotos', `Faculty photos${billingOn() || locked ? ' ' + plusChip() : ''}`, locked ? 'Comes with Averages Plus.' : 'Your teachers\' Schoology profile pictures in Contacts, Messages and class pages. Schoology\'s default pictures and built-in avatars show initials instead.', !locked && OPTS().facultyPhotos !== false, locked); })() +
-        tog('mateShare', 'Show my photo to classmates', incog() ? 'Off in Incognito mode.' : !LIVE.share ? 'Checking…' : LIVE.share.available === false ? 'Only for Schoology classes for now.' : !PROFILE.photo ? 'Add a photo in Account first. Classmates who use Averages will see it in place of your initials.' : LIVE.share.on && LIVE.share.photo === false ? 'Saving your photo to your account…' : LIVE.share.on && LIVE.share.classes ? `Classmates who use Averages see your photo in your ${LIVE.share.classes} ${LIVE.share.classes === 1 ? 'class' : 'classes'}. Turn this off and it stops showing right away.` : 'Classmates who use Averages see your photo in place of your initials. Turn this off and it stops showing right away.', !!(LIVE.share && LIVE.share.on), incog() || !LIVE.share || LIVE.share.available === false))}
+        (() => { const locked = !plusOk(); return tog('facPhotos', `Faculty photos${billingOn() || locked ? ' ' + plusChip() : ''}`, locked ? (bySchool('plus') ? BYS : 'Comes with Averages Plus.') : 'Your teachers\' Schoology profile pictures in Contacts, Messages and class pages. Schoology\'s default pictures and built-in avatars show initials instead.', !locked && OPTS().facultyPhotos !== false, locked); })() +
+        tog('mateShare', 'Show my photo to classmates', bySchool('photo') ? BYS : incog() ? 'Off in Incognito mode.' : !LIVE.share ? 'Checking…' : LIVE.share.available === false ? 'Only for Schoology classes for now.' : !PROFILE.photo ? 'Add a photo in Account first. Classmates who use Averages will see it in place of your initials.' : LIVE.share.on && LIVE.share.photo === false ? 'Saving your photo to your account…' : LIVE.share.on && LIVE.share.classes ? `Classmates who use Averages see your photo in your ${LIVE.share.classes} ${LIVE.share.classes === 1 ? 'class' : 'classes'}. Turn this off and it stops showing right away.` : 'Classmates who use Averages see your photo in place of your initials. Turn this off and it stops showing right away.', !!(LIVE.share && LIVE.share.on) && !bySchool('photo'), incog() || bySchool('photo') || !LIVE.share || LIVE.share.available === false))}
       ${grp('Your data',
         row('data', 'Download your data', '', btn('download', 'Download')) +
         row('delete', 'Delete your account', '', btn('delete', 'Delete', '', ' sg-del')))}`,
@@ -6244,6 +6250,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (k === 'aiOn') { toast('Downloading…'); return; }
         if (k === 'askLabs') { toast(window.AvAsk && window.AvAsk.labs && !window.AvAsk.labs.available() ? 'This only works in the Averages app on a computer. Install it in Settings > About > Install app.' : 'Turn on Ask A.I. first.'); return; }
         if (k.startsWith('exp:')) toast('Experiments come with Plus.');
+        else if (bySchool({ notif: 'bell', cal: 'cal', mateShare: 'photo', trItems: 'lang' }[k])) toast(BYS);
         else if (['notif', 'early', 'cal'].includes(k) && !plus()) toast('This comes with Plus.');
         else if (['notif', 'cal'].includes(k) && incog()) toast('This is off in Incognito mode.');
         else toast('Turn on browser notifications first.');
@@ -6368,7 +6375,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     const sw = e.target.closest('[data-accent]');
     if (sw) { if (SG.accent === sw.dataset.accent) return; SG.accent = sw.dataset.accent; applyAccent(); $('sgPane').querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-pressed', b === sw)); sgSave(); sgNav(); FSX.syncPush(); FSX.saved('Accent color updated'); return; }
-    const md = e.target.closest('[data-mode]'); if (md) { if (md.getAttribute('aria-disabled') === 'true') { toast(FSD.me.incognito ? 'Accounts under 13 stay in Incognito.' : `Incognito turns off sync across devices, so it can't be used with ${PLANS[SG.plan].t}. Cancel it in Plan first.`); return; } setMode(md.dataset.mode); return; }
+    const md = e.target.closest('[data-mode]'); if (md) { if (md.getAttribute('aria-disabled') === 'true') { toast(FSD.me.schoolIncognito ? BYS : FSD.me.incognito ? 'Accounts under 13 stay in Incognito.' : `Incognito turns off sync across devices, so it can't be used with ${PLANS[SG.plan].t}. Cancel it in Plan first.`); return; } setMode(md.dataset.mode); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
     const k = a.dataset.act;
     if (k === 'aimodel') aiGo(a.dataset.arg);
@@ -6665,7 +6672,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     shareNeedsPhoto.busy = true;
     photoUpload(PROFILE.photo).catch(() => {}).then(() => FSX.api('/media/photo/share')).then(r => { if (r) { LIVE.share = r; redraw(); } }).catch(() => {}).then(() => { shareNeedsPhoto.busy = false; });
   }
-  FSX.api('/config/features').then(f => { LIVE.early = Array.isArray(f && f.early) ? f.early : []; LIVE.serverTr = !!(f && f.features && f.features['server-translate']); LIVE.feats = (f && f.features) || {}; redraw(); }).catch(() => { LIVE.feats = {}; redraw(); });
+  FSX.api('/config/features').then(f => { LIVE.school = Array.isArray(f && f.school) ? f.school : []; LIVE.early = Array.isArray(f && f.early) ? f.early : []; LIVE.serverTr = !!(f && f.features && f.features['server-translate']); LIVE.feats = (f && f.features) || {}; redraw(); }).catch(() => { LIVE.feats = {}; redraw(); });
   FST.ready().then(() => { SG.drive = FST.connected('drive'); SG.onedrive = FST.connected('onedrive'); redraw(); }).catch(() => {});
   (function pushReady() {
     const go2 = () => Promise.all([window.AveragesPush.config(), window.AveragesPush.status()]).then(([cfg, st]) => { LIVE.pushCfg = cfg; LIVE.push = st; SG.notif = !!(st && st.on && st.here);

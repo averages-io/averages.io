@@ -1011,7 +1011,7 @@
     var raw = sget('averages_session_state');
     if (raw) { try { var p = JSON.parse(raw); if (Date.now() - p.at < 60000 && p.state && p.state.mode === 'live' && p.state.uid) return Promise.resolve(p.state); } catch (e) { /* ask */ } }
     return getJSON('/auth/me').then(function (d) {
-      var state = { mode: d && d.demo ? 'demo' : 'live', name: d && d.name, incognito: !!(d && d.incognito), provider: 'schoology', uid: d && d.uid != null ? String(d.uid) : undefined, email: d && d.email || '', picture: d && d.pictureUrl || '' };
+      var state = { mode: d && d.demo ? 'demo' : 'live', name: d && d.name, incognito: !!(d && d.incognito), schoolOff: d && Array.isArray(d.schoolOff) ? d.schoolOff : [], schoolIncognito: !!(d && d.schoolIncognito), provider: 'schoology', uid: d && d.uid != null ? String(d.uid) : undefined, email: d && d.email || '', picture: d && d.pictureUrl || '' };
       sset('averages_session_state', JSON.stringify({ at: Date.now(), state: state }));
       return state;
     });
@@ -2974,7 +2974,7 @@
     return {
       exampleTeacher: (CLASSES.filter(function (c) { return c.teacher; })[0] || {}).teacher || 'your teacher',
       counts: counts, WORK: WORK, PENDING: PENDING, CATS: CATS, ASG: WORK_ALL, gpOf: gpOf, PERIOD_NAMES: obj(bAll.PERIOD_NAMES), canTurnIn: canTurnIn, subs: subs, WEEKS: WEEKS.map(function (w) { return w[1]; }), weekStarts: WEEKS.map(function (w) { return w[0]; }), gradeAt: gradeAt,
-      raw: raw, now: now, me: { uid: me.uid, name: name, first: name.split(/\s+/)[0] || name, photo: photo, email: me.email || '', provider: me.provider || 'schoology', incognito: !!me.incognito, school: school },
+      raw: raw, now: now, me: { uid: me.uid, name: name, first: name.split(/\s+/)[0] || name, photo: photo, email: me.email || '', provider: me.provider || 'schoology', incognito: !!me.incognito, schoolOff: me.schoolOff || [], schoolIncognito: !!me.schoolIncognito, school: school },
       CLASSES: CLASSES, C: C, overdue: overdue, upcoming: upcoming, today: today, updates: updates, recentGrades: arr(b.RECENT_GRADES), messages: arr(b.MESSAGES),
       gradebook: gradebook, gradebookAll: gbAll, history: history, projectedGPA: typeof b.projectedGPA === 'number' ? b.projectedGPA : null, days: days, classmates: mates,
       people: people, NT: NT, NT_SEEN_IDS: NT_SEEN_IDS, generatedAt: b.generatedAt || '',
