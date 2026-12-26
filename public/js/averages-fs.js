@@ -91,6 +91,8 @@
     var t = themeChoice(), dark = t === 'dark' || (t === 'auto' && !!(mq && mq.matches));
     root.setAttribute('data-theme', dark ? 'dark' : 'light');
     root.style.colorScheme = dark ? 'dark' : 'light';
+    // the dark theme's styles, out of the browser's way while the page is light (build-fs.mjs does the same at first)
+    var css = document.getElementById('fsDark'); if (css) css.media = dark ? 'all' : 'not all';
   }
   applyTheme();
   if (mq && mq.addEventListener) mq.addEventListener('change', function () { if (themeChoice() === 'auto') applyTheme(); });
@@ -133,7 +135,11 @@
   var mode = get('averages_account_mode');
   if (mode === 'incognito' || mode === 'classic') fsset.mode = mode;
   put('fsset', JSON.stringify(fsset));
-  put('fsmock_potato', JSON.stringify(opts.potatoMode === true));
+  // Potato mode by itself on a slow device (4 GB of memory or less, and 4 cores or fewer), until the student picks. It's
+  // only for this device: nothing is saved in their settings, so it never follows them to a faster computer
+  var slow = navigator.deviceMemory > 0 && navigator.deviceMemory <= 4 && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+  window.__fsPotatoAuto = typeof opts.potatoMode !== 'boolean' && slow;
+  put('fsmock_potato', JSON.stringify(opts.potatoMode === true || window.__fsPotatoAuto));
   var prof = json('averages_profile') || {};
   // Incognito (Dec 2026): the name and photo are the defaults (the name from Schoology, the initial) and can't be changed,
   // so a name or photo set before is cleared here, on every page, before any page reads it
@@ -166,7 +172,7 @@
           applyAccent(s.accent);
         }
       } else if (k === 'fsmock_potato') {
-        saveOption('potatoMode', JSON.parse(v) === true);
+        saveOption('potatoMode', JSON.parse(v) === true); window.__fsPotatoAuto = false;
       } else if (k === 'fsmock_profile2') {
         var p = JSON.parse(v) || {}, cur = json('averages_profile') || {};
         if (typeof p.name === 'string' && p.name.trim()) cur.name = p.name.trim();

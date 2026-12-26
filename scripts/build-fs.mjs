@@ -386,6 +386,7 @@ for(var k in j.ct){var e=d.getElementById(k);if(e){e.textContent=j.ct[k].n;e.hid
 if(j.nv)[].forEach.call(s.querySelectorAll('.nav a'),function(l){var lb=l.querySelector('span.fade'),v=lb&&j.nv[lb.textContent.trim()];if(!v)return;var em=l.querySelector('em.count'),p=l.querySelector('i.pip');if(!em&&!v.h){em=d.createElement('em');em.className='count fade';l.appendChild(em)}if(em){em.textContent=v.n;em.hidden=v.h}if(!p&&!v.p){p=d.createElement('i');p.className='pip';l.appendChild(p)}if(p)p.hidden=v.p});
 if(j.hold&&!pin){s.classList.add('hold');var done=0,rel=function(){if(done)return;done=1;d.removeEventListener('pointermove',drop);var go=function(){if(r.classList.contains('fs-boot')){setTimeout(go,40);return}s.classList.remove('hold')};go()};var drop=function(ev){if(!ev.movementX&&!ev.movementY)return;var q=s.getBoundingClientRect();if(ev.clientX>q.right||ev.clientX<q.left||ev.clientY<q.top||ev.clientY>q.bottom)rel()};d.addEventListener('pointermove',drop)}if(j.st>0){var st=j.st,sc=d.getElementById('sideScroll')||s;sc.scrollTop=st;requestAnimationFrame(function(){sc.scrollTop=st})}}}catch(e){}
 requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.remove('fs-boot')})})})();`;
+  const POTATO_JS = "try{if(JSON.parse(localStorage.getItem('fsmock_potato'))===true)document.body.classList.add('potato-mode')}catch(e){}";
   for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith(".html")).sort()) {
     if (file === "signin.html") { buildSignin(); continue; }
     let s = fs.readFileSync(path.join(SRC, file), "utf8");
@@ -406,7 +407,9 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     const at = s.indexOf("<body");
     if (at < 0) throw new Error(`${file}: no <body>`);
     const held = s.slice(at).replace(/<script(\s+id="[^"]*")?>/g, (m, id) => `<script type="text/fs-wait"${id || ""}>`);
-    s = s.slice(0, at) + held;
+    // Potato mode is on from the first paint: before this, the page's own script turned it on once everything had loaded,
+    // so a slow laptop still got the web font and the loading animations, then restyled the whole page
+    s = s.slice(0, at) + held.replace(/^<body[^>]*>/, (m) => `${m}\n<script>${POTATO_JS}</script>`);
     {
       const sideAt = s.indexOf('<aside class="side" id="side"'), end = sideAt < 0 ? -1 : s.indexOf("</aside>", sideAt);
       if (end < 0) throw new Error(`${file}: no sidebar`);
@@ -415,7 +418,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     // 3c. the page skeleton, drawn as soon as the page's frame is there (averages-fs-data.js's __fsSkel)
     s = s.replace(/(<div class="wrap[^"]*">)/, '$1<script>window.__fsSkel&&window.__fsSkel()</script>');
     // 4. dark theme, after the page's own styles
-    s = s.replace(/<\/head>/, `<style id="fsDark">\n${darkCss(styles)}</style>\n</head>`);
+    s = s.replace(/<\/head>/, `<style id="fsDark">\n${darkCss(styles)}</style>\n<script>if(document.documentElement.getAttribute('data-theme')!=='dark')document.getElementById('fsDark').media='not all'</script>\n</head>`);
     s = s.replace(/<\/head>/, `<style id="fsLight">${LIGHT_CSS}</style>\n</head>`);
     s = s.replace(/<\/head>/, `<style id="fsSide">${SIDE_CSS}</style>\n</head>`);
     s = s.replace(/<title>([^<]*?)\s*Mock<\/title>/, "<title>$1</title>");
@@ -488,7 +491,7 @@ function buildSignin() {
   s = s.replace("__SIGNIN_ERRORS__", JSON.stringify(SHARED.ERROR_MESSAGES)).replace("__SCHOOLOGY_ERRORS__", JSON.stringify(SHARED.SCHOOLOGY_SIGNIN_ERRORS));
   const theme = "(function(){try{var v=localStorage.getItem('averages_dark_mode'),d=v==='dark'||(v!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches),r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.style.colorScheme=d?'dark':'light'}catch(e){}})();";
   s = s.replace(/<head>/, `<head>\n<script>${theme}</script>\n<style>${SHARED.CHECKING_CSS}</style>\n<script>${SHARED.CHECKING_JS}</script>`);
-  s = s.replace(/<\/head>/, `<style id="fsDark">\n${darkCss(styles)}</style>\n</head>`);
+  s = s.replace(/<\/head>/, `<style id="fsDark">\n${darkCss(styles)}</style>\n<script>if(document.documentElement.getAttribute('data-theme')!=='dark')document.getElementById('fsDark').media='not all'</script>\n</head>`);
   if (/__AVERAGES_|__SIGNIN_ERRORS__|__SCHOOLOGY_ERRORS__/.test(s)) throw new Error("signin.html: a placeholder was left");
   s = s.replace(/<\/head>/, `${HEAD_META}\n</head>`);
   s = s.replace(/<head>/, `<head>\n<script>${STORAGE_RENAME}</script>`);

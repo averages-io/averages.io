@@ -2498,6 +2498,11 @@
     const potatoToggle = document.querySelector('[data-key="potatoMode"]');
     if (potatoToggle) {
       try { if ((JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).potatoMode === true) potatoToggle.checked = true; } catch {}
+      // on by itself on a slow device, like public/js/averages-fs.js. Only saved once it's touched
+      const slow = navigator.deviceMemory > 0 && navigator.deviceMemory <= 4 && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+      let picked = false; try { picked = typeof (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).potatoMode === 'boolean'; } catch {}
+      if (slow && !picked) potatoToggle.checked = true;
+      potatoToggle.addEventListener('change', () => { potatoToggle.dataset.touched = '1'; });
       document.body.classList.toggle('potato-mode', potatoToggle.checked);
       potatoToggle.addEventListener('change', () => {
         document.body.classList.toggle('potato-mode', potatoToggle.checked);
@@ -2775,7 +2780,7 @@
           try { opts = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; } catch {}
           // Potato PC Mode chosen here now carries into the app (it was never saved before).
           const potatoPick = document.querySelector('[data-key="potatoMode"]');
-          if (potatoPick) opts.potatoMode = potatoPick.checked;
+          if (potatoPick && potatoPick.dataset.touched) opts.potatoMode = potatoPick.checked;
           opts.syncAcrossDevices = savedMode === 'classic';
           opts.windowType = document.body.classList.contains('fs-on') ? 'fullscreen' : 'windowed';
           if (opts.windowType === 'fullscreen') opts.fsTheme = 'is';

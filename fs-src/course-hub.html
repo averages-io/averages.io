@@ -4137,7 +4137,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     COUNT = [items.length, all.length];
     $('mList').classList.toggle('icons', VIEW === 'icons');
     document.querySelectorAll('.vbtn').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === VIEW));
-    if (typeof placePill === 'function') placePill(!vPlaced, '.vbtn', '.vsw-pill'); vPlaced = true;
+    if (typeof placePill === 'function') { const first = !vPlaced; first && document.body.classList.contains('potato-mode') ? requestAnimationFrame(() => placePill(true, '.vbtn', '.vsw-pill')) : placePill(first, '.vbtn', '.vsw-pill'); } vPlaced = true;
     if (SEL && !items.some(m => m.id === SEL) && !MATERIALS.some(m => m.id === SEL && m.kind === 'folder')) SEL = null;
     renderDet();
     if (VIEW === 'icons') { renderIcons(q); return; }
@@ -4576,6 +4576,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   new MutationObserver(() => { clearTimeout(mqWatch.t); mqWatch.t = setTimeout(mqWatch, 200); }).observe(document.body, { childList: true, subtree: true }); mqWatch();
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -4605,7 +4607,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   { const a = FSD.counts.assign, m = FSD.counts.msg; $('cntAssign').textContent = a || ''; $('cntAssign').hidden = !a; $('cntMsg').textContent = m || ''; $('cntMsg').hidden = !m; if ($('pipAssign')) $('pipAssign').hidden = !a; if ($('pipMsg')) $('pipMsg').hidden = !m; } centerInk();
   document.querySelectorAll('[data-av]').forEach(el => { el.textContent = PROFILE.name.charAt(0); el.classList.toggle('photo', !!PROFILE.photo); el.style.backgroundImage = PROFILE.photo ? `url("${PROFILE.photo}")` : ''; });
@@ -6304,7 +6306,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }));
   }
   $('refresh').addEventListener('click', () => syncRun(false));
-  window.addEventListener('fs:ready', () => syncRun(true), { once: true });
+  // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
+  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
 
   // ---------- Materials tab ----------
   const MP_EXTRA = [];
@@ -8161,7 +8164,10 @@ window.AveragesHelp = {
     (FSD.NT || []).filter(it => (it.kind === 'g' || it.kind === 'a') && String(it.aid || it.raw) === open && (!it.c || String(it.c) === String(ME.id)) && !FSX.seen.has(it.kind, it.raw))
       .forEach(it => FSX.seen.mark(it.kind, it.raw));
   };
-  applyCourseLook(); upCounts(); renderPins(); renderGrade(); renderGradeNow(false); renderGradeSub(false); renderComing(); renderGraded(); renderUpdates(); setGView(GVIEW, true); ntInit(); mpStats(); agCounts();
+  applyCourseLook(); upCounts(); renderPins(); renderGrade(); renderGradeNow(false); renderGradeSub(false);
+  // Potato mode: the grade first, then the rest, each in its own turn
+  if (document.body.classList.contains('potato-mode')) { [renderComing, renderGraded, renderUpdates, () => setGView(GVIEW, true)].forEach(f => setTimeout(() => f(), 0)); ntInit(); mpStats(); agCounts(); }
+  else { renderComing(); renderGraded(); renderUpdates(); setGView(GVIEW, true); ntInit(); mpStats(); agCounts(); }
   if (location.hash.startsWith('#materials') || location.hash.startsWith('#assignments') || location.hash.startsWith('#grades') || location.hash.startsWith('#updates') || location.hash.startsWith('#members') || location.hash.startsWith('#leaderboard')) mpFromHash();
   lbShow();
   FSX.api('/config/features').then(r => { const on = !(r && r.features && r.features.leaderboard === false); if (on !== lbOn) { lbOn = on; lbShow(); } }).catch(() => {});

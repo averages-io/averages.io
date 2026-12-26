@@ -3477,6 +3477,8 @@
   new MutationObserver(() => { clearTimeout(mqWatch.t); mqWatch.t = setTimeout(mqWatch, 200); }).observe(document.body, { childList: true, subtree: true }); mqWatch();
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -3506,7 +3508,7 @@
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   { const a = FSD.counts.assign, m = FSD.counts.msg; $('cntAssign').textContent = a || ''; $('cntAssign').hidden = !a; $('cntMsg').textContent = m || ''; $('cntMsg').hidden = !m; if ($('pipAssign')) $('pipAssign').hidden = !a; if ($('pipMsg')) $('pipMsg').hidden = !m; } centerInk();
   document.querySelectorAll('[data-av]').forEach(el => { el.textContent = PROFILE.name.charAt(0); el.classList.toggle('photo', !!PROFILE.photo); el.style.backgroundImage = PROFILE.photo ? `url("${PROFILE.photo}")` : ''; });
@@ -3910,10 +3912,11 @@
     });
   }
   $('refresh').addEventListener('click', () => syncRun(false));
-  window.addEventListener('fs:ready', () => syncRun(true), { once: true });
+  // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
+  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
 
   $('crView').querySelectorAll('[data-crview]').forEach(b => b.setAttribute('aria-pressed', b.dataset.crview === CR.view));
-  crMeta(); crRender(false); ntInit(); crPill(false);
+  crMeta(); crRender(false); ntInit(); document.body.classList.contains('potato-mode') ? requestAnimationFrame(() => crPill(false)) : crPill(false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => crPill(false));
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====
    The tilt, nudge and overlap come from the item's text, so a sticker lands the same way every time the list redraws.

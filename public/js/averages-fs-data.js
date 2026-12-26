@@ -819,7 +819,12 @@
         held = { sc: sc, top: sc ? sc.scrollTop : 0, x: window.scrollX, y: window.scrollY };
       } else if (!open) held = null;
     }
-    new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open', 'aria-hidden'] });
+    // once, just after the next frame is laid out: asked in the middle of drawing a page, this made the browser lay all of it out
+    var due = false, soon = function () { if (due) return; due = true; requestAnimationFrame(function () { setTimeout(function () { due = false; check(); }, 0); }); };
+    // from when the page is up: nothing can be open before that
+    window.addEventListener('fs:ready', function () { setTimeout(function () {
+      new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open', 'aria-hidden'] }); soon();
+    }, 400); }, { once: true });
     document.addEventListener('contextmenu', function () { setTimeout(check, 0); }, true);
     var inPop = function (t) { return !!(t && t.closest && t.closest(SEL)); };
     var stop = function (e) { if (held && !inPop(e.target)) e.preventDefault(); };
@@ -1126,12 +1131,22 @@
     root.classList.remove('fs-wait');
     var sk = document.querySelectorAll('.fs-skel'); for (var j = 0; j < sk.length; j++) sk[j].remove();
     var held = document.querySelectorAll('script[type="text/fs-wait"]');
-    for (var i = 0; i < held.length; i++) {
-      var old = held[i], s = document.createElement('script');
+    var run = function (old) {
+      var s = document.createElement('script');
       if (old.id) s.id = old.id;
       s.textContent = old.textContent;
       old.parentNode.replaceChild(s, old);
+    };
+    // Potato mode: one piece at a time, so a slow laptop can show the page and answer a click in between
+    if (document.body.classList.contains('potato-mode')) {
+      var turn = function () { return new Promise(function (r) { setTimeout(r, 0); }); }, all = Promise.resolve();
+      [].forEach.call(held, function (old) { all = all.then(turn).then(function () { run(old); }); });
+      return all.then(turn).then(pageUp);
     }
+    for (var i = 0; i < held.length; i++) run(held[i]);
+    pageUp();
+  }
+  function pageUp() {
     FS_READY = true;
     window.dispatchEvent(new CustomEvent('fs:ready'));
     var kept = sget('averages_fs_saved'); if (kept) { sdel('averages_fs_saved'); setTimeout(function () { saved(kept); }, 400); }   // a change that reloaded the page

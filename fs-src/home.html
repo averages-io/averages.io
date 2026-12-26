@@ -500,6 +500,7 @@
   @media (prefers-reduced-motion: reduce) { .sk-hero.build::before { transition: none; } }
   /* the flame stays grey until there's a streak (3 on time in a row), and while one is paused */
   .sk-hero.build .sk-fire, .sk-hero.sk-off .sk-fire, .sk-cold .sk-fire { filter: grayscale(1) brightness(1.15); }
+  body.potato-mode :is(.sk-hero.build, .sk-hero.sk-off, .sk-cold) .sk-fire { filter: grayscale(1) brightness(1.15) !important; } /* a streak that isn't lit stays grey in Potato mode too */
   .sk-hero.sk-off { --keep-dark: 1; background: linear-gradient(115deg, #6c7182, #4b4f5d); }
   .sk-hero .sk-wm { position: absolute; left: 52%; top: 50%; width: 190px; height: 190px; transform: translate(-50%, -50%) rotate(-14deg); opacity: .16; pointer-events: none; }
   .sk-hero .sk-wm svg { width: 100%; height: 100%; display: block; }
@@ -3108,6 +3109,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // snaps to whole pixels on its own, which could leave the digit up to half a pixel off from its circle.
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -3137,7 +3140,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   function takes(c) {
     const up = nextUp(c.pct);
@@ -3162,7 +3165,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     state.order.rail.forEach(k => rail.appendChild($(secId(k))));
     store.set('fsmock_order', state.order);
   }
-  function applySections() {
+  function applySections(noCharts) {
     const shown = [];
     SECTIONS.forEach(([k, , id]) => { const was = $(id).hidden; $(id).hidden = state.hidden.has(k); if (was && !$(id).hidden) shown.push(k); });
     // a section drawn while hidden measured 0 tall (Course updates came back empty until a reload): draw again
@@ -3171,7 +3174,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('rail').dataset.n = ['due', 'drafts', 'quarter', 'updates', 'messages'].filter(k => !state.hidden.has(k)).length;
     $('rail').hidden = $('rail').dataset.n === '0';
     store.set('fsmock_hidden2', [...state.hidden]);
-    drawCharts();
+    if (!noCharts) drawCharts();
   }
   function renderChips() {
     const chip = s => {
@@ -3267,9 +3270,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     build_MSG(); build_KNOWN_N(); build_THREADS(); build_FILES(); build_FEED(); build_NOTIFS();
     renderAll();
   });
+  let drawn = false;
   function renderAll() {
-    renderAvatar(); renderChips(); renderSide(); renderClasses(); renderGraded(); renderDue(); renderRecent(); renderMissing();
-    renderMessages(); renderFeed(); renderMaterials(); renderDrafts(); renderCounts(); renderPromo(); applyOrder(); applySections();
+    const rest = [renderGraded, renderDue, renderRecent, renderMissing, renderMessages, renderFeed, renderMaterials, renderDrafts, renderPromo];
+    renderAvatar(); renderChips(); renderSide(); renderClasses();
+    // Potato mode, the first time: the top of the page, then each section in its own turn
+    if (!drawn && document.body.classList.contains('potato-mode')) {
+      drawn = true; renderCounts(); applyOrder(); applySections(true);
+      [...rest, applySections].forEach(f => setTimeout(() => f(), 0));
+      return;
+    }
+    drawn = true;
+    rest.forEach(f => f()); renderCounts(); applyOrder(); applySections();
   }
 
   // ---------- charts (one series each, so no legend; hover tooltips) ----------
@@ -5807,7 +5819,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }));
   }
   $('refresh').addEventListener('click', () => syncRun(false));
-  window.addEventListener('fs:ready', () => syncRun(true), { once: true });
+  // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
+  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
   if (FSX.q.get('customize')) setTimeout(() => { const me = document.querySelector('#meBtn, [data-pop="me"]'); if (me && typeof openPop === 'function') { openPop(me, 'customize'); } }, 400);
   $('promoX').addEventListener('click', () => { state.hidden.add('quarter'); applySections(); toast('Hidden. Bring it back from your profile menu under Customize Home.'); });
 

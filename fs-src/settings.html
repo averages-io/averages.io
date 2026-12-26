@@ -4583,6 +4583,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   new MutationObserver(() => { clearTimeout(mqWatch.t); mqWatch.t = setTimeout(mqWatch, 200); }).observe(document.body, { childList: true, subtree: true }); mqWatch();
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -4612,7 +4614,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   { const a = FSD.counts.assign, m = FSD.counts.msg; $('cntAssign').textContent = a || ''; $('cntAssign').hidden = !a; $('cntMsg').textContent = m || ''; $('cntMsg').hidden = !m; if ($('pipAssign')) $('pipAssign').hidden = !a; if ($('pipMsg')) $('pipMsg').hidden = !m; } centerInk();
   document.querySelectorAll('[data-av]').forEach(el => { el.textContent = PROFILE.name.charAt(0); el.classList.toggle('photo', !!PROFILE.photo); el.style.backgroundImage = PROFILE.photo ? `url("${PROFILE.photo}")` : ''; });
@@ -5171,7 +5173,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         pick('clock', 'clock', '') +
         pick('due', 'duestyle', ''))}
       ${grp('Speed',
-        tog('potato', 'Potato mode', '', potato) +
+        tog('potato', 'Potato mode', potato && window.__fsPotatoAuto ? 'Turned on by itself, because this device is on the slower side.' : '', potato) +
         row('motion', 'Reduce motion', potato ? 'On because Potato mode is on. Otherwise it follows your device\'s setting.' : 'Follows your device\'s setting. Potato mode turns off motion too.', `<span class="val">${rm || potato ? 'On' : 'Off'}</span>`) +
         tog('previews', 'File previews', '', SG.previews) +
         tog('officePdf', 'Office files as PDFs', '', SG.officePdf) +

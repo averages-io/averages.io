@@ -4149,6 +4149,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length && !(m.target.classList && (m.target.classList.contains('mq') || m.target.classList.contains('mq-in'))))) mqSoon(false); }).observe(document.body, { childList: true, subtree: true });
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -4178,7 +4180,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   { const a = FSD.counts.assign, m = FSD.counts.msg; $('cntAssign').textContent = a || ''; $('cntAssign').hidden = !a; $('cntMsg').textContent = m || ''; $('cntMsg').hidden = !m; if ($('pipAssign')) $('pipAssign').hidden = !a; if ($('pipMsg')) $('pipMsg').hidden = !m; } centerInk();
   document.querySelectorAll('[data-av]').forEach(el => { el.textContent = PROFILE.name.charAt(0); el.classList.toggle('photo', !!PROFILE.photo); el.style.backgroundImage = PROFILE.photo ? `url("${PROFILE.photo}")` : ''; });
@@ -5513,7 +5515,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     S.wait('messages').then(() => { if (MS.open !== 'new') msThread(); done(); });
   }
   $('refresh').addEventListener('click', () => syncRun(false));
-  window.addEventListener('fs:ready', () => syncRun(true), { once: true });
+  // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
+  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
 
   // the glow behind the header matches the blue speech balloon in the logo
   if (!EMOJI_SVG['💬']) EMOJI_SVG['💬'] = "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#BDDDF4\" d=\"M18 1C8.059 1 0 7.268 0 15c0 4.368 2.574 8.268 6.604 10.835C6.08 28.144 4.859 31.569 2 35c5.758-.96 9.439-3.761 11.716-6.416 1.376.262 2.805.416 4.284.416 9.941 0 18-6.268 18-14S27.941 1 18 1z\"/><circle cx=\"18\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"26\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"10\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/></svg>";

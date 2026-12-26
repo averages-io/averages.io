@@ -3577,6 +3577,8 @@
   new MutationObserver(() => { clearTimeout(mqWatch.t); mqWatch.t = setTimeout(mqWatch, 200); }).observe(document.body, { childList: true, subtree: true }); mqWatch();
   window.FS_INK = () => centerInk();   // the sidebar's counts are redrawn from averages-fs-data.js too
   function centerInk() {
+    // Potato mode: the plain number in its circle, with nothing measured or drawn
+    if (document.body.classList.contains('potato-mode')) { document.querySelectorAll('canvas.ink').forEach(cv => { const el = cv.parentElement; if (el.dataset.n) { el.textContent = el.dataset.n; el.style.backgroundColor = ''; } }); return; }
     const dpr = window.devicePixelRatio || 1;
     document.querySelectorAll('.nav .count, .grp em, .sv-ct').forEach(el => {
       const t = el.querySelector('canvas.ink') ? el.dataset.n : el.textContent.trim();
@@ -3606,7 +3608,7 @@
   const reInk = () => { inkMemo.clear(); centerInk(); }; // a font finished loading: measure again
   // a new accent color (or theme) repaints the count bubbles
   { let was = ''; const accNow = () => getComputedStyle(document.documentElement).getPropertyValue('--accent') + '|' + document.documentElement.getAttribute('data-theme');
-    new MutationObserver(() => { const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
+    new MutationObserver(() => { if (document.body.classList.contains('potato-mode')) return; const n = accNow(); if (n !== was) { was = n; centerInk(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme', 'class'] }); }
   if (document.fonts) { document.fonts.ready.then(reInk); document.fonts.addEventListener('loadingdone', reInk); }
   { const a = FSD.counts.assign, m = FSD.counts.msg; $('cntAssign').textContent = a || ''; $('cntAssign').hidden = !a; $('cntMsg').textContent = m || ''; $('cntMsg').hidden = !m; if ($('pipAssign')) $('pipAssign').hidden = !a; if ($('pipMsg')) $('pipMsg').hidden = !m; } centerInk();
   document.querySelectorAll('[data-av]').forEach(el => { el.textContent = PROFILE.name.charAt(0); el.classList.toggle('photo', !!PROFILE.photo); el.style.backgroundImage = PROFILE.photo ? `url("${PROFILE.photo}")` : ''; });
@@ -3953,7 +3955,7 @@
       <div class="gs-chart"><div class="gs-ch"><b>${GR.each ? 'Each class, day by day' : 'Your overall grade, day by day'}</b><button class="gs-each" id="gsEach" aria-pressed="${GR.each}">${ico('chart')}Each class</button></div>
         <div class="gs-box" id="gsBox">${chartSVG(enter)}<div class="gs-tip" id="gsTip" role="status"></div></div>
         <div class="gs-leg" id="gsLeg"${GR.each ? '' : ' hidden'}><span class="gs-ov"><i></i>Overall</span>${AVG_OF.map(c => `<button data-hl="${c.id}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`).join('')}</div></div>`;
-    chartFit(enter);
+    if (!(enter && document.body.classList.contains('potato-mode'))) chartFit(enter);   // Potato mode: the watcher below fits it once the page is laid out
   }
   // the chart draws at the width of its box, so lines stay crisp and the dots stay round
   function chartFit(enter) { const box = $('gsBox'); if (!box) return; const w = Math.round(box.clientWidth); if (w > 0 && Math.abs(w - CH.w) > 1) { CH.w = w; box.querySelector('svg').outerHTML = chartSVG(enter); } }
@@ -4239,7 +4241,8 @@
     });
   }
   $('refresh').addEventListener('click', () => syncRun(false));
-  window.addEventListener('fs:ready', () => syncRun(true), { once: true });
+  // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
+  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
   // "What-if grades" picked on a page without the popup: it opens here (once: a reload doesn't open it again)
   if (FSX.q.get('whatif')) {
     try { const u = new URL(location.href); u.searchParams.delete('whatif'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {}
@@ -4280,7 +4283,7 @@
   addEventListener('resize', gxClose); $('scroller').addEventListener('scroll', gxClose, { passive: true });
   $('grSumPanel').hidden = !GR.sum;
 
-  grMeta(); if (GR.sum) grSum(true); grList(false); grRecent(); grMoves(); ntInit(); sortPill(false);
+  grMeta(); if (GR.sum) grSum(true); grList(false); grRecent(); grMoves(); ntInit(); document.body.classList.contains('potato-mode') ? requestAnimationFrame(() => sortPill(false)) : sortPill(false);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => sortPill(false));
   addEventListener('resize', () => sortPill(false));
 /* ===== Life layer script: New stickers land at their own angle, in one of a few set spots on their item =====
