@@ -24,8 +24,7 @@
   function store(g) {
     var o = opts(); o.gpa = g;
     try { localStorage.setItem('averages_settings_options', JSON.stringify(o)); } catch (e) { /* storage off */ }
-    // Windowed pages push synced settings on their own; Fullscreen pages through FSX
-    try { if (window.FSX && window.FSX.syncPush) window.FSX.syncPush(); else window.dispatchEvent(new StorageEvent('storage', { key: 'averages_settings_options' })); } catch (e) { /* fine */ }
+    try { if (window.FSX && window.FSX.syncPush) window.FSX.syncPush(); } catch (e) { /* fine */ }
     window.dispatchEvent(new CustomEvent('averages:gpa'));
   }
   function compute(classes) {

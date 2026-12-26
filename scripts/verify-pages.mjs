@@ -1,16 +1,10 @@
 /**
- * Verifies every generated page.
+ * Checks setup, the one page made from pages-src/ (scripts/port-pages.mjs), and that the sign-in page was built.
  *
  * Run: node scripts/verify-pages.mjs
  *
- * `next build` type-checks the TSX around each page, but it does NOT parse the
- * legacy JavaScript inside them — that's just a string literal as far as the
- * bundler is concerned, and a transform that produced broken JS would sail
- * through the build and only explode in the browser at runtime.
- *
- * So this pulls the embedded script back out of each generated page, parses it,
- * and asserts the wiring landed. It's the check that makes the port script
- * safe to re-run.
+ * `next build` doesn't read the JavaScript inside setup: to it, that's one long string. So this takes it back out,
+ * parses it, and checks that the picture check was wired in.
  */
 
 import fs from "node:fs";
@@ -53,7 +47,7 @@ const pageFiles = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full);
-    else if (entry.name === "page.tsx" || entry.name === "not-found.tsx") {
+    else if (entry.name === "page.tsx") {
       // hand-written: sign out, the scan page, and "/" (which only moves to the sign-in page)
       if (["signout", "scan", ""].some((r) => path.relative(APP_DIR, full) === path.join(r, "page.tsx"))) continue;
       pageFiles.push(full);
@@ -66,7 +60,6 @@ console.log(`\nVerifying ${pageFiles.length} generated pages\n`);
 
 const wiring = {
   nsfw: [],
-  liveData: [],
 };
 
 for (const file of pageFiles) {
@@ -116,15 +109,13 @@ for (const file of pageFiles) {
     continue;
   }
 
-  // The Windowed-only pages are under /wn/ (the top-level addresses are Fullscreen's, which has none of these)
-  const oldWindowed = [...(script + body).matchAll(/["'`(]\/(course-home|course-materials|gradebook|assignment)(?=[?#"'`)])/g)].map((m) => m[1]);
-  if (oldWindowed.length) {
-    fail(`${rel}: links to /${[...new Set(oldWindowed)].join(", /")} (those are under /wn/ now)`);
+  // The look that was removed (2026-12): nothing may still lead there
+  if (/["'`(]\/wn\/|windowType|__AVERAGES__\b/.test(script + body)) {
+    fail(`${rel}: still has something of the Windowed look`);
     continue;
   }
 
   if (script.includes("__averagesScanImage")) wiring.nsfw.push(rel);
-  if (script.includes("window.__AVERAGES__")) wiring.liveData.push(rel);
 
   // Placeholders that are supposed to be gone. If any survives, a transform
   // silently no-opped and a feature is quietly missing.
@@ -166,11 +157,9 @@ function expect(label, actual, expected) {
   }
 }
 
-// Uploads only exist on these two pages, so screening belongs on exactly these
-// two — no more (dead weight) and no fewer (an unscreened upload path).
-expect("NSFW screening", wiring.nsfw, ["onboard/page.tsx", "wn/settings/page.tsx"]);
+expect("NSFW screening", wiring.nsfw, ["onboard/page.tsx"]);
 
-// Sign-in is the Fullscreen page alone now (fs-src/signin.html, built by build-fs.mjs): no generated page signs in.
+// Sign-in is a page of its own (fs-src/signin.html, built by build-fs.mjs): no generated page signs in.
 {
   const generated = pageFiles.filter((f) => fs.readFileSync(f, "utf8").includes("__averagesSignIn")).map((f) => path.relative(APP_DIR, f));
   expect("No old sign-in left in the generated pages", generated, []);
@@ -179,51 +168,17 @@ expect("NSFW screening", wiring.nsfw, ["onboard/page.tsx", "wn/settings/page.tsx
   else fail("public/signin.html is missing: run scripts/build-fs.mjs (part of npm run port)");
 }
 
-// Every page that renders student data should accept live data.
-// Onboarding, settings and 404 have none to render.
-expect("Live-data hooks", wiring.liveData, [
-  "wn/assignment/page.tsx",
-  "wn/assignments/page.tsx",
-  "wn/calendar/page.tsx",
-  "wn/contacts/page.tsx",
-  "wn/course-home/page.tsx",
-  "wn/course-materials/page.tsx",
-  "wn/courses/page.tsx",
-  "wn/files/page.tsx",
-  "wn/gradebook/page.tsx",
-  "wn/grades/page.tsx",
-  "wn/home/page.tsx",
-  "wn/messages/page.tsx",
-]);
-
-// ── Skeleton selectors ───────────────────────────────────────────────────
-// PageSkeleton.tsx injects shimmer rows into each page's real data containers
-// using that page's own ids and classes. That is what makes the placeholders
-// land in the right place — and it means a renamed container silently turns
-// the loading state into nothing. Fail the build instead, the same way
-// port-pages.mjs's assertReplaced does for the other transforms.
+// The built pages (scripts/build-fs.mjs): none may still send anyone to the look that was removed
 {
-  const skelSrc = fs.readFileSync(
-    path.join(APP_DIR, "components/PageSkeleton.tsx"), "utf8");
-  const specBody = skelSrc.slice(skelSrc.indexOf("const SPECS"));
-  const pages = [...specBody.matchAll(/^  "?([a-z-]+)"?:\s*\[/gm)];
-  let missing = [];
-  pages.forEach((m, idx) => {
-    const page = m[1];
-    const end = idx + 1 < pages.length ? pages[idx + 1].index : specBody.length;
-    const block = specBody.slice(m.index, end);
-    const srcPath = path.resolve(APP_DIR, `../pages-src/${page}.html`);
-    if (!fs.existsSync(srcPath)) { missing.push(`${page}: no such page`); return; }
-    const html = fs.readFileSync(srcPath, "utf8");
-    for (const sm of block.matchAll(/sel:\s*"#([A-Za-z0-9_-]+)"/g)) {
-      if (!html.includes(`id="${sm[1]}"`)) missing.push(`${page}: #${sm[1]}`);
-    }
-  });
-  if (missing.length) {
-    fail(`Skeleton selectors: container(s) no longer in the page — ${missing.join(", ")}`);
-  } else {
-    pass(`Skeleton selectors: ${pages.length} pages wired`);
+  const pub = path.resolve(APP_DIR, "../public"), left = [];
+  for (const f of ["home", "courses", "course-hub", "grades", "assignments", "calendar", "files", "messages", "contacts", "settings", "not-found", "signin"]) {
+    const full = path.join(pub, `${f}.html`);
+    if (!fs.existsSync(full)) { left.push(`${f}.html is missing`); continue; }
+    if (/["'`(]\/wn\/|goWindowed/.test(fs.readFileSync(full, "utf8"))) left.push(`${f}.html`);
   }
+  for (const f of fs.readdirSync(path.join(pub, "js"))) if (/["'`(]\/wn\/|goWindowed/.test(fs.readFileSync(path.join(pub, "js", f), "utf8"))) left.push(`js/${f}`);
+  if (left.length) fail(`Still leads to the Windowed look: ${left.join(", ")}`);
+  else pass("Nothing leads to the Windowed look");
 }
 
 console.log(`\n${checks} checks passed, ${failures} failed\n`);

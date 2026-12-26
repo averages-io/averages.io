@@ -237,7 +237,7 @@ self.addEventListener('fetch', (event) => {
     fetch(req).catch(async (err) => {
       if (!(await lookForAppSaves())) throw err;
       const cache = await caches.open(APP_CACHE);
-      // a Windowed page's background data for the next page (?_rsc=) is never a saved page's HTML
+      // Next.js's background data for a page (?_rsc=) is never a saved page's HTML
       const hit = (await cache.match(req)) || (url.searchParams.has('_rsc') ? null : await cache.match(req, { ignoreSearch: true }));
       if (hit) return hit;
       throw err;

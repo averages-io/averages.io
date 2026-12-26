@@ -1,4 +1,4 @@
-// The Fullscreen pages' link to the real app.
+// The app's pages: the student's own choices, the theme, and moving between pages.
 (function () {
   'use strict';
   var API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
@@ -17,60 +17,35 @@
     try { var sp = new URLSearchParams(window.location.search); sp.delete('signin'); var rest = sp.toString(); window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '')); } catch (e) { /* the address stays */ }
   }
 
-  // ---------- back to Windowed ----------
-  var WINDOWED = { home: '/wn/home', courses: '/wn/courses', grades: '/wn/grades', assignments: '/wn/assignments', files: '/wn/files', calendar: '/wn/calendar', messages: '/wn/messages', contacts: '/wn/contacts', settings: '/wn/settings' };
-  var HUB = { '#materials': '/wn/course-materials', '#grades': '/wn/gradebook', '#assignments': '/wn/assignment' };
-  function windowedPath() {
-    var q = window.location.search;
-    if (page === '404') return FROM && FROM.charAt(0) === '/' ? FROM : '/wn/home';
-    if (page === 'course-hub') { var h = (window.location.hash.match(/^#[a-z]+/) || [''])[0]; return (HUB[h] || '/wn/course-home') + q; }
-    return (WINDOWED[page] || '/wn/home') + q;
-  }
+  // Not set up on this browser yet: setup first (it brings back the account's settings when there are some, and sends
+  // anyone who isn't signed in to the sign-in page)
+  if (page !== '404') { var setUp = true; try { setUp = LS.getItem('averages_onboarded') === '1'; } catch (e) { /* storage off: it could never be saved */ } if (!setUp) { window.location.replace('/onboard'); return; } }
+
   // Where app.averages.io opens next time (the app worker reads it at "/"): kept up to date on every page.
   function avStart() {
     try {
       var o = JSON.parse(localStorage.getItem("averages_settings_options") || "{}") || {};
       var pages = ["courses", "calendar", "grades", "messages", "assignments", "files", "contacts"];
       var to = pages.indexOf(o.openTo) >= 0 ? o.openTo : "home";
-      var fs = o.windowType === "fullscreen" && sessionStorage.getItem("averages_fs_off") !== "1";
-      var c = JSON.parse(sessionStorage.getItem("averages_features") || "null");
-      if (c && c.features && c.features.fullscreen === false) fs = false;
-      return (fs ? "/" : "/wn/") + to;
+      return "/" + to;
     } catch (e) { return "/home"; }
   }
   function saveStart(path) {
     try { document.cookie = "averages_start=" + (path || avStart()) + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) { /* cookies off */ }
   }
   saveStart();
-  // Open to or the look can change while a page is open (Settings, or synced from another device): Settings saves it
+  // Open to can change while a page is open (Settings, or synced from another device): Settings saves it
   // right away (AvStart.save), and every page saves it again when it's left or hidden, so averages.app and a new tab follow it
   window.AvStart = { save: function () { saveStart(); } };
   window.addEventListener('pagehide', function () { saveStart(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveStart(); });
-  function goWindowed(save) {
-    if (save) {
-      var o = json('averages_settings_options') || {};
-      o.windowType = 'windowed';
-      put('averages_settings_options', JSON.stringify(o));
-    }
-    var to = (json('averages_settings_options') || {}).openTo;
-    saveStart('/wn/' + (/^(courses|calendar|grades|messages|assignments|files|contacts)$/.test(to || '') ? to : 'home'));
-    window.location.replace(page === 'settings' && save ? '/wn/settings?section=general' : windowedPath());
-  }
   var opts = json('averages_settings_options') || {};
   window.addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
-    var o = json('averages_settings_options') || {};
-    if (o.windowType !== 'fullscreen') { goWindowed(false); return; }
     if (window.__averagesSplash && window.__averagesSplash.hide) window.__averagesSplash.hide();
   });
-  // Windowed picked, or Fullscreen turned off (for this tab, or by the fullscreen switch): the Windowed page instead
-  var fsOff = false;
-  try { var fc = JSON.parse(sessionStorage.getItem('averages_features') || 'null'); fsOff = sessionStorage.getItem('averages_fs_off') === '1' || !!(fc && fc.features && fc.features.fullscreen === false); } catch (e) { /* storage off */ }
-  if (opts.windowType !== 'fullscreen' || fsOff) { goWindowed(false); return; }
-
-  // Settings > Account > Open to: the first page of a new visit (a new tab or window) is the one picked, not Home,
-  // like Windowed's (app/lib/fs-boot.ts). The app's "/" already goes there; this covers an address saved before a change.
+  // Settings > Account > Open to: the first page of a new visit (a new tab or window) is the one picked, not Home.
+  // The app's "/" already goes there; this covers an address saved before a change.
   var opened = (function () {
     try {
       if (sessionStorage.getItem('averages_opened') === '1') return false;
@@ -105,7 +80,7 @@
     for (var k in ACCENTS) if (ACCENTS[k][0] === a) return k;
     return a ? 'custom' : 'punch';
   }
-  // A color that isn't one of Fullscreen's seven (one picked from a background in Windowed) is used as it is,
+  // A color that isn't one of the seven (saved before there were only seven) is used as it is,
   // darkened just enough for white text on it (AA), with a hover a step darker.
   function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return '#' + [r, g, b].map(function (v) { return Math.round(v * f).toString(16).padStart(2, '0'); }).join(''); }
   function lumOf(hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (t, v, i) { return t + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
@@ -116,7 +91,7 @@
     root.style.setProperty('--accent', c[0]);
     root.style.setProperty('--accent-hover', c[1]);
   }
-  // One of Fullscreen's seven colors, or its default red: a Windowed color (from a background, say) showed on some
+  // One of the seven colors, or the default red: another one (saved before there were only seven) showed on some
   // pages and not others. Saved, so every page agrees.
   if (accentKey() === 'custom') {
     var apx = json('averages_appearance') || {};
@@ -201,7 +176,7 @@
     var t = String(text || '');
     if (!/^In the app\b/i.test(t)) return false;
     if (/every page switches to dark colors|pages follow your device/i.test(t)) return true;   // done by applyTheme
-    if (/classic windowed look/i.test(t)) { goWindowed(true); return true; }
+
     if (/signs you out/i.test(t)) { window.location.href = '/signout'; return true; }
     if (/takes you back to the page you were on/i.test(t)) { if (window.history.length > 1) window.history.back(); else go('home'); return true; }
     if (/Help Center/i.test(t)) { openTab('https://averages.io/support'); return true; }
@@ -220,8 +195,7 @@
     return false;
   };
 
-  // ---------- the switch and the sign-in ----------
-  function off() { try { sessionStorage.setItem('averages_fs_off', '1'); } catch (e) { /* storage off */ } goWindowed(false); }
+  // ---------- the switches ----------
   var fchk = 0; try { fchk = +sessionStorage.getItem('averages_fs_featchk') || 0; } catch (e) {}
   if (!(Date.now() - fchk < 300000 && Date.now() >= fchk)) fetch(API + '/config/features', { credentials: 'include', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
@@ -232,13 +206,12 @@
         try { sessionStorage.setItem('averages_fs_maint', msg); } catch (e) {}
         maintBanner(msg);
       }
-      if (j && j.features && j.features.fullscreen === false) off();
     })
     .catch(function () { /* API unreachable: stay */ });
 
   // ---------- the maintenance banner: along the bottom of every page while the
   // maintenance-banner switch is on (forced), or while the API's 15-minute check finds something down (automatic), with the API's message and a link to api.averages.io/status. × hides it for this
-  // tab (until the message changes); the same choice as Windowed's banner (averages_banner_x:<message>).
+  // tab (until the message changes); the same choice as setup's banner (averages_banner_x:<message>).
   function maintBanner(msg) {
     var run = function () {
       if (msg !== maintWant) return;   // a newer answer came in while this one waited for the page

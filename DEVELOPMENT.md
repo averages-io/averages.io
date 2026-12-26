@@ -8,26 +8,28 @@ the school platform. This app never sees a platform secret.
 
 ## How this repo is put together
 
-The 14 Windowed app screens live in **`pages-src/*.html`** as self-contained HTML/CSS/JS
-documents, the same format they've always been in, and still the source of
-truth. `scripts/port-pages.mjs` turns each one into a Next.js route at build
-time.
+The app's pages live in **`fs-src/*.html`** as self-contained HTML/CSS/JS documents.
+`scripts/build-fs.mjs` builds each one into `public/`, and `worker/index.js` serves them.
 
 ```
-pages-src/onboarding.html ->  /onboard     (app/onboard/page.tsx)
-pages-src/home.html       ->  /wn/home     (app/wn/home/page.tsx)
+fs-src/home.html          ->  /home  (also / when signed in)
+fs-src/grades.html        ->  /grades
 ...
-pages-src/404.html        ->  app/not-found.tsx
+fs-src/signin.html        ->  /  (signed out)
+pages-src/onboarding.html ->  /onboard  (app/onboard/page.tsx)
 ```
 
-**Edit the HTML, not the generated TSX.** Everything under `app/*/page.tsx` is a
-build artifact and is gitignored: it is regenerated on every build, so any edit there
-is lost.
+Setup is the one page that still goes through Next.js: `scripts/port-pages.mjs` turns
+`pages-src/onboarding.html` into `app/onboard/page.tsx` at build time.
 
-The sign-in page is the Fullscreen one, `fs-src/signin.html`. `scripts/build-fs.mjs`
-builds it to `public/signin.html`, and `worker/index.js` serves it at `/` (the
-address stays `/`). Signed in, `/` shows Fullscreen's Home instead (`public/home.html`). `app/page.tsx` is hand-written and only sends `/` there when the
-worker isn't running (`next dev`). API keys: `/?keys`.
+**Edit the HTML, not what the scripts build.** `public/*.html` and `app/onboard/page.tsx` are
+regenerated on every build, so any edit there is lost.
+
+`app/page.tsx` and `app/not-found.tsx` are hand-written: the first only sends `/` on when the
+worker isn't running (`next dev`), the second opens the app's own 404 page. API keys: `/?keys`.
+
+Until December 2026 the app had a second, lighter look called Windowed, at `/wn/<page>`. Its
+addresses still work: `build-fs.mjs` writes a small page for each that opens the same page here.
 
 ### Why not rewrite the pages as React components?
 
@@ -42,9 +44,9 @@ happens around it.
 
 ```bash
 npm install
-npm run dev      # port the pages, then next dev
+npm run dev      # build the pages, then next dev
 npm run build    # port + verify + next build   (this is what Cloudflare runs)
-npm run port     # regenerate routes from pages-src/
+npm run port     # build the pages from fs-src/ and pages-src/
 npm run verify   # parse every generated page and assert the wiring is intact
 npm run lint     # report-only checks of public/js, scripts and worker (Biome)
 ```
@@ -84,22 +86,12 @@ forge, and no paint of a protected page for a signed-out visitor.
 
 ### How live data reaches the pages
 
-Each page keeps its sample data as a literal, and the port script rewrites the
-declaration to prefer live data when it exists:
-
-```js
-const COURSES = (window.__AVERAGES__ && window.__AVERAGES__.data.COURSES) || [ ...sample... ];
-```
-
-`LegacyPage` fetches `/data/bundle` from the API and populates
-`window.__AVERAGES__` **before** injecting the page script, so the page reads
-real data on its first synchronous pass. Anything the backend doesn't supply
-falls through to the sample literal, which is why mock mode and partially-mapped
-feeds both keep working.
+`public/js/averages-fs-data.js` asks the API who this is (`/auth/me`), loads `/data/bundle`, and turns it into
+`window.FSD`, which every page draws from. `fs:ready` fires once it's there.
 
 ## Image screening (NSFW)
 
-Profile photos and wallpapers are screened in the browser with
+Profile photos are screened in the browser with
 [NSFWJS](https://github.com/infinitered/nsfwjs) before they're accepted.
 
 The model is **self-hosted** from `public/models/mobilenet_v2/` rather than

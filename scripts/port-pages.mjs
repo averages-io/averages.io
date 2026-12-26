@@ -1,21 +1,12 @@
 /**
- * Build step: turns Averages.io's self-contained HTML mockup pages into Next.js
- * routes, and wires them to real data, real image screening and real auth.
+ * Build step: turns setup (pages-src/onboarding.html, a self-contained HTML page) into the Next.js route /onboard, and
+ * wires in the real picture check and the way out. Also writes this build's id and our scripts' versioned addresses.
+ * The rest of the app is built by scripts/build-fs.mjs.
  *
  * Run with:  node scripts/port-pages.mjs
  *
- * SOURCE OF TRUTH IS pages-src/*.html — the same self-contained pages that have
- * always been the design artifact. This script never edits them; it reads them
- * and generates app/**\/page.tsx, which are build artifacts and NOT committed
- * (see .gitignore).
- *
- * That means the workflow stays what it has always been: edit the HTML, push,
- * and the deploy regenerates the routes around it. It also means the generated
- * TSX never shows up as 2MB of noise in a diff.
- *
- * IMPORTANT: every transform below asserts that it actually matched. If a
- * source page changes shape, the build fails loudly instead of silently
- * shipping an app whose NSFW filter or live-data wiring quietly did nothing.
+ * Edit the HTML, not app/onboard/page.tsx, which is generated. Every transform below checks that it matched: if the
+ * page changes shape, the build fails instead of shipping setup with a picture check that quietly does nothing.
  */
 
 import { execFileSync } from "node:child_process";
@@ -27,6 +18,12 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.resolve(HERE, "../pages-src");
 const APP_DIR = path.resolve(HERE, "../app");
+
+// What only Windowed used (removed 2026-12). A copy of the repo that still has these would fail the type check, so the
+// build drops them.
+const GONE = ["app/wn", "app/components/LegacyPage.tsx", "app/components/PageSkeleton.tsx", "app/lib/extras.ts", "app/lib/fs-boot.ts",
+  "public/wbg", ...["bell", "drive-open", "file-icons", "help"].map((f) => `public/js/averages-${f}.js`)];
+for (const f of GONE) fs.rmSync(path.resolve(HERE, "..", f), { recursive: true, force: true });
 
 const JS_DIR = path.resolve(HERE, "../public/js");
 const JS_VERSIONED = Object.fromEntries(
@@ -68,67 +65,14 @@ function versionJsRefs(script, file) {
   });
 }
 
-/** filename (no .html) -> route path ("" = root) */
-const ROUTES = {
-  onboarding: "onboard",
-  // The Windowed look lives under /wn/; the top-level addresses are Fullscreen's (scripts/build-fs.mjs)
-  home: "wn/home",
-  courses: "wn/courses",
-  "course-home": "wn/course-home",
-  "course-materials": "wn/course-materials",
-  gradebook: "wn/gradebook",
-  grades: "wn/grades",
-  assignments: "wn/assignments",
-  assignment: "wn/assignment",
-  calendar: "wn/calendar",
-  messages: "wn/messages",
-  contacts: "wn/contacts",
-  files: "wn/files",
-  settings: "wn/settings",
-};
+/** filename (no .html) -> route path */
+const ROUTES = { onboarding: "onboard" };
 
-// Where these pages were generated before they moved to /wn/: an old copy left there (a computer that built before)
-// would make Next.js put a Windowed page over Fullscreen's at the same address, so it goes
-for (const [name, route] of Object.entries(ROUTES)) {
-  if (!route.startsWith("wn/")) continue;
-  const old = path.join(APP_DIR, name);
-  if (!fs.existsSync(path.join(old, "page.tsx"))) continue;
-  const left = fs.readdirSync(old).filter((f) => f !== "page.tsx" && f !== "page.css");
-  if (left.length) continue;   // something hand-written there: left alone
-  fs.rmSync(old, { recursive: true, force: true });
-}
+// A computer that built before still has the generated pages of the look that was removed (2026-12): they'd be built too
+for (const old of ["wn", "not-found.css"]) fs.rmSync(path.join(APP_DIR, old), { recursive: true, force: true });
 
-/**
- * Old page names that other pages still link to, and where they go now. The sign-in page
- * isn't a Next.js page any more: "/" is fs-src/signin.html (scripts/build-fs.mjs, served
- * there by worker/index.js), so "login.html" links just go to "/".
- */
-const LINK_ONLY = { login: "" };
-
-/**
- * Sample-data constants that live data can override.
- *
- * Hooking a name here is harmless even when the backend doesn't supply it yet —
- * the generated code falls back to the page's own literal — so the list is
- * intentionally broader than what /data/bundle currently returns.
- */
-const OVERRIDABLE = [
-  "COURSES",
-  "HISTORY",
-  "OVERDUE",
-  "UPCOMING",
-  "TODAY",
-  "MESSAGES",
-  "GRADEBOOK",
-  "SUBMITTED",
-  "CONVERSATIONS",
-  "TEACHERS",
-  "CONTACTS",
-  "EVENTS",
-];
-
-/** A page's own name for a bundle field: home.html's sample classes are RAW_COURSES. */
-const OVERRIDABLE_ALIASES = { RAW_COURSES: "COURSES" };
+/** Page names setup links to, and where they are. */
+const LINKS = { onboarding: "/onboard", home: "/home", settings: "/settings", login: "/" };
 
 class TransformError extends Error {}
 
@@ -195,7 +139,7 @@ function extract(srcPath) {
     title: title ? title[1].trim() : path.basename(srcPath),
     style: styles.join("\n\n"),
     // Strip the raw <script> text out of the markup — it's extracted
-    // separately and re-injected as a real executable script by LegacyPage.
+    // separately and re-injected as a real executable script by SetupPage.
     // Leaving it inline would put an inert duplicate of the whole (sometimes
     // 300KB) script into the DOM as text.
     body: body.replace(/<script(?![^>]*src=)[^>]*>[\s\S]*?<\/script>/gi, ""),
@@ -203,24 +147,18 @@ function extract(srcPath) {
   };
 }
 
-/** `courses.html?course=x` -> `/courses?course=x`, everywhere. */
+/** `home.html?x` -> `/home?x`, everywhere. */
 function rewriteLinks(text) {
   let out = text;
-  for (const [name, route] of [...Object.entries(ROUTES), ...Object.entries(LINK_ONLY)]) {
-    const target = route === "" ? "/" : `/${route}`;
-    out = out.replace(new RegExp(`(?<![\\w-])${name}\\.html`, "g"), target);
-  }
+  for (const [name, target] of Object.entries(LINKS)) out = out.replace(new RegExp(`(?<![\\w-])${name}\\.html`, "g"), target);
   return out;
 }
 
 /**
  * Replaces the upload gate's placeholder scan with the real NSFW check.
  *
- * onboarding.html and settings.html already ship the entire gate UI — consent
- * pane, scanning pane, error pane — with the scan itself stubbed as a fixed
- * delay marked `// mock scan delay`. Both files run uploads through one shared
- * `wireUploadInput`, so this single replacement covers profile photos AND
- * wallpapers in both places.
+ * onboarding.html has the whole gate (consent, scanning and error panes) with the
+ * scan itself stubbed as a fixed delay marked `// mock scan delay`.
  */
 function wireNsfwScan(script, file) {
   const MOCK_SCAN =
@@ -248,49 +186,6 @@ function wireNsfwScan(script, file) {
 
   return assertReplaced(script, script.replace(MOCK_SCAN, REAL_SCAN), "nsfw-scan", file);
 }
-
-/**
- * Lets live Schoology data replace a page's built-in sample data.
- *
- * `const COURSES = [...]` becomes
- * `const COURSES = (window.__AVERAGES__?.data?.COURSES) || [...]`
- *
- * The literal stays as the fallback, so mock mode and any not-yet-adapted feed
- * keep working untouched. LegacyPage guarantees `__AVERAGES__` is populated
- * before this script runs.
- */
-function wireDataOverrides(script, file) {
-  let out = script;
-  let hits = 0;
-  for (const name of OVERRIDABLE) {
-    const pattern = new RegExp(`(^\\s*)const ${name} = ([\\[{])`, "m");
-    if (pattern.test(out)) {
-      out = out.replace(
-        pattern,
-        `$1const ${name} = (window.__AVERAGES__ && window.__AVERAGES__.data && window.__AVERAGES__.data.${name}) || $2`
-      );
-      hits++;
-    }
-  }
-  for (const [local, key] of Object.entries(OVERRIDABLE_ALIASES)) {
-    const pattern = new RegExp(`(^\\s*)const ${local} = ([\\[{])`, "m");
-    if (pattern.test(out)) {
-      out = out.replace(
-        pattern,
-        `$1const ${local} = (window.__AVERAGES__ && window.__AVERAGES__.data && window.__AVERAGES__.data.${key}) || $2`
-      );
-      hits++;
-    }
-  }
-  if (hits === 0) {
-    throw new TransformError(
-      `Transform "data-overrides" found none of [${OVERRIDABLE.join(", ")}] in ${file}.`
-    );
-  }
-  return out;
-}
-
-const NO_DATA_PAGES = new Set(["onboarding", "settings", "files"]);
 
 /**
  * Makes onboarding actually finish.
@@ -338,13 +233,6 @@ function wireOnboardingComplete(script, file) {
   );
 }
 
-/** The only two pages with a file input, and so the only two that need the model. */
-const UPLOAD_PAGES = new Set(["onboarding", "settings"]);
-
-const EXTERNAL_SCRIPTS = {
-  "course-materials": ["/vendor/jszip-3.10.1/jszip.min.js"],
-};
-
 /** A page's stylesheet, as written next to its page.tsx. Generated, like the page: edit pages-src/ instead. */
 function cssFile(name, style) {
   return `/* Generated by scripts/port-pages.mjs from pages-src/${name}.html on every build. Edit that file, not this one. */\n${style.trim()}\n`;
@@ -352,41 +240,18 @@ function cssFile(name, style) {
 
 function generatePage(name, route, data) {
   const outDir = route === "" ? APP_DIR : path.join(APP_DIR, route);
-  // Relative to the page's own folder, so nested routes ("schools/apply") work too.
-  let importPath = path.relative(outDir, path.join(APP_DIR, "components/LegacyPage")).split(path.sep).join("/");
-  if (!importPath.startsWith(".")) importPath = "./" + importPath;
-
   fs.mkdirSync(outDir, { recursive: true });
 
-  const homeOnboard = name === "home"
-    ? `
-const ONBOARD_JS = "try{if(localStorage.getItem('averages_onboarded')!=='1')location.replace('/onboard');}catch(e){}";
-`
-    : "";
-  const homeOnboardTag = name === "home"
-    ? `
-      <script dangerouslySetInnerHTML={{ __html: ONBOARD_JS }} />`
-    : "";
-
   const content = `"use client";
-import LegacyPage from "${importPath}";
+import SetupPage from "../components/SetupPage";
 import "./page.css";
 
 const TITLE = ${JSON.stringify(data.title)};
 const BODY_HTML = ${JSON.stringify(data.body)};
 const SCRIPT_JS = ${JSON.stringify(data.script)};
-${homeOnboard}
+
 export default function Page() {
-  return (${name === "home" ? "\n    <>" + homeOnboardTag : ""}
-    <LegacyPage
-      title={TITLE}
-      bodyHtml={BODY_HTML}
-      scriptJs={SCRIPT_JS}
-      hasUploads={${UPLOAD_PAGES.has(name)}}
-      externalScripts={${JSON.stringify(EXTERNAL_SCRIPTS[name] || [])}}
-      pageId={${JSON.stringify(name)}}
-    />${name === "home" ? "\n    </>" : ""}
-  );
+  return <SetupPage title={TITLE} bodyHtml={BODY_HTML} scriptJs={SCRIPT_JS} />;
 }
 `;
 
@@ -415,15 +280,8 @@ for (const [name, route] of Object.entries(ROUTES)) {
     data.body = rewriteLinks(data.body);
     let script = versionJsRefs(rewriteLinks(data.script), `${name}.html`);
 
-    if (name === "onboarding" || name === "settings") {
-      script = wireNsfwScan(script, `${name}.html`);
-    }
-    if (name === "onboarding") {
-      script = wireOnboardingComplete(script, "onboarding.html");
-    }
-    if (!NO_DATA_PAGES.has(name)) {
-      script = wireDataOverrides(script, `${name}.html`);
-    }
+    script = wireNsfwScan(script, `${name}.html`);
+    script = wireOnboardingComplete(script, `${name}.html`);
 
     data.script = script;
     const size = generatePage(name, route, data);
@@ -434,46 +292,13 @@ for (const [name, route] of Object.entries(ROUTES)) {
   }
 }
 
-// 404 has no route segment — Next.js renders app/not-found.tsx for unmatched paths.
-try {
-  const data = extract(path.join(SRC_DIR, "404.html"));
-  data.style = rewriteLinks(data.style);
-  data.body = rewriteLinks(data.body);
-  data.script = rewriteLinks(data.script);
-  const content = `"use client";
-import LegacyPage from "./components/LegacyPage";
-import "./not-found.css";
-
-const TITLE = ${JSON.stringify(data.title)};
-const BODY_HTML = ${JSON.stringify(data.body)};
-const SCRIPT_JS = ${JSON.stringify(data.script)};
-
-export default function NotFound() {
-  return (
-    <LegacyPage
-      title={TITLE}
-      bodyHtml={BODY_HTML}
-      scriptJs={SCRIPT_JS}
-      requiresAuth={false}
-    />
-  );
-}
-`;
-  fs.writeFileSync(path.join(APP_DIR, "not-found.css"), cssFile("404", data.style));
-  fs.writeFileSync(path.join(APP_DIR, "not-found.tsx"), content);
-  console.log(`  ok  ${"(404)".padEnd(20)} ${String(content.length).padStart(8)} chars`);
-} catch (error) {
-  console.error(`  FAIL 404.html — ${error.message}`);
-  failures++;
-}
-
 if (failures > 0) {
   console.error(`\n${failures} page(s) failed to port.`);
   process.exit(1);
 }
 // This build's id, for "Finish updating" (public/js/averages-install.js): made from everything a page is built
 // from, so it only changes when the app does. Pages carry it (window.AVG_BUILD: the layout here, build-fs for
-// Fullscreen) and public/version.json says which one is live.
+// the rest) and public/version.json says which one is live.
 {
   const h = crypto.createHash("sha256");
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).forEach((d) => {

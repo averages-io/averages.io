@@ -25,7 +25,7 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
 </script>
 <title>Averages.io — Sign in</title>
 <style>
-  /* Sign In Mock (same tokens as the app; no top bar or sidebar). Averages look, light only. Layout: top bar + hover-open icon rail around one rounded content sheet (the Windowed card, stretched to fill). */
+  /* Sign In Mock (same tokens as the app; no top bar or sidebar). Averages look, light only. Layout: top bar + hover-open icon rail around one rounded content sheet. */
   :root {
     color-scheme: light;
     --frame: #e4e4e9;      /* top bar + sidebar */
@@ -4347,15 +4347,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   });
   [$('siKey'), $('siSecret')].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('siConnect').disabled) $('siConnect').click(); }));
 
-  // Where to go once signed in: straight to Fullscreen when that's the look picked (and to the Open to page), not via /home
+  // Where to go once signed in: the Open to page
   function startPath() {
     try {
       const o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {};
       const to = ['courses', 'calendar', 'grades', 'messages', 'assignments', 'files', 'contacts'].includes(o.openTo) ? o.openTo : 'home';
-      const c = JSON.parse(sessionStorage.getItem('averages_features') || 'null');
-      const fs = o.windowType === 'fullscreen' && sessionStorage.getItem('averages_fs_off') !== '1' && !(c && c.features && c.features.fullscreen === false);
       if (to !== 'home') sessionStorage.setItem('averages_opened', '1');
-      return (fs ? '/' : '/wn/') + to;
+      return '/' + to;
     } catch (e) { return '/home'; }
   }
   // ---------- already signed in? straight on ----------

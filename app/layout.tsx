@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import "./lib/averages-loading.css";
-import "./lib/averages-help.css";
 import "./lib/averages-avatar.css";
-import "./lib/averages-themes.css";
 import { APP_BUILD, APP_MANIFEST, JS } from "./lib/js-version";
-import { FS_BOOT_JS } from "./lib/fs-boot";
 import { STORAGE_RENAME_JS } from "./lib/theme-boot";
 
 const TYPEKIT_CSS = "https://use.typekit.net/gsk6off.css";
@@ -47,11 +43,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * Deliberately minimal: every route under app/ is a ported legacy page
- * (see components/LegacyPage.tsx) that already brings its own full-page
- * CSS reset and layout. This shell exists only because Next.js requires
- * exactly one root <html>/<body> — it must not add any styling of its own
- * that could leak into pages that don't expect it.
+ * Only for the few pages Next.js serves: setup (/onboard), /signout, /scan, and the two that only send the browser on
+ * ("/" and the 404). The app itself is built from fs-src/ by scripts/build-fs.mjs, with its own <head>.
+ * It adds no styling: setup brings its own.
  */
 export default function RootLayout({
   children,
@@ -62,22 +56,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* the old saved names move first (schoolagy_* -> averages_*), before anything reads them */}
-        <script dangerouslySetInnerHTML={{ __html: STORAGE_RENAME_JS + FS_BOOT_JS }} />
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_RENAME_JS }} />
         <link rel="preconnect" href="https://api.averages.io" />
         <link rel="preconnect" href="https://use.typekit.net" />
         <link rel="preconnect" href="https://p.typekit.net" crossOrigin="anonymous" />
-        {/*
-          Puffin, via Adobe Fonts. Every page's CSS asks for
-          `font-family: "puffin", ...`, but the stylesheet that actually
-          DEFINES that face lives in a <link> in each source page's <head> —
-          and the port script only extracts <style>, <body> and <script>. So
-          without this line the whole app silently falls back to system sans
-          and none of the type looks right.
-
-          It sits here rather than per-page on purpose: one <link> for the
-          whole app means the font is fetched once and is warm in cache for
-          every subsequent route.
-        */}
+        {/* Puffin, via Adobe Fonts: setup's font. Not in Potato mode */}
         <script dangerouslySetInnerHTML={{ __html: FONT_LOADER }} />
         <noscript>
           <link rel="stylesheet" href={TYPEKIT_CSS} />
@@ -88,30 +71,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `window.AVG_BUILD=${JSON.stringify(APP_BUILD)};window.AVG_APP=${JSON.stringify(APP_MANIFEST)};` }} />
         <script src={JS["averages-install.js"]} />
         <script src={JS["averages-totab.js"]} />
-        <script src={JS["averages-file-icons.js"]} />
-        <script src={JS["averages-drive-open.js"]} />
         <script src={JS["averages-avatar.js"]} />
-        <script src={JS["averages-note.js"]} />
-        <script src={JS["averages-bell.js"]} />
-        <script src={JS["averages-email.js"]} defer />
-        <script src={JS["averages-gpa.js"]} defer />
-        <script src={JS["averages-preview.js"]} defer />
-        <script src={JS["averages-help.js"]} />
-        <script src={JS["averages-live.js"]} />
       </head>
-      {/*
-        No inline style on <body>, deliberately.
-
-        It previously carried style={{ margin: 0, padding: 0 }} as a reset —
-        but an inline style beats a stylesheet rule, so that silently
-        overrode every page's own `body { padding: 40px 24px 100px }`. The
-        visible effect was content jammed against the top of the window and
-        running underneath the fixed bottom nav, on every page.
-
-        The reset isn't needed anyway: all 15 pages set `margin: 0` on
-        html/body themselves (verified), so letting their CSS own the body box
-        is both correct and less code.
-      */}
+      {/* no inline style on <body>: it would beat setup's own */}
       <body>{children}</body>
     </html>
   );

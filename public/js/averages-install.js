@@ -58,7 +58,7 @@
   var offline = { on: false, at: 0, used: false };
   window.AVI = { kind: kind, prompt: prompt, installed: installed, desktop: function () { return DESKTOP; }, offline: function () { return offline.on ? { at: offline.at } : null; } };
 
-  // ---------- Sync Across Devices: merging a device's changes (averages-fs-data.js, Windowed Settings) ----------
+  // ---------- Sync Across Devices: merging a device's changes (averages-fs-data.js) ----------
   // A device saves with the copy it last had (PUT /sync/settings base). If another device saved since, the API
   // answers 409 with the account's newer copy, and merge() puts this device's own changes on top of it: each setting
   // that differs from the copy this device last agreed with ("base", kept here) is this device's, every other one is
@@ -104,8 +104,8 @@
     clean: function (mark) { if (!mark || lsGet(SYNC_DIRTY) === mark) lsSet(SYNC_DIRTY, null); },
   };
 
-  // Windowed's old uploaded backgrounds were removed (its themes replaced them): what a device still keeps of one
-  // (the picture itself, often a big data: address, and its sync version) goes, once, on any page of either look.
+  // Old uploaded backgrounds were removed: what a device still keeps of one
+  // (the picture itself, often a big data: address, and its sync version) goes, once, on any page.
   (function dropOldBackground() {
     try {
       var ap = JSON.parse(lsGet('averages_appearance') || 'null');
@@ -215,7 +215,7 @@
   window.addEventListener('appinstalled', function () { saved = null; justInstalled = true; fire(); });
 
   // ---------- The app's icon: the number of new notifications (the installed app only) ----------
-  // The same number as the bell: Fullscreen's #ntCt, Windowed's bell (averages-bell.js calls AVI.badge). sw.js puts
+  // The same number as the bell: #ntCt. sw.js puts
   // a dot on it when a notification comes in with no window showing; the next page puts the number back. Signing out
   // clears it (fs-src/signin.html).
   var badgeLast = -1;
@@ -266,29 +266,11 @@
     },
     clear: function () { return window.caches ? caches.delete(INBOX).catch(function () {}) : Promise.resolve(); },
   };
-  // The Fullscreen page this is ('home', 'grades' ...; scripts/build-fs.mjs puts it in the <head>), or '' on any other page
+  // The page this is ('home', 'grades' ...; scripts/build-fs.mjs puts it in the <head>), or '' on any other page
   function fsPage() {
     var m = document.querySelector('meta[name="av-page"]');
     return (m && m.getAttribute('content')) || '';
   }
-  function fullscreenLook() {
-    try { var o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; return o.windowType === 'fullscreen'; } catch (e) { return false; }
-  }
-  // The Windowed look has no Turn in for these: what to do instead, and the files go
-  function inboxNotWindowed() {
-    window.AVI.inbox.clear();
-    var show = function () {
-      if (document.getElementById('aviNote') || !document.body) return;
-      var d = document.createElement('div'); d.id = 'aviNote'; d.setAttribute('role', 'status');
-      d.style.cssText = 'position:fixed;z-index:2147483001;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:12px 16px;border-radius:14px;background:rgba(20,21,31,.92);color:#fff;font:600 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.3)';
-      d.textContent = tr('Turning in a file from outside the app works in the Fullscreen look. You can switch in Settings > General > Window Type.');
-      document.body.appendChild(d);
-      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 9000);
-    };
-    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
-  }
-  if (/[?&](inbox|open)=1\b/.test(location.search) && !fsPage()) inboxNotWindowed();
-
   // ---------- Opening the app: a file, a shortcut on its icon, or the icon itself ----------
   // The manifest's launch_handler keeps one window (focus-existing): a launch comes to the window that's open.
   //   - files (file_handlers, "Open with Averages"): to Turn in, where the student picks the assignment
@@ -299,7 +281,6 @@
       if (p && p.files && p.files.length) {
         Promise.all([].map.call(p.files, function (h) { return h && h.getFile ? h.getFile().catch(function () { return null; }) : null; })).then(function (files) {
           files = files.filter(Boolean); if (!files.length) return;
-          if (!fullscreenLook()) { inboxNotWindowed(); return; }
           return window.AVI.inbox.put(files).then(function (n) {
             if (!n) return;
             if (fsPage() === 'assignments') window.dispatchEvent(new Event('avi:inbox'));
@@ -310,8 +291,6 @@
       }
       var t; try { t = new URL(p && p.targetURL); } catch (e) { return; }
       if (t.origin !== location.origin || t.pathname === '/') return;
-      // the shortcuts name Fullscreen's pages: in Windowed, its own page straight away (no second redirect)
-      if (!fullscreenLook() && /^\/(home|grades|assignments|courses|calendar|messages|files|contacts|settings)$/.test(t.pathname)) t.pathname = '/wn' + t.pathname;
       if (t.pathname + t.search === location.pathname + location.search) return;
       location.assign(t.href);
     });
@@ -320,7 +299,7 @@
   // ---------- The top bar in the title bar (the installed app's window-controls-overlay) ----------
   // Fullscreen: the top bar is the title bar. It's where the window is dragged from; its buttons stay buttons, and the
   // ones at the end make room for the window's own (right on Windows and Chromebooks, left on a Mac).
-  // Windowed (and sign-in, onboarding): a plain strip like the usual title bar, with the page under it.
+  // Sign-in and setup: a plain strip like the usual title bar, with the page under it.
   var WCO_CSS = ''
     + 'html.avi-wco header.top{padding-left:var(--wco-l,0px)!important;padding-right:calc(var(--wco-r,0px) + 16px)!important;-webkit-app-region:drag;app-region:drag}'
     + 'html.avi-wco header.top :is(a,button,input,label,select,textarea,[role=button],[tabindex],.qbox){-webkit-app-region:no-drag;app-region:no-drag}'
@@ -370,7 +349,7 @@
   // ---------- Finish updating: a newer version of Averages is out than this page has ----------
   // Every build has an id (scripts/port-pages.mjs): pages carry theirs (window.AVG_BUILD) and /version.json says
   // which one is live. When they differ, the Notifications button becomes "Finish updating" with the update arrow
-  // (Windowed: the bell becomes the arrow), and it loads the page again, on the new version. Looked for a few
+  // and it loads the page again, on the new version. Looked for a few
   // seconds after a page opens, every 2 minutes while it's showing, and when the window comes back or is clicked back
   // into (a minute apart at most). /version.json is a tiny static file, so this costs nothing.
   // The installed app's own details (its manifest: the shortcuts, Open with, the title bar, its name) only change once
@@ -381,9 +360,8 @@
   var UPD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9"/><path d="M8.2 11.2 12 7.4l3.8 3.8"/></svg>';
   var UPD_CSS = 'html.avi-upd:not(.avi-off) #ntBtn{display:none!important}'
-    + 'html.avi-upd .avb-wrap:not(.avi-upd-w){display:none!important}'
     + '.avi-upd-pill{cursor:pointer}.avi-upd-pill svg{width:20px;height:20px;flex:none}'
-    + 'html.avi-off .avi-upd-pill,html.avi-off .avi-upd-w{display:none!important}';
+    + 'html.avi-off .avi-upd-pill{display:none!important}';
   function updMine() { var b = window.AVG_BUILD; return typeof b === 'string' && b && b !== 'local' ? b : ''; }
   function updCheck(force) {
     if (!updMine() || UPD.on || offline.on || (!force && Date.now() - UPD.at < 60000)) return;
@@ -417,21 +395,12 @@
   function updPlace() {
     if (!UPD.on || !document.body) return;
     if (!document.getElementById('aviUpdCss')) { var st = document.createElement('style'); st.id = 'aviUpdCss'; st.textContent = UPD_CSS; head.appendChild(st); }
-    var bell = document.getElementById('ntBtn'), win = !bell && document.querySelector('.avb-wrap:not(.avi-upd-w)');
-    var spot = bell || win; if (!spot || !spot.parentNode) return;
+    var spot = document.getElementById('ntBtn'); if (!spot || !spot.parentNode) return;
     if (!updEl) {
-      var label = tr('Finish updating');
-      if (bell) {
-        updEl = document.createElement('button'); updEl.type = 'button'; updEl.className = 'nt-btn avi-upd-pill'; updEl.id = 'aviUpd';
-        updEl.innerHTML = UPD_ICON + '<span></span>'; updEl.lastChild.textContent = label;
-        updEl.title = tr(UPD.restart ? 'A new version of Averages is ready. Close it and open it again to finish.' : 'A new version of Averages is ready. This loads it.');
-        updEl.addEventListener('click', updGo);
-      } else {
-        updEl = document.createElement('div'); updEl.className = 'avb-wrap avi-upd-w';
-        updEl.innerHTML = '<button type="button" class="avb-btn" id="aviUpd">' + UPD_ICON + '</button>';
-        var b = updEl.firstChild; b.setAttribute('aria-label', label); b.title = label;
-        b.addEventListener('click', updGo);
-      }
+      updEl = document.createElement('button'); updEl.type = 'button'; updEl.className = 'nt-btn avi-upd-pill'; updEl.id = 'aviUpd';
+      updEl.innerHTML = UPD_ICON + '<span></span>'; updEl.lastChild.textContent = tr('Finish updating');
+      updEl.title = tr(UPD.restart ? 'A new version of Averages is ready. Close it and open it again to finish.' : 'A new version of Averages is ready. This loads it.');
+      updEl.addEventListener('click', updGo);
     }
     if (updEl.parentNode !== spot.parentNode || updEl.nextSibling !== spot) spot.parentNode.insertBefore(updEl, spot);
   }
@@ -546,13 +515,11 @@
     };
   }
 
-  // The bell at the top becomes "Offline Mode" (Fullscreen: #ntBtn's spot and look; Windowed: beside the profile).
-  var OFF_CSS = 'html.avi-off #ntBtn,html.avi-off .avb-wrap{display:none!important}'
+  // The bell at the top becomes "Offline Mode" (#ntBtn's spot and look).
+  var OFF_CSS = 'html.avi-off #ntBtn{display:none!important}'
     + '.avi-off-pill{cursor:default;user-select:none}'
     + '.avi-off-pill svg{width:20px;height:20px;flex:none}'
-    + '.nt-btn.avi-off-pill:hover{background:var(--inner);color:var(--ink-2)}'
-    + '.avi-off-pill.avi-win{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;margin-left:auto;margin-right:8px;border-radius:18px;'
-    + 'background:rgba(20,21,31,.78);color:#fff;font-weight:700;font-size:14px;line-height:1;white-space:nowrap;flex-shrink:0}';
+    + '.nt-btn.avi-off-pill:hover{background:var(--inner);color:var(--ink-2)}';
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M19 12.9a10 10 0 0 0-2.3-1.6"/>'
     + '<path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M22 8.8a15 15 0 0 0-11.7-3.7"/><path d="M12 20h.01"/></svg>';
@@ -571,24 +538,23 @@
     if (!document.getElementById('aviOffCss')) {
       var st = document.createElement('style'); st.id = 'aviOffCss'; st.textContent = OFF_CSS; (document.head || document.documentElement).appendChild(st);
     }
-    var bell = document.getElementById('ntBtn'), win = !bell && (document.querySelector('.avb-wrap') || (function () { var p = document.getElementById('profileBtn'); return p && (p.closest('.profile-menu-wrap') || p); })());
-    var spot = bell || win;
+    var spot = document.getElementById('ntBtn');
     if (!spot || !spot.parentNode) return;
     if (!pill) {
       pill = document.createElement('div');
       pill.id = 'aviOff'; pill.setAttribute('role', 'status'); pill.setAttribute('data-no-t', '');
     }
-    pill.className = bell ? 'nt-btn avi-off-pill' : 'avi-off-pill avi-win';
+    pill.className = 'nt-btn avi-off-pill';
     var label = tr('Offline Mode'), tip = offline.at ? tr('Showing what was saved at') + ' ' + when(offline.at) : tr('No internet connection');
     pill.innerHTML = ICON + '<span></span>';
     pill.lastChild.textContent = label;
     pill.title = tip; pill.setAttribute('aria-label', label + '. ' + tip);
     if (pill.parentNode !== spot.parentNode || pill.nextSibling !== spot) spot.parentNode.insertBefore(pill, spot);
   }
-  // still right before the bell (or the Windowed bell, once it's drawn)
+  // still right before the bell
   function pillOk() {
     if (!pill || !pill.isConnected) return false;
-    var spot = document.getElementById('ntBtn') || document.querySelector('.avb-wrap');
+    var spot = document.getElementById('ntBtn');
     return !spot || pill.nextSibling === spot;
   }
   function goOffline(bundleAt, anyAt) {
@@ -628,14 +594,12 @@
 
   // The app window tells sw.js what this page used, so it can open with no internet next time.
   // Not when it was opened from the saved copy (there's nothing new to save).
-  // The other main pages of the look in use, so they open offline too, not only the ones visited. Their files come
+  // The other main pages, so they open offline too, not only the ones visited. Their files come
   // from this site (sw.js keeps them, one at a time, and only fetches what changed); nothing here asks Schoology.
   var FS_PAGES = ['home', 'assignments', 'grades', 'calendar', 'courses', 'course-hub', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/' + x; });
-  var WIN_PAGES = ['home', 'assignments', 'assignment', 'grades', 'gradebook', 'calendar', 'courses', 'course-home', 'course-materials', 'messages', 'files', 'contacts', 'settings'].map(function (x) { return '/wn/' + x; });
   function otherPages() {
-    var here = location.pathname.replace(/\/$/, '');
-    // Fullscreen's Home is also at "/"
-    return FS_PAGES.indexOf('/' + fsPage()) >= 0 ? FS_PAGES : WIN_PAGES.indexOf(here) >= 0 ? WIN_PAGES : [];
+    // Home is also at "/"
+    return FS_PAGES.indexOf('/' + fsPage()) >= 0 ? FS_PAGES : [];
   }
   // The class data those pages need that Home doesn't load (the calendar's events, classmates). These go through
   // Schoology, so they're asked for one at a time, 5 seconds apart, at most every 30 minutes, and only when the saved
@@ -666,8 +630,7 @@
       });
     }).catch(function () {});
   }
-  // Offline, a link to another page loads it whole, from its saved copy (sw.js). Windowed pages otherwise fetch the
-  // next page's data in the background, which fails quietly with no internet and leaves the click doing nothing.
+  // Offline, a link to another page loads it whole, from its saved copy (sw.js).
   window.addEventListener('click', function (e) {
     if (!offline.on || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;

@@ -19,7 +19,7 @@ customize.
   is, worked out from the trend in your recent graded work.
 - **No waiting between pages.** Your data is held for as long as the app is open,
   so moving between Grades, Assignments and your calendar is instant.
-- **Make it yours.** Pick your wallpaper and accent color, rename your courses and
+- **Make it yours.** Pick light or dark and an accent color, rename your courses and
   put them in the order you want.
 - **Turn in work from the app.** Upload files, add a note, and turn them in
   without leaving the assignment.

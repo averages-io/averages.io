@@ -22,7 +22,7 @@
     --button-text: #ffffff;
 
     /* Chrome tokens for the app's own light/dark appearance (separate
-       from --accent and the background swatch, which stay whatever the
+       from --accent, which stays whatever the
        user picked on the Theme step either way). Every previously
        hardcoded near-white/near-black value in the panel — the unselected
        window-type card, the upload swatch, feature rows, the accent
@@ -102,15 +102,7 @@
     align-items: flex-start;
     justify-content: center;
     padding: 40px 24px;
-    /* Backdrop is now driven by JS (see "Background & color swatches"
-       below) so it actually swaps when a theme swatch is picked, instead
-       of staying on one fixed image. This is just the fallback shown
-       before JS runs / if a swatch image fails to load. */
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-color: var(--accent-dark);
-    transition: background-image 0.25s ease;
+    background-color: var(--panel-inner);
   }
 
   .page {
@@ -312,166 +304,6 @@
     color: var(--text-on-panel);
   }
 
-  /* ---------- Theme step ---------- */
-
-  /* ---------- Theme picker (windowed-themes) ---------- */
-  .wt-pick { display: none; }
-  html:not([data-feature-off~="windowed-themes"]) .wt-pick { display: block; }
-  html:not([data-feature-off~="windowed-themes"]) .wt-old { display: none !important; }
-  .wt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
-  .wt-opt { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 8px 10px; border: 2px solid var(--border); border-radius: var(--window-radius-md); background: var(--panel-inner); color: var(--text-dark); font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
-  .wt-opt:hover { transform: translateY(-1px); }
-  .wt-opt[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
-  .wt-opt[aria-checked="true"] .wt-name::after { content: "\2713"; margin-left: 6px; color: var(--accent); }
-  .wt-opt:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
-  .wt-name { font-weight: 800; font-size: .9rem; margin-top: 6px; }
-  .wt-desc { font-size: .74rem; font-weight: 600; color: var(--text-muted); }
-  /* each preview: the theme's backdrop, a little window and a tab bar */
-  .wt-prev { position: relative; display: block; height: 84px; border-radius: calc(var(--window-radius-md) - 6px); overflow: hidden; }
-  .wt-prev i { position: absolute; left: 12%; right: 12%; top: 14%; height: 52%; }
-  .wt-prev b { position: absolute; left: 24%; right: 24%; bottom: 9%; height: 11%; }
-  .wp-glass { background: radial-gradient(circle at 15% 20%, #ffd7c2, transparent 50%), radial-gradient(circle at 85% 10%, #fff0c2, transparent 45%), radial-gradient(circle at 75% 95%, #d6ead6, transparent 50%), #f8efe5; }
-  .wp-glass i, .wp-glass b { background: #fffdf9; border: 1px solid #ece3d9; border-radius: 8px; }
-  .wp-glass b { border-radius: 6px; }
-  .wp-compact { background: linear-gradient(#dfe2e8 1px, transparent 1px) 0 0 / 8px 8px, linear-gradient(90deg, #dfe2e8 1px, transparent 1px) 0 0 / 8px 8px, #e9ebf0; }
-  .wp-compact i { background: #fff repeating-linear-gradient(180deg, transparent 0 6px, #e3e6ec 6px 7px); border: 1px solid #d6dae2; border-radius: 3px; }
-  .wp-compact b { background: #fff; border: 1px solid #d6dae2; border-radius: 3px; box-shadow: inset 14px 0 0 #171a21; }
-  .wp-bubbly { background: radial-gradient(circle, #ffb3cc 2px, transparent 2.5px) 0 0 / 14px 14px, radial-gradient(circle, #b5e3ff 2px, transparent 2.5px) 7px 7px / 14px 14px, #fde8f1; }
-  .wp-bubbly i { background: #fff; border-radius: 14px; box-shadow: 0 3px 0 #f1c3d6; }
-  .wp-bubbly b { background: repeating-linear-gradient(90deg, #ff5d8f 0 18%, transparent 18% 24%, #fff 24% 42%, transparent 42% 48%); border-radius: 999px; }
-  .wp-aero { background: radial-gradient(140% 55% at 50% 118%, #6fd14a 0 54%, transparent 55%), linear-gradient(180deg, #1f7fd6, #5cb8f2 50%, #bfeaff); }
-  .wp-aero i { background: linear-gradient(180deg, #fff 0 22%, #eaf6ff 23%); border: 1px solid #fff; border-radius: 5px; box-shadow: 0 0 0 1px rgba(20, 100, 190, .45); }
-  .wp-aero b { background: linear-gradient(180deg, #fff, #d7eeff 49%, #aad6f8 50%, #cdecff); border-radius: 5px; box-shadow: 0 0 0 1px rgba(20, 100, 190, .45); }
-  .wp-desktop { background: #2b8a8a; border-radius: 2px; }
-  .wp-desktop i { background: linear-gradient(90deg, #0a246a, #a6caf0) 0 0 / 100% 18% no-repeat, #d4d0c8; box-shadow: inset -1px -1px #404040, inset 1px 1px #fff; }
-  .wp-desktop b { left: 0; right: 0; bottom: 0; height: 13%; background: #d4d0c8; box-shadow: inset 0 1px #fff; }
-  .wt-bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
-  .wt-bg { aspect-ratio: 16 / 10; border: 2px solid var(--border); border-radius: var(--window-radius-sm); background: center / cover no-repeat; cursor: pointer; padding: 0; }
-  .wt-bg[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
-  .wt-bg:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
-  .wt-bg.wt-dots { background: radial-gradient(circle, #ffb3cc 2px, transparent 2.5px) 0 0 / 12px 12px, radial-gradient(circle, #b5e3ff 2px, transparent 2.5px) 6px 6px / 12px 12px, #fde8f1; }
-  .wt-pick .wt-name, .wt-pick .wt-desc { color: inherit; }
-  .window-options {
-    display: flex;
-    gap: 16px;
-    margin-bottom: 28px;
-  }
-
-  .window-option {
-    flex: 1;
-    max-width: 260px;
-    margin: 0;
-    background: var(--control-bg);
-    border: 2px solid transparent;
-    border-radius: var(--window-radius);
-    padding: 32px 20px;
-    text-align: center;
-    font-family: inherit;
-    font-weight: 700;
-    font-size: 1.05rem;
-    color: var(--text-dark);
-    cursor: pointer;
-    appearance: none;
-    -webkit-appearance: none;
-    transition: border-color 0.15s ease, transform 0.08s ease;
-  }
-
-  .window-option:hover { transform: translateY(-1px); }
-  .window-option.selected { border-color: var(--accent-dark); }
-
-  /* Now real <button> elements (was plain divs, mouse-only) so Tab and
-     Enter/Space work for free — this focus ring makes that keyboard
-     path visible, matching the ring already used on inputs/toggles. */
-  .window-option:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring);
-  }
-
-  /* Swatches are still plain <div>s (a real background-image grid, not
-     button content), so their keyboard support is added explicitly in
-     JS (tabindex, role="button", Enter/Space handling) — this is the
-     matching focus-visible ring for that. */
-  .swatch:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent-ring);
-  }
-
-  .swatch-grid {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 10px;
-    max-width: 620px;
-    margin-bottom: 28px;
-  }
-
-  .swatch {
-    aspect-ratio: 1;
-    border-radius: var(--window-radius);
-    border: 3px solid transparent;
-    cursor: pointer;
-    position: relative;
-    overflow: hidden; /* forces the background image itself to clip to the
-      rounded corners -- background-clip technically already covers this
-      per spec, but some renderers are inconsistent about honoring it for
-      a background-image + border-radius combo, so this guarantees the
-      corners actually round instead of the image showing through square. */
-    /* The source swatch images are wide (~336x181, not square), so
-       plain `cover` in this square box crops horizontally but never
-       vertically -- meaning the image's own top/bottom edges (a paler,
-       less saturated part of the gradient than its rich middle) land
-       exactly at the swatch's top and bottom, reading as a washed-out
-       band right where you'd expect solid color. Scaling in further
-       (auto 140% -- height driven, width follows automatically to keep
-       the image's own aspect ratio, so this works per-image without
-       hardcoding numbers per swatch) pushes those paler edges outside
-       the visible box, leaving only the richer center-ish color filling
-       the whole tile. Confirmed visually against 100/110/120/130% --
-       140% was the point the pale edge fully disappeared. */
-    background-size: auto 140%;
-    background-position: center;
-    background-repeat: no-repeat;
-    transition: border-color 0.15s ease, transform 0.08s ease;
-  }
-
-  .swatch.blank {
-    background: var(--panel-inner);
-    cursor: default;
-    pointer-events: none;
-  }
-  .swatch.blank:hover { transform: none; }
-
-  .swatch:hover { transform: translateY(-1px); }
-  .swatch.selected { border-color: var(--text-dark); }
-
-  /* Checkmark badge on the selected swatch — the border alone was easy
-     to miss when picking between two similar-hued neighbors. White ring
-     keeps it visible against any background image, --accent fill ties
-     it back to the current theme color. */
-  .swatch.selected::after {
-    content: '';
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0, 0, 0, 0.35);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E");
-    background-size: 60%;
-    background-position: center;
-    background-repeat: no-repeat;
-  }
-
-  .swatch.upload {
-    background: var(--control-bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-muted);
-  }
-  .swatch.upload svg { width: 40%; height: 40%; }
-
   .upload-gate-overlay {
     position: fixed;
     inset: 0;
@@ -582,81 +414,6 @@
     -webkit-user-drag: none;
   }
   .bg-crop-zoom { width: 100%; display: block; margin-top: 12px; }
-
-  .swatch.white { background: #ffffff; border-color: #cfcfd3; }
-  .swatch.black { background: #111114; }
-
-  .accent-picker {
-    display: none;
-    align-items: center;
-    gap: 12px;
-    margin: 16px 0 28px;
-    padding: 12px 16px;
-    background: var(--overlay-bg);
-    border-radius: var(--window-radius);
-    max-width: 620px;
-  }
-  .accent-picker.show { display: flex; }
-  .accent-picker label {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--text-on-panel);
-  }
-
-  .color-swatch-wrap { position: relative; display: inline-block; }
-  .color-swatch-btn {
-    width: 44px;
-    height: 32px;
-    padding: 0;
-    border: 2px solid #fff;
-    border-radius: 8px;
-    cursor: pointer;
-    background: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  }
-  .color-swatch-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring);
-  }
-  /* position:fixed with top/left set by JS (positionColorSwatchPopup, in
-     the script below) rather than a static CSS offset — a static
-     top/right-anchored popup could run past the viewport (or, nested in
-     a modal, past the modal's own edge) on narrow screens or when the
-     trigger sits near an edge. JS measures the popup and clamps it
-     on open. Columns are a fixed 16px (matching .color-swatch-cell)
-     rather than 1fr with a separately-guessed container width — those
-     two had drifted out of sync (236px fit 1fr tracks ~13px wide, but
-     the cells were fixed at 16px), so cells overflowed past the white
-     background box on the right. Fixed-position elements with no
-     explicit width shrink-wrap to their content, so leaving width unset
-     now sizes the box to exactly match the grid every time. */
-  .color-swatch-popup {
-    position: fixed;
-    z-index: 60;
-    display: none;
-    grid-template-columns: repeat(12, 16px);
-    gap: 5px;
-    padding: 12px;
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);
-  }
-  .color-swatch-popup.show { display: grid; }
-  .color-swatch-cell {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    padding: 0;
-    border: none;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-    transition: transform 0.1s ease;
-  }
-  .color-swatch-cell:hover, .color-swatch-cell:focus-visible {
-    transform: scale(1.22);
-    box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--accent-dark);
-    outline: none;
-  }
 
   /* ---------- Features step ---------- */
 
@@ -1059,8 +816,7 @@
   body.potato-mode .feature-title,
   body.potato-mode .btn-next,
   body.potato-mode .btn-back,
-  body.potato-mode .btn-submit,
-  body.potato-mode .window-option {
+  body.potato-mode .btn-submit {
     font-style: normal !important;
   }
 
@@ -1262,7 +1018,6 @@
   .fs .ob-thm .ob-pv .b4 { left: calc(28% + 12px); top: 64px; width: 44%; height: 6px; background: var(--bar); }
   .fs .ob-thm.auto .ob-pv::after { content: ""; position: absolute; inset: 0; left: 50%; background: #1d1e27; }
   .fs .ob-thm.auto .ob-pv::before { content: ""; position: absolute; z-index: 1; left: 50%; top: 36px; right: 12px; height: 44px; border-radius: 0 8px 8px 0; background: #2a2b36; }
-  .fs .ob-lays { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fs .ob-opt { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 72px; padding: 12px 20px; border-radius: 16px; background: var(--field); text-align: left; color: var(--ink); transition: box-shadow 0.15s ease; }
   .fs .ob-opt b { font-size: 16px; font-weight: 800; }
   .fs .ob-opt small { font-size: 14px; font-weight: 500; color: var(--ink-2); }
@@ -1357,7 +1112,7 @@
   @media (max-width: 760px) {
     .fs .ob { padding: 8px 16px 0; }
     .fs .ob-card { padding: 24px 20px; border-radius: 24px; gap: 20px; }
-    .fs .ob-thms, .fs .ob-lays { grid-template-columns: minmax(0, 1fr); }
+    .fs .ob-thms { grid-template-columns: minmax(0, 1fr); }
     .fs .ob-modes { gap: 8px; } .fs .ob-modes .ob-mode { padding: 0 8px; font-size: 14px; }
     .fs .ob-lay { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; }
     .fs .ob-lay .ob-pv { grid-row: 1 / 3; }
@@ -1423,30 +1178,7 @@
 
         <!-- THEME -->
         <section class="step-section" data-section="theme">
-          <h2 class="section-label">Choose your window type</h2>
-          <div class="window-options">
-            <!-- Fullscreen comes first and is the default while the fullscreen switch is on; hidden while it's off. -->
-            <button type="button" class="window-option" data-shape="fullscreen" data-feature="fullscreen" aria-pressed="false">Fullscreen</button>
-            <button type="button" class="window-option" data-shape="windowed" aria-pressed="false">Windowed</button>
-          </div>
-
-          <!-- the windowed-themes switch: one of five themes instead of a background and color -->
-          <div class="wt-pick" id="wtPick">
-            <h2 class="section-label">Choose your theme</h2>
-            <div class="wt-grid" role="radiogroup" aria-label="Theme">
-              <button type="button" class="wt-opt" role="radio" aria-checked="true" data-wt="glass"><span class="wt-prev wp-glass" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Soft</span><span class="wt-desc">Calm, warm and roomy</span></button>
-              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="compact"><span class="wt-prev wp-compact" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Compact</span><span class="wt-desc">More on screen, number keys</span></button>
-              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="bubbly"><span class="wt-prev wp-bubbly" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Bubbly</span><span class="wt-desc">Round and pastel</span></button>
-              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="aero"><span class="wt-prev wp-aero" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Aero</span><span class="wt-desc">Glossy sky blue</span></button>
-              <button type="button" class="wt-opt" role="radio" aria-checked="false" data-wt="desktop"><span class="wt-prev wp-desktop" aria-hidden="true"><i></i><b></b></span><span class="wt-name">Desktop</span><span class="wt-desc">A window with a taskbar</span></button>
-            </div>
-            <div class="wt-bgs" id="wtBgs" hidden>
-              <h2 class="section-label">Bubbly background</h2>
-              <div class="wt-bg-grid" id="wtBgGrid" role="radiogroup" aria-label="Bubbly background"></div>
-            </div>
-          </div>
-
-          <h2 class="section-label wt-old">Choose your theme</h2>
+          <h2 class="section-label">Choose your theme</h2>
           <div class="feature-row theme-row">
             <label class="toggle" for="darkModeInput">
               <input type="checkbox" id="darkModeInput" aria-label="Toggle dark mode">
@@ -1611,7 +1343,6 @@
             <h1 id="fsT2">Pick a look</h1>
             <p class="lead">This is how it looks right now. Change it anytime in Settings.</p>
             <div class="ob-sec"><h2 id="fsLangH">Language</h2><div class="ob-modes ob-langs" id="fsLangs" role="group" aria-labelledby="fsLangH"></div><p class="ob-fine">The language for Averages' buttons, menus and dates. It syncs to your other devices.</p></div>
-            <div class="ob-sec"><h2 id="fsLayH">Window type</h2><div class="ob-thms ob-lays" id="fsLays" role="group" aria-labelledby="fsLayH"></div></div>
             <div class="ob-sec"><h2 id="fsSkinH">Theme</h2><div class="ob-thms" id="fsSkins" role="group" aria-labelledby="fsSkinH"></div></div>
             <div class="ob-sec"><h2 id="fsThmH">Mode</h2><div class="ob-modes" id="fsThms" role="group" aria-labelledby="fsThmH"></div></div>
             <div class="ob-sec"><h2 id="fsAccH">Accent color</h2><div class="ob-sws" id="fsSws" role="group" aria-labelledby="fsAccH"></div><p class="ob-fine">Buttons, highlights and the page you're on.</p></div>
@@ -1705,102 +1436,6 @@
       window.addEventListener('storage', function (e) { if (e.key === 'averages_settings_options') applyPotato(); });
     })();
 
-    // ------------------------------------------------------------------
-    // Reusable color-swatch popup (replaces native <input type="color">,
-    // which doesn't behave consistently everywhere it's used). A flat
-    // 48-color grid — 4 rows (vivid / pastel / deep / grayscale) of 12
-    // hues each — in this app's own flat style, not a copy of any OS
-    // color panel. initColorSwatchPopup(button, popupEl, onPick) wires a
-    // trigger button to a popup grid built from this palette; returns
-    // { close() } so callers can dismiss it programmatically.
-    // ------------------------------------------------------------------
-    const SWATCH_PALETTE = [
-      ['#e52e2e', '#e58a2e', '#e5e52e', '#8ae52e', '#2ee52e', '#2ee58a', '#2ee5e5', '#2e8ae5', '#2e2ee5', '#8a2ee5', '#e52ee5', '#e52e8a'],
-      ['#f1b1b1', '#f1d1b1', '#f1f1b1', '#d1f1b1', '#b1f1b1', '#b1f1d1', '#b1f1f1', '#b1d1f1', '#b1b1f1', '#d1b1f1', '#f1b1f1', '#f1b1d1'],
-      ['#812222', '#815222', '#818122', '#528122', '#228122', '#228152', '#228181', '#225281', '#222281', '#522281', '#812281', '#812252'],
-      ['#f5f5f5', '#e0e0e0', '#cccccc', '#b8b8b8', '#a3a3a3', '#8f8f8f', '#7a7a7a', '#666666', '#525252', '#3d3d3d', '#292929', '#141414'],
-    ];
-    function initColorSwatchPopup(btn, popup, onPick) {
-      SWATCH_PALETTE.flat().forEach(hex => {
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'color-swatch-cell';
-        cell.style.background = hex;
-        cell.setAttribute('aria-label', hex);
-        cell.addEventListener('click', () => {
-          btn.style.background = hex;
-          onPick(hex);
-          closePopup();
-        });
-        popup.appendChild(cell);
-      });
-      function outsideClick(e) {
-        if (!popup.contains(e.target) && e.target !== btn) closePopup();
-      }
-      function onKeydown(e) {
-        if (e.key === 'Escape') closePopup();
-      }
-      // Fixed-position, clamped to the viewport: anchors under the
-      // button (right-aligned to it) by default, but flips above the
-      // button if there isn't room below, and never lets the popup's
-      // left/right edges pass the viewport margins — so it can't run off
-      // screen or get clipped by a modal it happens to be nested in.
-      function reposition() {
-        const margin = 10;
-        const b = btn.getBoundingClientRect();
-        const p = popup.getBoundingClientRect();
-        let left = b.right - p.width;
-        left = Math.min(left, window.innerWidth - p.width - margin);
-        left = Math.max(margin, left);
-        let top = b.bottom + 8;
-        if (top + p.height > window.innerHeight - margin) {
-          top = b.top - p.height - 8;
-          if (top < margin) top = margin;
-        }
-        popup.style.left = left + 'px';
-        popup.style.top = top + 'px';
-        // A transformed ancestor would make a position:fixed descendant
-        // relative to THAT ancestor instead of the viewport, per spec —
-        // measure where it actually rendered and nudge by the
-        // difference; a no-op when there's no such ancestor (true today
-        // for this page, but keeps this component correct wherever it's
-        // reused).
-        const rendered = popup.getBoundingClientRect();
-        const dx = left - rendered.left;
-        const dy = top - rendered.top;
-        if (dx || dy) {
-          popup.style.left = (left + dx) + 'px';
-          popup.style.top = (top + dy) + 'px';
-        }
-      }
-      function openPopup() {
-        popup.classList.add('show');
-        btn.setAttribute('aria-expanded', 'true');
-        reposition();
-        document.addEventListener('click', outsideClick, true);
-        document.addEventListener('keydown', onKeydown);
-        window.addEventListener('scroll', reposition, true);
-        window.addEventListener('resize', reposition);
-      }
-      function closePopup() {
-        popup.classList.remove('show');
-        btn.setAttribute('aria-expanded', 'false');
-        document.removeEventListener('click', outsideClick, true);
-        document.removeEventListener('keydown', onKeydown);
-        window.removeEventListener('scroll', reposition, true);
-        window.removeEventListener('resize', reposition);
-      }
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        if (popup.classList.contains('show')) closePopup();
-        else openPopup();
-      });
-      return { close: closePopup };
-    }
-
-    // Bubbly's ready-made backgrounds (Theme): their pictures are /wbg/<id>.png
-    const SWATCHES = ['s_r2c7', 's_r3c2', 's_r3c3', 's_r1c3', 's_r1c4', 's_r2c1', 's_r2c4', 's_r2c2', 's_r1c7', 's_r1c5', 's_r1c6', 's_r2c3', 's_r2c8', 's_r1c8', 's_r2c5', 's_r2c6', 's_r3c1'].map(id => ({ id }));
-
     const FEATURES = [
       {
         category: 'Performance',
@@ -1866,39 +1501,12 @@
 
     goToStep('mode');
 
-    const windowOptions = document.querySelectorAll('.window-option');
-    function applyWindowShape(shape) {
-      const root = document.documentElement.style;
-      root.setProperty('--window-radius', '12px');
-      root.setProperty('--window-radius-lg', '22px');
-      root.setProperty('--window-radius-md', '12px');
-    }
-    windowOptions.forEach(opt => {
-      opt.addEventListener('click', () => {
-        windowOptions.forEach(o => {
-          o.classList.remove('selected');
-          o.setAttribute('aria-pressed', 'false');
-        });
-        opt.classList.add('selected');
-        opt.setAttribute('aria-pressed', 'true');
-        applyWindowShape(opt.dataset.shape);
-      });
-    });
-    windowOptions[0].classList.add('selected'); // default: Windowed
-    windowOptions[0].setAttribute('aria-pressed', 'true');
-    applyWindowShape('windowed');
+    ['', '-lg', '-md'].forEach((k, i) => document.documentElement.style.setProperty('--window-radius' + k, ['12px', '22px', '12px'][i]));
 
     // ---------- Accent color ----------
 
     function applyAccent(hex) {
       document.documentElement.style.setProperty('--accent', hex);
-    }
-
-    // Picking a swatch now re-themes --accent AND swaps the page backdrop
-    // to that swatch's own image, so the background actually changes
-    // instead of staying fixed on one image.
-    function applyBackground(imgUrl) {
-      document.body.style.backgroundImage = `url("${imgUrl}")`;
     }
 
     // The "Onboarding" header sits directly on the page background, so
@@ -1987,42 +1595,7 @@
       });
     }
 
-    const DEFAULT_SWATCH_ID = 's_r2c8'; // matches the deep blue used as the page background in the original PDF mockup
-
-    // Theme (windowed-themes switch on): what Finish saves instead of a background and color
-    let obTheme = 'glass', obBubblyBg = '';
-    (function themePicker() {
-      const pick = document.getElementById('wtPick');
-      if (!pick) return;
-      const bgs = document.getElementById('wtBgs'), bgGrid = document.getElementById('wtBgGrid');
-      const bgBtn = (id, label) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'wt-bg' + (id ? '' : ' wt-dots'); b.setAttribute('role', 'radio');
-        b.dataset.wbg = id || ''; b.setAttribute('aria-label', label);
-        if (id) b.style.backgroundImage = `url("/wbg/${id}.png")`;
-        return b;
-      };
-      bgGrid.appendChild(bgBtn('', 'Dots (Bubbly\'s own)'));
-      SWATCHES.forEach((sw, i) => bgGrid.appendChild(bgBtn(sw.id, `Background ${i + 1}`)));
-      function paint() {
-        pick.querySelectorAll('.wt-opt').forEach(b => b.setAttribute('aria-checked', String(b.dataset.wt === obTheme)));
-        bgs.hidden = obTheme !== 'bubbly';
-        bgGrid.querySelectorAll('.wt-bg').forEach(b => b.setAttribute('aria-checked', String(b.dataset.wbg === obBubblyBg)));
-      }
-      pick.addEventListener('click', e => {
-        const o = e.target.closest('.wt-opt'); if (o) { obTheme = o.dataset.wt; paint(); return; }
-        const b = e.target.closest('.wt-bg'); if (b) { obBubblyBg = b.dataset.wbg; paint(); }
-      });
-      pick.addEventListener('keydown', e => {
-        const cur = e.target.closest('.wt-opt, .wt-bg'); if (!cur || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
-        const all = [...cur.parentElement.children], i = all.indexOf(cur), d = /Left|Up/.test(e.key) ? -1 : 1;
-        const next = all[(i + d + all.length) % all.length]; e.preventDefault(); next.focus(); next.click();
-      });
-      paint();
-    })();
-    // The page's own backdrop while setting up: the deep blue from the original design (one of Bubbly's pictures)
     applyAccent('#011a75');
-    applyBackground('/wbg/' + DEFAULT_SWATCH_ID + '.png');
     applyHeaderTextMode('dark');
 
     const uploadGateOverlay = document.getElementById('uploadGateOverlay');
@@ -2709,13 +2282,11 @@
     function updateCompletionRecap() {
       const recap = document.getElementById('completeRecap');
       if (!recap) return;
-      const shapeBtn = document.querySelector('.window-option.selected');
-      const shape = shapeBtn ? shapeBtn.textContent : 'Windowed';
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3d3f9e';
       const enabledCount = featuresList.querySelectorAll('input[type="checkbox"]:checked').length;
       recap.innerHTML = `
         <span class="recap-swatch" style="background: ${accent}"></span>
-        <span>${shape} &middot; ${enabledCount} of ${FEATURES.length} features enabled</span>
+        <span>${enabledCount} of ${FEATURES.length} features enabled</span>
       `;
     }
 
@@ -2782,8 +2353,6 @@
           const potatoPick = document.querySelector('[data-key="potatoMode"]');
           if (potatoPick && potatoPick.dataset.touched) opts.potatoMode = potatoPick.checked;
           opts.syncAcrossDevices = savedMode === 'classic';
-          opts.windowType = document.body.classList.contains('fs-on') ? 'fullscreen' : 'windowed';
-          if (opts.windowType === 'fullscreen') opts.fsTheme = 'is';
           localStorage.setItem('averages_settings_options', JSON.stringify(opts));
         }
         // Incognito: the default name and photo, and no email (it has no Profile step)
@@ -2796,12 +2365,7 @@
         if (incogDone) { try { ['averages_profile_name', 'fsmock_profile2'].forEach(k => localStorage.removeItem(k)); } catch (e) {} }
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
         if (accent) {
-          const themesOn = !!(window.AveragesFeatures && window.AveragesFeatures.on('windowed-themes'));
-          localStorage.setItem('averages_appearance', JSON.stringify({
-            accent,
-            ...(themesOn ? { theme: obTheme } : {}),
-            ...(themesOn && obBubblyBg ? { bubblyBg: obBubblyBg } : {}),
-          }));
+          localStorage.setItem('averages_appearance', JSON.stringify({ accent }));
         }
       } catch {}
 
@@ -2840,17 +2404,13 @@
 
     (function fullscreenOnboarding() {
       const view = document.getElementById('fsView');
-      const fsBtn = document.querySelector('.window-option[data-shape="fullscreen"]');
-      const winBtn = document.querySelector('.window-option[data-shape="windowed"]');
       const page = document.querySelector('.page');
-      if (!view || !fsBtn || !winBtn) return;
+      if (!view) return;
       const $ = id => document.getElementById(id);
       const ico = n => `<svg class="i" aria-hidden="true"><use href="#fs-i-${n}"/></svg>`;
       const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       const calm = () => document.body.classList.contains('potato-mode') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-      const allowed = () => !!(window.AveragesFeatures && window.AveragesFeatures.on('fullscreen'));
       const FS_DRAFT = 'averages_onboard_fs';
-      const WIN_PICKED = 'averages_onboard_win';   // they went back to Windowed: don't open Fullscreen for them again
       const ALL_STEPS = [['mode', 'Mode'], ['look', 'Look'], ['apps', 'Apps'], ['you', 'You']];
       const STEPS = () => (obIncog ? ALL_STEPS.filter(x => x[0] !== 'you') : ALL_STEPS);   // Incognito: no You step
       const TO_LIVE = { mode: 'mode', look: 'theme', apps: 'features', you: 'profile' };
@@ -2864,10 +2424,6 @@
       const shown = el => !!el && !el.hidden && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none';
 
       let on = false, step = 'mode', seen = ['mode'], theme = null, photo = null, verified = false, codeSent = false, finishing = false;
-      // Fullscreen has its own accent colors. Coming in with a background's accent, it starts on Punch;
-      // going back to Windowed without picking one puts the background's accent back.
-      let accentBefore = null;
-
       function toast(text) { const t = $('fsToast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
       const idx = s => STEPS().findIndex(x => x[0] === s);
 
@@ -2953,8 +2509,6 @@
       function lookDraw() {
         const cur = obLang(), devName = (OB_LANGS.find(x => x[0] === obDeviceLang()) || OB_LANGS[1])[1];
         $('fsLangs').innerHTML = OB_LANGS.map(([v, t]) => `<button class="ob-mode" type="button" data-fs-lang="${v}" aria-pressed="${cur === v}"${v === 'auto' ? ` title="${devName}"` : ''}>${v === 'auto' ? `${t} (${devName})` : t}</button>`).join('');
-        $('fsLays').innerHTML = [['windowed', 'Windowed', 'A lighter weight version of Averages.io.'], ['fullscreen', 'Fullscreen', 'Uses the whole screen. Our new look.']].map(([v, t, sub]) =>
-          `<button class="ob-opt" type="button" data-fs-lay="${v}" aria-pressed="${v === 'fullscreen'}"><b>${t}</b><small>${sub}</small></button>`).join('');
         $('fsSkins').innerHTML = FS_SKINS.map(([v, t, full]) =>
           `<button class="ob-thm ob-skin" type="button" data-fs-skin="${v}" aria-pressed="${fsSkin === v}"><span class="ob-pv ob-is" aria-hidden="true"><i class="isp-lg"></i><i class="isp-nm"></i><i class="isp-av"></i><i class="isp-rl"></i><i class="isp-sh"></i><i class="isp-h"></i><i class="isp-c1"></i><i class="isp-c2"></i><i class="isp-l1"></i><i class="isp-l2"></i><i class="isp-l3"></i></span><span class="lb">${t}<small>${full}</small></span></button>`).join('');
         const th = currentTheme();
@@ -2965,16 +2519,10 @@
       }
       $('fsSkins').addEventListener('click', e => { const b = e.target.closest('[data-fs-skin]'); if (!b) return; fsSkin = b.dataset.fsSkin; lookDraw(); const again = $('fsSkins').querySelector(`[data-fs-skin="${fsSkin}"]`); if (again) again.focus({ preventScroll: true }); });
       $('fsLangs').addEventListener('click', e => { const b = e.target.closest('[data-fs-lang]'); if (!b) return; obSetLang(b.dataset.fsLang); lookDraw(); const again = $('fsLangs').querySelector(`[data-fs-lang="${b.dataset.fsLang}"]`); if (again) again.focus({ preventScroll: true }); });
-      $('fsLays').addEventListener('click', e => {
-        const b = e.target.closest('[data-fs-lay]'); if (!b || b.dataset.fsLay !== 'windowed') return;
-        const logo = window.__averagesSplash; if (logo && logo.show) logo.show(1000);
-        leave();
-      });
       $('fsThms').addEventListener('click', e => { const b = e.target.closest('[data-fs-thm]'); if (!b) return; setTheme(b.dataset.fsThm); lookDraw(); const again = $('fsThms').querySelector(`[data-fs-thm="${b.dataset.fsThm}"]`); if (again) again.focus({ preventScroll: true }); });
       $('fsSws').addEventListener('click', e => {
         const b = e.target.closest('[data-fs-acc]'); if (!b) return;
         applyAccent(b.dataset.fsAcc);
-        accentBefore = null;
         lookDraw();
         const again = $('fsSws').querySelector(`[data-fs-acc="${b.dataset.fsAcc}"]`); if (again) again.focus({ preventScroll: true });
       });
@@ -3190,14 +2738,13 @@
 
       // ---------- in and out ----------
       function enter(opts = {}) {
-        if (on || !allowed()) return false;
+        if (on) return false;
         on = true;
         document.body.classList.add('fs-on');
         view.setAttribute('aria-hidden', 'false');
         if (page) page.inert = true;
-        windowOptions.forEach(o => { const me = o === fsBtn; o.classList.toggle('selected', me); o.setAttribute('aria-pressed', String(me)); });
         const a = accentNow();
-        if (!ACCENTS.some(x => x[2] === a)) { accentBefore = a; applyAccent(ACCENTS[0][2]); }
+        if (!ACCENTS.some(x => x[2] === a)) applyAccent(ACCENTS[0][2]);   // one of the app's seven colors
         if (opts.seen) seen = opts.seen;
         const live = (document.querySelector('.step-tab.active') || {}).dataset;
         const s = opts.step || FROM_LIVE[live && live.step] || 'look';
@@ -3205,40 +2752,17 @@
         go(s, opts.focus !== false);
         return true;
       }
-      function leave() {
-        if (!on) return;
-        on = false;
-        document.body.classList.remove('fs-on');
-        view.setAttribute('aria-hidden', 'true');
-        if (page) page.inert = false;
-        try { sessionStorage.setItem(WIN_PICKED, '1'); } catch (e) {}
-        if (accentBefore) { applyAccent(accentBefore); accentBefore = null; }
-        winBtn.click();
-        goToStep(TO_LIVE[step] || 'theme');
-        winBtn.focus({ preventScroll: true });
-      }
-      fsBtn.addEventListener('click', () => {
-        if (on) return;
-        try { sessionStorage.removeItem(WIN_PICKED); } catch (e) {}
-        const logo = window.__averagesSplash;
-        if (logo && logo.show && allowed()) logo.show(1000);
-        if (!enter()) { if (logo && logo.on) logo.hide(); winBtn.click(); }
-      });
-
       // Everything above can change on its own (Plus showing, an app connecting): follow it.
       const redraw = () => { if (!on) return; if (step === 'mode') { modesDraw(); navDraw(); } else if (step === 'apps') appsDraw(); else if (step === 'you') emailDraw(); };
       const mo = new MutationObserver(redraw);
       mo.observe(document.getElementById('modeOptions'), { subtree: true, attributes: true, childList: true, characterData: true });
       const integ = document.getElementById('integrationsCategory');
       if (integ) mo.observe(integ, { subtree: true, attributes: true, childList: true, characterData: true });
-      // The switch can go off (or come in late): Fullscreen only while it's on.
-      if (window.AveragesFeatures && window.AveragesFeatures.ready) Promise.resolve(window.AveragesFeatures.ready).then(() => { if (on && !allowed()) leave(); else start(); });
-
       // Left for Google or Microsoft sign-in and came back: same view, same step.
       window.addEventListener('pagehide', () => {
         if (finishing) return;
         try {
-          const d = { on, step, seen, theme, accent: on ? accentNow() : null, accentBefore, photo: photo && photo.length < 400000 ? photo : null };
+          const d = { on, step, seen, theme, accent: on ? accentNow() : null, photo: photo && photo.length < 400000 ? photo : null };
           sessionStorage.setItem(FS_DRAFT, JSON.stringify(d));
         } catch (e) {}
       });
@@ -3251,21 +2775,15 @@
         if (typeof d.photo === 'string' && /^data:image\/(png|jpe?g|webp);base64,/.test(d.photo)) { photo = d.photo; fsChosenPhoto = d.photo; }
         if (d.on && STEPS().some(x => x[0] === d.step)) {
           enter({ step: d.step, seen: Array.isArray(d.seen) ? d.seen.filter(k => STEPS().some(x => x[0] === k)) : undefined, focus: false });
-          const hex = /^#[0-9a-f]{6}$/i;
-          if (typeof d.accentBefore === 'string' && hex.test(d.accentBefore)) accentBefore = d.accentBefore;
           if (on && typeof d.accent === 'string' && ACCENTS.some(x => x[2] === d.accent.toLowerCase())) { applyAccent(d.accent.toLowerCase()); draw(step); }
         }
       }
-      // Fullscreen is the default while the switch is on: the page opens in it unless they picked Windowed.
       function start() {
-        if (on || !allowed()) return;
-        if (pending) { restore(); return; }
-        let picked = false;
-        try { picked = sessionStorage.getItem(WIN_PICKED) === '1'; } catch (e) {}
-        if (!picked) enter({ focus: false });
+        if (pending) restore();
+        if (!on) enter({ focus: false });
       }
       start();
-      window.__averagesFullscreen = { enter, leave, isOn: () => on };
+      window.__averagesFullscreen = { enter, isOn: () => on };
     })();
   </script>
 </body>

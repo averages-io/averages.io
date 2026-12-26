@@ -1,4 +1,4 @@
-// Feature switches in the app.
+// Feature switches in setup (the app's own pages read them in averages-fs.js and averages-fs-data.js).
 (function () {
   'use strict';
   const KEYS = [
@@ -6,9 +6,9 @@
     'schoology-signin', 'test-signin',
     'maintenance-banner',
     'turnin-feature', 'messaging-features', 'notifications-features',
-    'billing', 'calendar-sync', 'live-grades', 'fullscreen', 'windowed-themes',
+    'billing', 'calendar-sync', 'live-grades',
   ];
-  const DEFAULTS = { 'maintenance-banner': false, billing: true, 'windowed-themes': true };   // Windowed's themes: on for everyone (its old backgrounds are gone)
+  const DEFAULTS = { 'maintenance-banner': false, billing: true };
   const NAMES = {
     'canva-integration': 'Canva is', 'onedrive-integration': 'OneDrive is', 'drive-integration': 'Google Drive is',
     'schoology-signin': 'Signing in with Schoology is',
@@ -17,32 +17,12 @@
     billing: 'Averages Plus is',
     'calendar-sync': 'Calendar sync is',
   };
-  // Existing parts of the app, per switch (a selector each; all of them are hidden while it's off).
+  // Parts of setup, per switch (a selector each; all of them are hidden while it's off).
   const RULES = {
-    'canva-integration': [
-      '[data-source="canva"]', '[data-file-action="canva"]', '.pick-opt[data-value="canva"]',
-      '.integ-row[data-app="canva"]', '#fxNav [data-filter="canva"]', '.fx-chip[data-filter="canva"]', '#canvaPick',
-    ],
-    'drive-integration': [
-      '[data-source="gdrive"]', '[data-file-action="gdrive"]', '[data-save="gdrive"]', '.pick-opt[data-value="gdrive"]',
-      '.integ-row[data-app="gdrive"]', '#fxNav [data-filter="gdrive"]', '.fx-chip[data-filter="gdrive"]',
-    ],
-    'onedrive-integration': [
-      '[data-source="onedrive"]', '[data-save="onedrive"]', '.integ-row[data-app="onedrive"]',
-      '#fxNav [data-filter="onedrive"]', '.fx-chip[data-filter="onedrive"]',
-    ],
-    'schoology-signin': ['[data-lms="schoology"]'],
-    'turnin-feature': ['#addSubmissionBtn', '.submit-dropzone.live-drop', '[data-draft-action="submit"]'],
-    'messaging-features': [
-      '.nav-link[data-page="messages"]', '[data-href^="messages.html"]', '[href^="messages.html"]', '[href^="/messages"]', '[href^="/wn/messages"]',
-      '#block-messages', '#modalMessageBtn', '#tcMessage',
-    ],
-    'notifications-features': ['.settings-nav-item[data-section="notifications"]', '.settings-section[data-section="notifications"]'],
+    'canva-integration': ['.integ-row[data-app="canva"]', '#canvaPick'],
+    'drive-integration': ['.integ-row[data-app="gdrive"]'],
+    'onedrive-integration': ['.integ-row[data-app="onedrive"]'],
   };
-  // Pages that are a feature on their own: a notice goes over them while it's off.
-  const PAGES = [
-    { path: /^\/wn\/messages(\.html)?\/?$/, key: 'messaging-features', title: 'Messages is turned off right now', text: 'You can still message your teachers on Schoology. Check back here later.', back: ['/wn/home', 'Back to Home'] },
-  ];
   const CACHE = 'averages_features';
   const API = window.location.hostname.endsWith('averages.io') ? 'https://api.averages.io' : 'http://localhost:8787';
   const root = document.documentElement;
@@ -62,23 +42,13 @@
       const sels = ['[data-feature~="' + k + '"]'].concat(RULES[k] || []);
       out.push(sels.map((s) => 'html[data-feature-off~="' + k + '"] ' + s).join(',\n'));
     });
-    // The API-key form serves Schoology keys and the reviewer account: gone only when both are off.
-    // (It only shows with ?keys on the sign-in page.)
-    out.push('html[data-feature-off~="schoology-signin"][data-feature-off~="test-signin"] #devKeys');
-    // "Save to cloud" with neither cloud.
-    out.push('html[data-feature-off~="drive-integration"][data-feature-off~="onedrive-integration"] [data-file-action="cloud"]');
     // Preview tags: hidden unless that key is a preview for this student.
     out.push('[data-preview-tag]:not(.avf-preview-on)');
     return out.join(' { display: none !important; }\n') + ' { display: none !important; }\n'
       + '.avf-banner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:12px;max-width:min(640px,calc(100vw - 32px));padding:10px 10px 10px 16px;border-radius:14px;background:#14151f;color:#fff;font:700 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)}'
       + '.avf-banner svg{flex:none;width:18px;height:18px}'
       + '.avf-banner button{flex:none;display:grid;place-items:center;padding:0;width:28px;height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font:700 16px/1 sans-serif;cursor:pointer}'
-      + '.avf-banner.toast{bottom:auto;top:16px}'
-      + '.avf-page{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(20,21,31,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}'
-      + '.avf-card{max-width:420px;width:100%;padding:28px 24px;border-radius:20px;background:#fff;color:#14151f;text-align:center;font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.3)}'
-      + '.avf-card h2{margin:0 0 8px;font-size:19px;font-weight:800}'
-      + '.avf-card p{margin:0 0 18px;color:#4b4d63}'
-      + '.avf-card a{display:inline-block;padding:10px 18px;border-radius:999px;background:#3d3f9e;color:#fff;font-weight:800;text-decoration:none}';
+      + '.avf-banner.toast{bottom:auto;top:16px}';
   }
 
   function apply() {
@@ -94,7 +64,7 @@
         el.classList.toggle('avf-preview-on', keys.some((k) => previews.includes(k)));
       });
     });
-    whenBody(() => { banner(); pageNotice(); });
+    whenBody(banner);
     try { window.dispatchEvent(new CustomEvent('averages:features', { detail: { on } })); } catch { /* old browser */ }
   }
 
@@ -126,26 +96,6 @@
       try { sessionStorage.setItem(dismissedKey(msg), '1'); } catch { /* storage off */ }
       el.remove();
     });
-    document.body.appendChild(el);
-  }
-
-  function pageNotice() {
-    const old = document.getElementById('avfPage');
-    const page = PAGES.find((p) => p.path.test(window.location.pathname));
-    if (!page || on(page.key)) { if (old) old.remove(); return; }
-    if (old) return;
-    const el = document.createElement('div');
-    el.id = 'avfPage';
-    el.className = 'avf-page';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-labelledby', 'avfPageTitle');
-    el.innerHTML = '<div class="avf-card"><h2 id="avfPageTitle"></h2><p></p><a></a></div>';
-    el.querySelector('h2').textContent = page.title;
-    el.querySelector('p').textContent = page.text;
-    const a = el.querySelector('a');
-    a.href = page.back[0];
-    a.textContent = page.back[1];
     document.body.appendChild(el);
   }
 
@@ -230,12 +180,6 @@
       })
       .catch(() => { /* keep everyone else's view */ });
   }
-
-  // Client-side navigation (Next.js): page notices follow the address.
-  let last = window.location.pathname;
-  setInterval(() => {
-    if (window.location.pathname !== last) { last = window.location.pathname; whenBody(pageNotice); }
-  }, 500);
 
   window.AveragesFeatures = { on, ready, preview, keys: KEYS.slice() };
 })();

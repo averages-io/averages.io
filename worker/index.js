@@ -5,11 +5,11 @@
 const SIGNED_IN_COOKIE = "averages_signed_in";
 const BOUNCE_COOKIE = "averages_bounced";
 const BOUNCE_SECONDS = 15;
-/** Where "/" sends a signed-in student: set by the app's pages from the look and Open to they picked. */
+/** Where "/" sends a signed-in student: set by the app's pages from the Open to they picked. */
 const START_COOKIE = "averages_start";
-// Fullscreen's pages are at the top level, Windowed's under /wn/; "/IS/..." is how Fullscreen's were saved until 2026-12
+// "/wn/..." and "/IS/..." are how it was saved until 2026-12, when the app had two looks: the same pages, without that part
 const START_RE = /^\/(wn\/|IS\/)?(home|courses|calendar|grades|messages|assignments|files|contacts)$/;
-/** Fullscreen's Home: shown at "/" itself. */
+/** Home: shown at "/" itself. */
 const HOME = "/home";
 
 /** @param {string | null} header @param {string} name */
@@ -37,8 +37,7 @@ export function hasCookie(header, name) {
 }
 
 /**
- * Where a request for "/" should go: the start page ("/home" for Fullscreen's Home, which "/" shows itself; "/grades",
- * "/wn/home", ...), or null for the sign-in page.
+ * Where a request for "/" should go: the start page ("/home" for Home, which "/" shows itself; "/grades", ...), or null for the sign-in page.
  * @param {Request} request
  */
 export function frontDoor(request) {
@@ -48,11 +47,10 @@ export function frontDoor(request) {
   if (KEEP_PARAMS.some((p) => url.searchParams.has(p))) return null;
   const cookies = request.headers.get("Cookie");
   if (!hasCookie(cookies, SIGNED_IN_COOKIE) || hasCookie(cookies, BOUNCE_COOKIE)) return null;
-  // The page they open to: Fullscreen's Home (shown right here), another page they picked, or Windowed's. A Windowed
-  // student without the cookie yet gets Fullscreen's Home, which sends them on to Windowed's.
+  // The page they open to: Home (shown right here), or another one they picked
   let start = "";
   try { start = decodeURIComponent(cookieValue(cookies, START_COOKIE)); } catch { start = ""; }
-  return START_RE.test(start) ? start.replace(/^\/IS\//, "/") : HOME;
+  return START_RE.test(start) ? start.replace(/^\/(IS|wn)\//, "/") : HOME;
 }
 
 /**
@@ -82,7 +80,7 @@ function signinPage(request, env) {
 }
 
 /**
- * Fullscreen's Home, shown at "/" for a signed-in student (the address stays "/"). Marked as bounced like a redirect
+ * Home, shown at "/" for a signed-in student (the address stays "/"). Marked as bounced like a redirect
  * from "/" is: if the session turns out to be gone, the page sends them back to "/" and gets the sign-in page, not a loop.
  * @param {Request} request @param {{ ASSETS: { fetch: (r: Request) => Promise<Response> } }} env
  */

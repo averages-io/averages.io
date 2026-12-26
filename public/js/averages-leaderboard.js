@@ -78,7 +78,9 @@
 .lb-zero{margin:12px 4px 0;font-size:15px;font-weight:700;color:var(--ink-2)}.lb-sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .lb-rest .lb-far{margin-top:14px}.lb-rest .lb-far::before{content:"";position:absolute;left:0;right:0;top:-12px;border-top:2px dashed var(--inner)}
 .lb-few.lb-duo{display:block}.lb-few .lb-rest{max-width:640px;margin-inline:auto}
-.lb-load{display:grid;gap:10px}.lb-load>div{height:52px;border-radius:14px;background:var(--panel)}.lb-load>div:first-child{height:220px;border-radius:24px}
+/* while it loads: the page it's about to be, in the same sizes, so nothing moves when the real one lands (skeleton()) */
+.lb-load .skel-bar{display:block;max-width:100%}.lb-load .lb-ln{display:inline;color:transparent!important;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;user-select:none}.lb-load .lb-seg{pointer-events:none}.lb-load .lb-cd{box-shadow:none;background:color-mix(in srgb,var(--md) 26%,var(--sheet))}.lb-load .lb-cd .lb-in{background:var(--panel);transform:none}.lb-load .lb-p1{--md:#f5ac12}.lb-load .lb-p2{--md:#8f9db3}.lb-load .lb-p3{--md:#c0733a}.lb-load .lb-cd .lb-nt{width:100%;gap:calc(var(--w)*.05)}
+.lb-load .lb-rest .lb-fill>span{background:var(--panel)}.lb-load .lb-rest .lb-pic{border-color:var(--sheet);background:var(--panel);box-shadow:none;overflow:hidden}.lb-load .lb-jn{background:var(--panel);color:var(--ink)}.lb-load .lb-jn .lb-em{filter:none}.lb-load .lb-jn h2{padding:.09em 0;max-width:none}.lb-load .lb-jn h2{display:grid;gap:.18em;width:100%}.lb-load .lb-wait h2,.lb-load .lb-wait p{display:grid;gap:10px;width:100%}.lb-load .lb-ft .skel-bar:first-child{margin-right:auto}
 .lb-cz a.btn{text-decoration:none}.lb-sws button>span:last-child{max-width:100%;text-align:center}
 .lb-ask{border:0;margin:auto;padding:24px;width:min(420px,calc(100vw - 24px));border-radius:24px;background:var(--sheet);color:var(--ink);box-shadow:0 40px 90px -20px rgba(0,0,0,.7)}.lb-ask::backdrop{background:rgba(6,7,12,.66)}.lb-ask h3{margin:0 0 8px;font-size:22px;font-weight:900;font-style:italic;letter-spacing:-.02em}.lb-ask p{margin:0;font-size:15.5px;font-weight:700;line-height:1.45;color:var(--ink-2)}.lb-ask .lb-czf{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:22px}.lb-ask .lb-czf span{margin-right:auto;font-size:14px;font-weight:700;color:var(--ink-2)}`;
   const PASS = '<svg class="lb-pass" viewBox="0 0 118 58" role="img" aria-label="Averages Plus"><path d="M8 1h80a5 5 0 0 0 10 0h12a7 7 0 0 1 7 7v42a7 7 0 0 1-7 7H98a5 5 0 0 0-10 0H8a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M8 1h80a5 5 0 0 0 5 5v46a5 5 0 0 0-5 5H8a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7z" fill="#dc5630"/><path d="M98 1h12a7 7 0 0 1 7 7v42a7 7 0 0 1-7 7H98a5 5 0 0 0-5-5V6a5 5 0 0 0 5-5z" fill="#a92f33"/><path d="M93 9v42" stroke="#fff" stroke-width="2" stroke-dasharray="3 3.500"/><text x="11" y="39" font-size="31" font-weight="900" font-style="italic" letter-spacing="-1.500" fill="#fff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif">Plus</text></svg>';
@@ -341,22 +343,25 @@
   /* ---------- the page ---------- */
   const G = [['A', 10], ['B', 7], ['C', 4], ['D', 1]];
   const KEY = `<section class="lb-key"><h3>How points work</h3><div class="lb-ks"><div class="lb-kt"><div><b>Turned in on time</b><i>+10</i></div><div><b>A day early</b><i>+5</i></div></div><div class="lb-ka"><h4 id="lbAg">Assignment Grades</h4><div class="lb-kg" role="group" aria-labelledby="lbAg">${G.map(([l, p]) => `<div class="lb-gk"><span class="lb-stk lb-g${l}" data-no-t>${l}</span><i>+${p}</i></div>`).join('')}</div></div></div></section>`;
+  // words that aren't known yet (or not theirs yet), as bars that wrap just like them
+  const line = (t) => `<span class="skel-bar lb-ln">${t}</span>`;
+  const ABOUT = 'Earn points for good grades and on-time work. Classmates see your made-up name and total points, not your real name. Your points go up as soon as something is graded.';
   /** The next thing to turn in here, what it's worth, and the place it would put you in. */
-  function nextUp() {
+  function nextUp(loading) {
     const a = O.next(); if (!a) return '';
-    const early = a.dueAt - Date.now() > 864e5, n = early ? 15 : 10, l = rows(B.month), m = find(l), have = B.me ? B.me.month : 0;
+    const early = a.dueAt - Date.now() > 864e5, n = early ? 15 : 10, l = loading ? [] : rows(B.month), m = find(l), have = !loading && B.me ? B.me.month : 0;
     let say = early ? 'Turn it in today for 15 points. A good grade adds more.' : 'Turn it in on time for 10 points. A good grade adds more.';
-    if (B.open) {
+    if (!loading && B.open) {
       const to = 1 + l.filter((x) => !x.me && x.p >= have + n).length;
       if (to <= SHOWN && (!m || to < m.i)) say = early ? `Turn it in today and you'd be in ${ord(to)}. A good grade adds more.` : `Turn it in on time and you'd be in ${ord(to)}. A good grade adds more.`;
     }
-    return `<div class="lb-nxt"><span class="lb-worth">+${n}</span><div class="lb-tx"><b>${esc(a.name)}</b><small>${say}</small></div><button class="btn primary" data-turnin="${esc(a.id)}">${ico('upload')}Turn in</button></div>`;
+    return `<div class="lb-nxt"><span class="lb-worth">+${n}</span><div class="lb-tx"><b>${esc(a.name)}</b><small${loading ? ' aria-hidden="true"' : ''}>${loading ? line(say) : say}</small></div><button class="btn primary" data-turnin="${esc(a.id)}">${ico('upload')}Turn in</button></div>`;
   }
   const foot = () => `<div class="lb-ft">${B.plus === 'free' ? '<span></span>' : '<span>Backgrounds come with Averages Plus</span>'}<button class="btn" data-lb="custom">${ico('brush')}Customize</button><button class="btn" data-lb="leave">Leave</button></div>`;
 
   function drawJoin(note) {
     if (!pick) pick = roll('Lucky Turtle', 'both');
-    O.box.innerHTML = `<div class="lb-root"><section class="lb-jn"><h2>You're <span data-no-t>${esc(pick)}</span>.</h2><p>Earn points for good grades and on-time work. Classmates see your made-up name and total points, not your real name. Your points go up as soon as something is graded.</p><div class="lb-r"><button class="btn" data-lb="join">Join</button><button class="btn lb-g2" data-lb="roll">${DICE}Shuffle</button></div><small class="lb-note" role="status">${note || (B.open ? '' : `${B.count} of ${B.need} joined so far. It opens at ${B.need}.`)}</small>${em(pick)}</section>${KEY}</div>`;
+    O.box.innerHTML = `<div class="lb-root"><section class="lb-jn"><h2>You're <span data-no-t>${esc(pick)}</span>.</h2><p>${ABOUT}</p><div class="lb-r"><button class="btn" data-lb="join">Join</button><button class="btn lb-g2" data-lb="roll">${DICE}Shuffle</button></div><small class="lb-note" role="status">${note || (B.open ? '' : `${B.count} of ${B.need} joined so far. It opens at ${B.need}.`)}</small>${em(pick)}</section>${KEY}</div>`;
   }
   function drawWaiting() {
     O.box.innerHTML = `<div class="lb-root"><section class="lb-wait"><div class="lb-cd lb-me lb-p3${bgOn() ? ' lb-has' : ''}" style="--c:${tint(B.me.name)}"><div class="lb-in">${holo(bgOn())}<span class="lb-pl2" data-no-t>${B.count}/${B.need}</span>${em(B.me.name)}<span class="lb-nt"><b data-no-t>${esc(B.me.name)}</b><i>${B.me.month}</i></span></div></div><div><h2>You're in.</h2><p>The leaderboard opens when ${B.need} people in this class have joined. So far it's ${B.count}.</p><p>You have ${B.me.month} points this month.</p></div></section>${nextUp()}${KEY}${foot()}</div>`;
@@ -393,13 +398,36 @@
   const OVER = '.ti-scrim,.tn-scrim,.lb-dlg'; let held = 0;
   let now = [];   // the places on screen (or being moved to)
 
+  /**
+   * What shows while the board loads. The words that never change are the real ones; the rest is bars in the shape of
+   * the page this most likely is: the board, waiting for more people (joined, never seen open), or joining. A board
+   * seen here before gets as many people as it had, with bars as long as theirs were.
+   */
+  function skeleton() {
+    const bar = (w, h, r) => `<span class="skel-bar" style="width:${w};height:${h}${r ? ';border-radius:' + r : ''}"></span>`;
+    const card = (i, w) => `<div class="lb-cd lb-p${i}"><div class="lb-in">${bar('38%', 'calc(var(--w)*.15)', '8px')}<span class="lb-em">${bar('100%', '100%', '32%')}</span><span class="lb-nt">${bar(w, 'calc(var(--w)*.085)')}${bar('30%', 'calc(var(--w)*.085)')}</span></div></div>`;
+    const kept = LS.get(SEEN)[O.id], inIt = kept || LS.get('averages_leaderboards')[O.id];
+    let top;
+    if (kept) {
+      const had = ((kept[per] || {}).rows || []).slice(0, SHOWN), l = had.length ? had.map((x) => +x.points || 0) : Array.from({ length: SHOWN }, (_, i) => SHOWN - i), R = l.slice(3), hi = R[0], lo = R[R.length - 1];
+      const names = ['126px', '104px', '138px', '96px', '118px', '108px', '130px'];
+      top = `<div class="lb-hd"><h2>Leaderboard</h2><div class="lb-seg"><span class="lb-thumb"></span><button tabindex="-1" aria-pressed="${per === 'month'}">This month</button><button tabindex="-1" aria-pressed="${per === 'term'}">This term</button></div></div>
+        <div class="lb-vw lb-duo${l.length < 4 ? ' lb-few' : ''}" aria-hidden="true"><div class="lb-fan">${[['64%', 1], ['72%', 2], ['58%', 3]].slice(0, l.length).map(([w, i]) => card(i, w)).join('')}</div><div class="lb-rest">${R.map((p, i) => `<div><span class="lb-k">${i + 4}</span><div class="lb-br" style="--v:${(hi > lo ? (p - lo) / (hi - lo) : .6).toFixed(3)}"><span class="lb-fill"><span></span></span><b>${bar(names[i % 7], '13px')}</b>${bar('30px', '13px')}</div><span class="lb-pic">${bar('62%', '62%', '32%')}</span></div>`).join('')}</div></div>`;
+    } else if (inIt) {
+      top = `<section class="lb-wait" aria-hidden="true">${card(3, '58%')}<div><h2>${bar('min(180px,70%)', '30px', '10px')}</h2><p>${bar('min(420px,100%)', '13px')}${bar('min(280px,80%)', '13px')}</p></div></section>`;
+    } else {
+      top = `<section class="lb-jn" aria-hidden="true"><h2>${bar('min(250px,60%)', '.8em', '14px')}${bar('min(340px,80%)', '.8em', '14px')}</h2><p>${line(ABOUT)}</p><div class="lb-r">${bar('82px', '48px', '14px')}${bar('126px', '48px', '14px')}</div><small></small><span class="lb-em">${bar('100%', 'auto;aspect-ratio:1', '34%')}</span></section>`;
+    }
+    O.box.innerHTML = `<div class="lb-root lb-load" aria-busy="true">${top}${inIt ? nextUp(true) : ''}${KEY}${inIt ? `<div class="lb-ft" aria-hidden="true">${bar('min(230px,26%)', '12px')}${bar('124px', '38px', '13px')}${bar('72px', '38px', '13px')}</div>` : ''}</div>`;
+    thumb();
+  }
   function oops(retry) {
     O.box.innerHTML = `<div class="lb-root"><div class="lb-none"><b>Couldn't load the leaderboard.</b><span>${retry}</span><button class="btn" data-lb="again">Try again</button></div></div>`;
   }
   const send = (method, path, json) => O.api('/leaderboard/' + O.id + path, json === undefined ? { method } : { method, json });
   async function load() {
     const mine = O;
-    O.box.innerHTML = '<div class="lb-root lb-load" aria-busy="true"><div></div><div></div><div></div><div></div></div>';
+    skeleton();
     try {
       const [b] = await Promise.all([send('GET', ''), art_()]);
       if (O !== mine) return; B = b;

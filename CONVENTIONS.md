@@ -5,9 +5,9 @@ big rewrite. `npm run lint` checks the scripts in `public/js`, `scripts` and `wo
 files). The inline scripts in `fs-src/*.html` and `pages-src/*.html` aren't linted yet.
 
 ## Where things go
-- Fullscreen pages: `fs-src/<page>.html`, built by `scripts/build-fs.mjs` into `public/` (the top-level addresses:
-  `/home`, `/grades` ...; Home is also `/`). Old `/IS/` and `/fs/` addresses still open them.
-- Windowed pages: `pages-src/<page>.html`, ported by `scripts/port-pages.mjs` to `app/wn/` (addresses under `/wn/`).
+- The app's pages: `fs-src/<page>.html`, built by `scripts/build-fs.mjs` into `public/` (the top-level addresses:
+  `/home`, `/grades` ...; Home is also `/`). Old `/IS/`, `/fs/` and `/wn/` addresses still open them.
+- Setup: `pages-src/onboarding.html`, ported by `scripts/port-pages.mjs` to `app/onboard/` (`/onboard`).
 - Code more than one page uses goes in `public/js/averages-<thing>.js`, not copied into each page. Fullscreen-only
   shared code goes in `averages-fs-*.js` or `averages-fs-data.js` (`FSD` data, `FSX` helpers, `FSA.adapt`).
 - New shared globals are named `Av<Thing>` (as `AvI18n`). The existing `FSD`, `FSX`, `FSA` stay as they are.
@@ -39,5 +39,5 @@ files). The inline scripts in `fs-src/*.html` and `pages-src/*.html` aren't lint
 
 ## Checking a change
 - `npm run build` (port, verify, next build) must pass.
-- For page changes: open every changed Fullscreen page in Firefox, light and dark, and check there are no
+- For page changes: open every changed page in Firefox, light and dark, and check there are no
   console errors.

@@ -595,8 +595,8 @@
   }
   // ---------- grades that moved since the page drew, rolled to their new values ----------
   // Each class's numbers on the page sit inside something that names the class (data-go="class:<id>", data-c="<id>"
-  // and so on); on the course hub, the whole page is that class. A changed percentage there rolls up or down like the
-  // Windowed pages' live grades (averages-live.js), with its letter beside it, and the class keeps its new numbers.
+  // and so on); on the course hub, the whole page is that class. A changed percentage there rolls up or down
+  // (averages-live.js), with its letter beside it, and the class keeps its new numbers.
   var CUTS = [[97, 'A+'], [93, 'A'], [90, 'A-'], [87, 'B+'], [83, 'B'], [80, 'B-'], [77, 'C+'], [73, 'C'], [70, 'C-'], [67, 'D+'], [63, 'D'], [60, 'D-'], [0, 'F']];
   function letterOf(p) { for (var i = 0; i < CUTS.length; i++) if (p >= CUTS[i][0]) return CUTS[i][1]; return 'F'; }
   function rollText(node, to, up) {
@@ -739,7 +739,7 @@
   }
   ['fs:ready', 'fs:notis', 'fs:seen', 'fs:synced'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(sideCounts, ev === 'fs:ready' ? 400 : 0); }); });
   window.addEventListener('storage', function (e) { if (e.key === 'averages_seen') { stickCache = null; try { window.dispatchEvent(new CustomEvent('fs:seen', { detail: { pulled: true } })); } catch (x) { sideCounts(); } } });   // another tab: fs:seen recounts the sidebar and the bell
-  // a Windowed color was swapped for Fullscreen's red (averages-fs.js): the account's copy gets it too
+  // a color that isn't one of the seven was swapped for the default red (averages-fs.js): the account's copy gets it too
   window.addEventListener('fs:ready', function () { if (window.__fsAccentReset) { window.__fsAccentReset = false; setTimeout(function () { FSX.syncPush(); }, 2500); } });
   // What's been seen on the student's other devices: read again when this tab comes back and with each background check,
   // not only when a page opens. A page left open on one device used to keep showing a notification that was already
@@ -866,7 +866,7 @@
     }, 2500);
   });
   window.addEventListener('fs:ready', function () { setTimeout(function () { if (window.FSX && FSX.people) FSX.people(); }, 4000); });
-  window.addEventListener('fs:ready', function () { setTimeout(noteRecent, 50); setTimeout(function () { if (window.FSX && FSX.syncWindowType) FSX.syncWindowType(); }, 1200); });
+  window.addEventListener('fs:ready', function () { setTimeout(noteRecent, 50); setTimeout(function () { if (window.FSX && FSX.syncFirst) FSX.syncFirst(); }, 1200); });
   window.addEventListener('hashchange', function () { setTimeout(noteRecent, 50); });
 
   // ---------- the sidebar and top bar between pages ----------
@@ -979,7 +979,7 @@
     }, function () {});
   }
 
-  // ---------- caches (the Windowed pages' own, so both looks share them) ----------
+  // ---------- caches ----------
   var FIVE_MIN = 5 * 60 * 1000;
   function cacheRead(key, field, who) {
     var raw = sget(key); if (!raw) return undefined;
@@ -1357,7 +1357,7 @@
     if (window.AvI18n && window.FSD && window.FSD.CLASSES) window.AvI18n.items(window.FSD.CLASSES.filter(function (c) { return c.name === c.origName; }).map(function (c) { return c.name; }));
     // a course hub needs one of the student's classes; anything else goes to Courses
     if (page === 'course-hub' && !window.FSD.C[courseQ]) {
-      // From a Windowed address (/course-home?id=<class>, /assignment?id=<assignment>): find the class, then go there
+      // From an old address (/course-home?id=<class>, /assignment?id=<assignment>; scripts/build-fs.mjs): find the class, then go there
       var qid = Q.get('id') || '', F = window.FSD, cid = F.C[qid] ? qid : '';
       if (!cid && qid) { var a = F.ASG.filter(function (x) { return x.id === qid; })[0]; if (a) cid = a.c; }
       if (!cid && qid) Object.keys(F.gradebook).forEach(function (c) { if (!cid && F.C[c] && ((F.gradebook[c] || {}).categories || []).some(function (k) { return (k.assignments || []).some(function (x) { return String(x.id) === qid; }); })) cid = c; });
@@ -1372,7 +1372,6 @@
   });
 
   // ---------- acting for real ----------
-  var WINDOWED = { home: '/wn/home', courses: '/wn/courses', grades: '/wn/grades', assignments: '/wn/assignments', files: '/wn/files', calendar: '/wn/calendar', messages: '/wn/messages', contacts: '/wn/contacts', settings: '/wn/settings' };
   function schoologyHost() {
     var host = '';
     try { var s = (JSON.parse(LS.getItem('averages_login_school') || 'null') || {}).schoology; host = s && s.domain || ''; } catch (e) { /* none saved */ }
@@ -1883,25 +1882,22 @@
     newTab: function (u) { var w = window.open(u, '_blank', 'noopener'); if (w) w.opener = null; },
     apiBase: API,
     /**
-     * Sync across devices (Classic only): the same record the Windowed Settings pushes (PUT /sync/settings:
-     * settingsOptions, appearance, darkMode, profile). Pictures go as their stored references; a picture
-     * changed on this device and not uploaded yet is left to the Windowed Settings, so nothing is lost.
+     * Sync across devices (Classic only), once a tab: an account with no copy yet gets this device's
+     * (PUT /sync/settings: settingsOptions, appearance, darkMode, profile).
      */
-    syncWindowType: function () {
+    syncFirst: function () {
       // also the language picked in onboarding: sent once when the account's copy has none yet,
       // so a language chosen on another device is never overwritten
       var me = window.FSD && window.FSD.me, LSs = window.sessionStorage;
       try { if (LSs.getItem('averages_fs_wt') === '1') return; LSs.setItem('averages_fs_wt', '1'); } catch (e) { return; }
       var opts = FSX.lget('averages_settings_options') || {};
       if (!me || me.incognito) return;
-      if (opts.windowType !== 'fullscreen' && typeof opts.language !== 'string') return;
       try { if (LS.getItem('averages_account_mode') === 'incognito') return; } catch (e) { return; }
       FSX.api('/sync/settings').then(function (rec) {
         // the account has no copy yet (set up before onboarding saved one): this device's becomes it
         if (rec && rec.settings === null) { FSX.seedSync(); return; }
         var st = rec && rec.settings; if (!st || typeof st !== 'object' || typeof rec.settingsUpdatedAt !== 'string') return;
         var so = st.settingsOptions && typeof st.settingsOptions === 'object' ? st.settingsOptions : {}, add = {};
-        if (opts.windowType === 'fullscreen' && so.windowType !== 'fullscreen') { add.windowType = 'fullscreen'; add.fsTheme = opts.fsTheme || 'is'; }
         if (typeof opts.language === 'string' && typeof so.language !== 'string') add.language = opts.language;
         if (!Object.keys(add).length) return;
         var mine = (FSX.lget('averages_sync_meta') || {}).settingsUpdatedAt === rec.settingsUpdatedAt;
@@ -1947,7 +1943,7 @@
       try { LS.setItem('fsmock_srecent', JSON.stringify([q].concat(FSX.recentSearches().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); })).slice(0, 8))); } catch (e) { /* storage off */ }
     },
     recentRemove: function (q) { try { LS.setItem('fsmock_srecent', JSON.stringify(FSX.recentSearches().filter(function (x) { return x !== q; }))); } catch (e) { /* storage off */ } },
-    /** This device's settings, as the account's copy holds them; null while a picture waits to be uploaded (Windowed Settings sends it). */
+    /** This device's settings, as the account's copy holds them; null while a picture waits to be uploaded. */
     _syncMine: function () {
       var raw = function (k) { try { return LS.getItem(k); } catch (e) { return null; } };
       var opts = FSX.lget('averages_settings_options') || {}; delete opts.browserNotifications; delete opts.syncAcrossDevices;   // per browser / not a setting (Classic always syncs)
@@ -1958,7 +1954,7 @@
         ok = false; return v;
       };
       var ap = FSX.lget('averages_appearance'), pr = FSX.lget('averages_profile');
-      if (ap && typeof ap === 'object') { ap = Object.assign({}, ap); delete ap.background; }   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
+      if (ap && typeof ap === 'object') { ap = Object.assign({}, ap); delete ap.background; }   // old uploaded backgrounds are gone
       if (pr && typeof pr === 'object') pr = Object.assign({}, pr, { photo: ref('photo', pr.photo) });
       if (!ok) return null;
       var settings = { settingsOptions: opts, appearance: ap, darkMode: raw('averages_dark_mode') || 'auto', profile: pr };   // 'auto' = System, so it syncs too
@@ -2010,7 +2006,7 @@
     /**
      * Sync across devices, the other way:
      * the account's copy comes back to this device when it changed somewhere else (on open, every 5 minutes, and
-     * when the tab comes back). The same rules as Windowed's adoptSyncedRecord (app/lib/averages.ts): notifications
+     * when the tab comes back). The same rules as setup's adoptSyncedRecord (app/lib/averages.ts): notifications
      * on/off stays this browser's; pictures come from /media/<kind> only when theirs is newer. Theme and accent
      * change on this page at once; the rest shows on the next page.
      */
@@ -2055,7 +2051,7 @@
           }).catch(function () { return undefined; });
         };
         var localPr = FSX.lget('averages_profile');
-        var apP = Promise.resolve(null);   // (the appearance has no picture any more: Windowed's old backgrounds are gone)
+        var apP = Promise.resolve(null);   // (the appearance has no picture any more)
         var prP = st.profile && typeof st.profile === 'object' ? picture('photo', st.profile.photo, localPr && localPr.photo) : Promise.resolve(null);
         return Promise.all([apP, prP]).then(function (pics) {
           FSX._adopting = true;   // these writes are the account's, not changes to send back (FSX.syncPush)
@@ -2069,10 +2065,10 @@
           var redAgain = false;
           if (st.appearance && typeof st.appearance === 'object') {
             var ap = Object.assign({}, st.appearance);
-            // Fullscreen has seven colors: anything else (a Windowed one) comes in as its default red, and goes back up so
+            // there are seven colors: anything else comes in as the default red, and goes back up so
             // every device agrees (same rule as averages-fs.js)
             if (ap.accent && ['#b8352f', '#2f5fb3', '#2e7d4f', '#7a3fa0', '#b25600', '#0f7470', '#44465a'].indexOf(String(ap.accent).toLowerCase()) < 0) { ap.accent = '#b8352f'; redAgain = true; }
-            delete ap.background;   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
+            delete ap.background;   // old uploaded backgrounds are gone
             changed = put('averages_appearance', JSON.stringify(ap)) || changed;
           }
           if (st.profile && typeof st.profile === 'object') {
@@ -2145,7 +2141,6 @@
     },
     schoology: function (path) { return 'https://' + schoologyHost() + (path || ''); },
     schoologyHost: schoologyHost,
-    windowedPath: function (p) { return WINDOWED[p] || '/wn/home'; },
     api: function (path, opts) {
       opts = opts || {};
       var init = { method: opts.method || 'GET', credentials: 'include', cache: 'no-store', headers: {} };
@@ -2219,8 +2214,8 @@
       return m < 1 ? 'Synced just now' : m < 60 ? 'Synced ' + m + ' min ago' : 'Synced ' + Math.round(m / 60) + ' h ago';
     },
     signOut: function () { window.location.href = '/signout'; },
-    /** Notifications already opened (the Windowed bell's list, averages_seen). kind: 'u' update, 'g' grade, 'm' message. */
-    /** The student's course order (shared with Windowed): ids, or [] for the school's. set() saves it for both looks. */
+    /** Notifications already opened (averages_seen). kind: 'u' update, 'g' grade, 'm' message. */
+    /** The student's course order: ids, or [] for the school's. */
     courseOrder: {
       get: function () { var v = lget('averages_course_order'); return Array.isArray(v) ? v.map(String) : []; },
       set: function (ids) { lset('averages_course_order', ids.map(String)); },
@@ -2884,7 +2879,7 @@
       if (!f.id || !C[f.course] || !f.at || now - f.at > 2 * DAY || f.kind === 'submission') return;
       NT.push({ id: 'f:' + f.id, kind: 'f', raw: String(f.id), ago: Math.max(0, Math.round((now - f.at) / 60000)), c: f.course, k: 'new', ic: 'material', t: f.name || 'File', d: f.parentTitle ? 'In ' + f.parentTitle : 'New file', unread: true, mat: f.parent || '' });
     });
-    // Only what's new to the student counts; seen ones (here or in Windowed) are already "seen".
+    // Only what's new to the student counts; seen ones are already "seen".
     seen.ages(NT);   // over 15 days old counts as seen (FSX.seen.has)
     var NT_SEEN_IDS = NT.filter(function (it) { return !it.unread || seen.has(it.kind, it.raw); }).map(function (it) { return it.id; });
 

@@ -61,10 +61,9 @@ Licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
 ## Fredoka font
 
-**File:** `public/fonts/fredoka-700.woff2`
+**Files:** built into each page in `fs-src/`
 
-Fredoka Bold (Latin subset), used for the labels on the file type icons
-(`public/js/averages-file-icons.js`). Redistributed unmodified, from the
+Fredoka Bold (Latin subset), used for the labels on the file type icons. Redistributed unmodified, from the
 Fontsource package of the Google Fonts release.
 
 - **Source:** https://github.com/hafontia/Fredoka-One, via https://fontsource.org/fonts/fredoka

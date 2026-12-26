@@ -1,4 +1,4 @@
-// Builds the Fullscreen pages.
+// Builds the app's pages (fs-src/ -> public/): everything but setup, sign-out and the picture check (app/).
 import * as SHARED from "./signin-shared.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, "../fs-src");
-// Fullscreen is the main look: its pages are at the top level (/home, /grades ...). Windowed is under /wn/ (port-pages.mjs).
 const OUT = path.resolve(HERE, "../public");
 // Older addresses that still have to open the right page: /IS/<page> (until 2026-12) and /fs/<page> (before 10-30)
 const OLD_DIRS = [path.resolve(HERE, "../public/IS"), path.resolve(HERE, "../public/fs")];
@@ -15,10 +14,15 @@ const OLD_DIRS = [path.resolve(HERE, "../public/IS"), path.resolve(HERE, "../pub
 const outName = (file) => (file === "404.html" ? "not-found.html" : file);
 /** Where an old /IS/ or /fs/ page address goes now. */
 const NOW_AT = (page) => (page === "signin" ? "/" : page === "404" ? "/not-found" : "/" + page);
-/** Windowed-only pages that had top-level addresses: they move to /wn/ (calendar links and old notifications have them). */
-const WINDOWED_ONLY = ["course-home", "course-materials", "gradebook", "assignment"];
+/**
+ * The addresses of Windowed, the lighter look the app had until 2026-12: /wn/<page>, and four of them at the top level too
+ * (calendar links and old notifications still have those). Each opens the same thing here: a class page's address names
+ * the class or the assignment (?id=), which averages-fs-data.js finds.
+ */
+const WINDOWED = { home: "/home", courses: "/courses", grades: "/grades", assignments: "/assignments", files: "/files", calendar: "/calendar", messages: "/messages", contacts: "/contacts", settings: "/settings",
+  "course-home": "/course-hub", "course-materials": "/course-hub#materials", gradebook: "/course-hub#grades", assignment: "/course-hub#assignments" };
 /** A page that only sends the browser on to `to`, keeping the query and the #part. */
-const moved = (to) => `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Averages.io</title><script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=${to}"></noscript>\n`;
+const moved = (to) => { const [at, part] = to.split("#"); return `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Averages.io</title><script>location.replace(${JSON.stringify(at)} + location.search + (${JSON.stringify(part ? "#" + part : "")} || location.hash))</script><noscript><meta http-equiv="refresh" content="0; url=${to}"></noscript>\n`; };
 const JS_FILE = path.resolve(HERE, "../public/js/averages-fs.js");
 const DATA_FILE = path.resolve(HERE, "../public/js/averages-fs-data.js");
 const TURNIN_FILE = path.resolve(HERE, "../public/js/averages-fs-turnin.js");
@@ -38,9 +42,9 @@ const ASKV_FILE = path.resolve(HERE, "../public/js/averages-ask-view.js");
 const WEBMCP_FILE = path.resolve(HERE, "../public/js/averages-webmcp.js");
 // Other languages: the word lists in public/i18n and the script that uses them, first in <head> so the page draws in the student's language
 const I18N_FILE = path.resolve(HERE, "../public/js/averages-i18n.js");
-// The time zone picked in Settings > General (Windowed loads it in app/layout.tsx): dates and times follow it here too
+// The time zone picked in Settings > General (setup loads it in app/layout.tsx): dates and times follow it here too
 const TZ_FILE = path.resolve(HERE, "../public/js/averages-tz.js");
-// Installing as an app on a computer, and the offline page's service worker (Windowed loads it in app/layout.tsx too)
+// Installing as an app on a computer, and the offline page's service worker (setup loads it in app/layout.tsx too)
 const INSTALL_FILE = path.resolve(HERE, "../public/js/averages-install.js");
 // "Move to a real tab?", in the small window Schoology opens
 const TOTAB_FILE = path.resolve(HERE, "../public/js/averages-totab.js");
@@ -61,7 +65,7 @@ function splashTag() {
 }
 const SPLASH_TAG = splashTag();
 // pages with the Turn in popup: they also get the turning-in code (averages-fs-turnin.js)
-// The version line in Settings > About, the same as the Windowed pages' (scripts/port-pages.mjs):
+// The version line in Settings > About:
 // Beta <package.json version> (Build <first 7 of the commit Cloudflare is building>), "local" elsewhere.
 import { execFileSync } from "node:child_process";
 function buildVersion() {
@@ -289,7 +293,10 @@ function build() {
   if (!fs.existsSync(SRC)) { console.log("  fs-src/ missing: no Fullscreen pages"); return; }
   fs.mkdirSync(OUT, { recursive: true });
   for (const d of OLD_DIRS) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
-  for (const name of WINDOWED_ONLY) fs.writeFileSync(path.join(OUT, name + ".html"), moved("/wn/" + name));
+  const wn = path.join(OUT, "wn");
+  fs.rmSync(wn, { recursive: true, force: true }); fs.mkdirSync(wn, { recursive: true });
+  for (const [name, to] of Object.entries(WINDOWED)) { fs.writeFileSync(path.join(wn, name + ".html"), moved(to)); if (to.startsWith("/course-hub")) fs.writeFileSync(path.join(OUT, name + ".html"), moved(to)); }
+  fs.writeFileSync(path.join(wn, "index.html"), moved("/home"));
   const ver = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex").slice(0, 10);
   // Every script in public/js by its version: /js/* is cached for a year, so a script one of our
   // scripts loads later (the turn-in's averages-submit.js and averages-cloud.js, push) has to be asked for by a
@@ -433,10 +440,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     n++;
   }
   for (const d of OLD_DIRS) { fs.writeFileSync(path.join(d, "signin.html"), moved("/")); fs.writeFileSync(path.join(d, "index.html"), moved("/")); }
-  // "/wn" alone: Windowed's Home
-  fs.mkdirSync(path.join(OUT, "wn"), { recursive: true });
-  fs.writeFileSync(path.join(OUT, "wn", "index.html"), moved("/wn/home"));
-  console.log(`  ok  ${n} Fullscreen pages -> public/ (old /IS/ and /fs/ addresses move there)`);
+  console.log(`  ok  ${n} pages -> public/ (old /IS/, /fs/ and /wn/ addresses move there)`);
 }
 
 

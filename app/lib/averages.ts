@@ -1,13 +1,11 @@
 /**
- * Session + data layer shared by every page.
+ * Who is signed in, signing out, and the account's copy of the settings: for setup and sign out (every other page has
+ * its own in public/js/averages-fs-data.js).
  *
  * Averages.io runs in one of three states:
  *
- *   "live" — signed in with a real Schoology personal API key. Pages render
- *            the student's actual courses, grades and assignments.
- *   "demo" — signed in with "demo" as both the key and the secret. Every page
- *            runs on its own built-in sample data, so a beta tester with no
- *            Schoology account can use the whole app.
+ *   "live" — signed in with Schoology.
+ *   "demo" — the made-up student.
  *   "out"  — not signed in. App pages bounce back to the login screen.
  *
  * IMPORTANT: the server decides which of those you are, not the browser.
@@ -20,15 +18,6 @@
  * before it renders anything.
  */
 
-import {
-  EXTRAS_CACHE_MS,
-  EXTRAS_PREFIX,
-  EXTRAS_WAIT_MS,
-  extrasFor,
-  type DoneWork,
-  type ExtraName,
-  type ExtraRequest,
-} from "./extras";
 import { SPLASH_KEY } from "./splash";
 
 export type Mode = "live" | "demo" | "out";
@@ -38,7 +27,6 @@ const SESSION_CACHE = "averages_session_state";
 const SESSION_CACHE_MS = 60 * 1000;
 
 const BUNDLE_CACHE = "averages_bundle_cache";
-/** The Files page's course-file list (pages-src/files.html keeps it 5 minutes). */
 const FILES_CACHE = "averages_files_cache";
 const SUBS_CACHE = "averages_subs_cache";
 
@@ -79,10 +67,10 @@ function cacheClear(key: string): void {
   }
 }
 
-let extrasGeneration = 0;
+/** What the pages keep in this tab for a few minutes (averages-fs-data.js). */
+const EXTRAS_PREFIX = "averages_extras_";
 
-export function clearExtras(): void {
-  extrasGeneration++;
+function clearExtras(): void {
   try {
     const store = window.sessionStorage;
     const keys: string[] = [];
@@ -156,16 +144,6 @@ export async function getSession(opts?: { fresh?: boolean }): Promise<SessionSta
 
   cacheSet(SESSION_CACHE, JSON.stringify({ at: Date.now(), state }));
   return state;
-}
-
-/** Drops every cached answer about who's signed in and their data. */
-export function forgetSession(): void {
-  cacheClear(SESSION_CACHE);
-  cacheClear(SPLASH_KEY);
-  cacheClear(BUNDLE_CACHE);
-  cacheClear(FILES_CACHE);
-  cacheClear(SUBS_CACHE);
-  clearExtras();
 }
 
 const CLOUD_OWNER_KEY = "averages_cloud_owner";
@@ -326,17 +304,7 @@ export function studentTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
 }
 
-/**
- * Fetches the adapted data bundle.
- *
- * In demo mode the API returns an empty bundle on purpose, which is the signal
- * for each page to fall through to the sample data in its own markup.
- *
- * Returns "signed_out" when the session died (401), and null when the data
- * could not be loaded for any other reason (network error, timeout, 5xx).
- * In live mode the caller must treat null as an error, never as "use the
- * sample data": sample grades would look like the student's real ones.
- */
+/** The student's classes, kept in this tab for Home to open with. "signed_out" when the session died, null when it couldn't load. */
 export async function loadBundle(): Promise<Bundle | null | "signed_out"> {
   const cached = cacheGet(BUNDLE_CACHE);
   if (cached) {
@@ -371,129 +339,6 @@ export async function loadBundle(): Promise<Bundle | null | "signed_out"> {
   } catch {
     return null;
   }
-}
-
-export function invalidateBundle(): void {
-  cacheClear(BUNDLE_CACHE);
-  clearExtras();
-}
-
-function sweepExtras(): void {
-  try {
-    const store = window.sessionStorage;
-    const stale: string[] = [];
-    for (let i = 0; i < store.length; i++) {
-      const key = store.key(i);
-      if (!key || !key.startsWith(EXTRAS_PREFIX)) continue;
-      let at = 0;
-      try {
-        at = Number(JSON.parse(store.getItem(key) || "{}").at) || 0;
-      } catch {
-        /* unreadable: stale */
-      }
-      const keep = key.startsWith(EXTRAS_PREFIX + "updates") ? BELL_UPDATES_MAX_AGE_MS : EXTRAS_CACHE_MS;
-      if (!(Date.now() - at < keep && at <= Date.now())) stale.push(key);
-    }
-    stale.forEach((key) => store.removeItem(key));
-  } catch {
-    /* storage blocked: nothing to sweep */
-  }
-}
-
-export interface ExtrasResult {
-  /** The calls this page made (or found cached). */
-  requests: ExtraRequest[];
-  /**
-   * Answers by extra, filled in as each one lands: the cached ones at once,
-   * the rest as their calls answer. A failed call never gets an entry.
-   */
-  answers: Partial<Record<ExtraName, unknown>>;
-  /** An extra got a 401: the session died, same as loadBundle's "signed_out". */
-  signedOut: boolean;
-}
-
-/** What each extra's call came to: "ok" (in answers), "failed", or "signed_out" (401). */
-export type ExtraOutcome = "ok" | "failed" | "signed_out";
-
-export interface ExtrasRun extends ExtrasResult {
-  /** Settles when that extra's answer is in (at once for a cached one). Never rejects. */
-  settled: Partial<Record<ExtraName, Promise<ExtraOutcome>>>;
-}
-
-export const BELL_UPDATES_MAX_AGE_MS = 15 * 60 * 1000;
-
-export function startExtras(pageId: string, search: string, who = "", opts: { maxAgeMs?: number } = {}): ExtrasRun {
-  sweepExtras();
-  const generation = extrasGeneration;
-  const maxAge = opts.maxAgeMs ?? EXTRAS_CACHE_MS;
-  const requests = extrasFor(pageId, search, new Date());
-  const run: ExtrasRun = { requests, answers: {}, signedOut: false, settled: {} };
-
-  for (const req of requests) {
-    const cached = cacheGet(req.cacheKey);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        const fresh = Date.now() - parsed.at < maxAge && parsed.at <= Date.now();
-        if (fresh && parsed.who === who && "data" in parsed) {
-          run.answers[req.name] = parsed.data;
-          run.settled[req.name] = Promise.resolve("ok");
-          continue;
-        }
-      } catch {
-        /* unreadable: ask again */
-      }
-      cacheClear(req.cacheKey);
-    }
-
-    run.settled[req.name] = (async (): Promise<ExtraOutcome> => {
-      try {
-        const response = await fetch(`${API_BASE}${req.path}`, { credentials: "include" });
-        if (response.status === 401) {
-          cacheClear(SESSION_CACHE);
-          run.signedOut = true;
-          return "signed_out";
-        }
-        if (!response.ok) return "failed";
-        const data = await response.json();
-        // Signed out (or in as someone else) while this was in flight: don't cache it.
-        if (generation === extrasGeneration) cacheSet(req.cacheKey, JSON.stringify({ at: Date.now(), who, data }));
-        run.answers[req.name] = data;
-        return "ok";
-      } catch {
-        /* network or JSON error: this extra is just absent */
-        return "failed";
-      }
-    })();
-  }
-  return run;
-}
-
-/**
- * Waits for the given extras of a run, at most `ms` (EXTRAS_WAIT_MS by default).
- * Anything that lands later still shows up in run.answers and the cache.
- */
-export async function waitForExtras(run: ExtrasRun, names: readonly ExtraName[], ms = EXTRAS_WAIT_MS): Promise<void> {
-  const pending = names.map((name) => run.settled[name]).filter((p): p is Promise<ExtraOutcome> => !!p);
-  if (!pending.length) return;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.all(pending),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, ms);
-    }),
-  ]);
-  if (timer !== undefined) clearTimeout(timer);
-}
-
-/**
- * Starts a page's extras and waits for all of them (at most EXTRAS_WAIT_MS).
- * Used by the bell's background check; pages use startExtras().
- */
-export async function loadExtras(pageId: string, search: string, who = "", opts: { maxAgeMs?: number } = {}): Promise<ExtrasResult> {
-  const run = startExtras(pageId, search, who, opts);
-  await waitForExtras(run, run.requests.map((r) => r.name));
-  return run;
 }
 
 async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string) => Promise<Response>): Promise<string[]> {
@@ -550,7 +395,7 @@ async function adoptSyncedRecord(remote: any, stamp: string, ask: (path: string)
   }
   if (remote.appearance && typeof remote.appearance === "object") {
     const appearance = { ...remote.appearance };
-    delete appearance.background;   // Windowed's old uploaded backgrounds are gone (its themes replaced them)
+    delete appearance.background;   // old uploaded backgrounds are gone
     next.averages_appearance = JSON.stringify(appearance);
   }
   if (remote.darkMode === "dark" || remote.darkMode === "light") next.averages_dark_mode = remote.darkMode;
@@ -600,32 +445,6 @@ function apiAsk(ms: number) {
   };
 }
 
-/**
- * What the student already turned in or posted in, for the past-due work Windowed lists (see submissionsQuery in
- * ./extras): GET /data/submissions, kept for as long as the extras are. Null when there's nothing to ask, it fails
- * or it takes longer than 8 seconds, as long as Fullscreen waits for it (the page then shows the bundle's list).
- */
-export async function loadDoneWork(query: string, who = ""): Promise<DoneWork | null> {
-  if (!query) return null;
-  const key = `${EXTRAS_PREFIX}done_${who}_${query.length}_${query.slice(-40)}`;
-  try {
-    const kept = JSON.parse(window.sessionStorage.getItem(key) || "null");
-    if (kept && kept.q === query && Date.now() - kept.at < EXTRAS_CACHE_MS && kept.data && typeof kept.data === "object") return kept.data as DoneWork;
-  } catch {
-    /* storage off or a bad copy: ask again */
-  }
-  try {
-    const res = await apiAsk(8000)(`/data/submissions?${query}`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as DoneWork;
-    if (!data || typeof data !== "object") return null;
-    try { window.sessionStorage.setItem(key, JSON.stringify({ q: query, at: Date.now(), data })); } catch { /* full */ }
-    return data;
-  } catch {
-    return null;
-  }
-}
-
 /** The account's synced copy, or null (none yet, Incognito, an error). */
 async function fetchSyncedRecord(ask: (path: string) => Promise<Response>): Promise<{ settings: any; stamp: string } | null> {
   const res = await ask("/sync/settings");
@@ -649,7 +468,7 @@ export async function restoreSyncedSetup(): Promise<boolean> {
   }
 }
 
-/* ── Pictures for the account's copy (the same R2 storage Settings uses: pages-src/settings.html mediaRefFor) ── */
+/* ── Pictures for the account's copy (the same R2 storage Settings uses: fs-src/settings.html) ── */
 const PHOTO_SIDE = 256;
 function dataUrlBlob(url: string): Blob {
   const comma = url.indexOf(",");
@@ -777,26 +596,5 @@ export async function seedSyncedRecord(opts: { replace?: boolean } = {}): Promis
     if (saved && typeof saved.settingsUpdatedAt === "string") { ls.setItem("averages_sync_meta", JSON.stringify({ settingsUpdatedAt: saved.settingsUpdatedAt })); (window as any).AvSync?.setBase(settings); }
   } catch {
     /* the next page tries again */
-  }
-}
-
-export const SYNC_PULL_EVERY_MS = 5 * 60 * 1000;
-const SYNC_PULLED_AT = "averages_sync_pulled_at";
-export async function pullSyncedSettings(): Promise<string[]> {
-  try {
-    const last = Number(cacheGet(SYNC_PULLED_AT) || 0);
-    if (Date.now() - last < SYNC_PULL_EVERY_MS) return [];
-    cacheSet(SYNC_PULLED_AT, String(Date.now()));
-    const ask = apiAsk(8000);
-    const record = await fetchSyncedRecord(ask);
-    if (!record) return [];
-    let meta = "";
-    try {
-      meta = (JSON.parse(window.localStorage.getItem("averages_sync_meta") || "null") || {}).settingsUpdatedAt || "";
-    } catch {}
-    if (meta === record.stamp) return [];
-    return await adoptSyncedRecord(record.settings, record.stamp, ask);
-  } catch {
-    return [];
   }
 }
