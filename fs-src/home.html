@@ -4463,9 +4463,21 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let cur = null, scrim = null;
   const phone = () => matchMedia('(max-width: 680px)').matches;
 
+  // Scrolls a panel so the row the arrow keys picked shows in full: between its title or tabs, which stay at the top,
+  // and its bar at the bottom. The first row brings back the top of the list, the last one the end of it.
+  function popSee(row, rows) {
+    const box = row.closest('.pop'); if (!box) return;
+    if (row === rows[0]) { box.scrollTop = 0; return; }
+    if (row === rows[rows.length - 1]) { box.scrollTop = box.scrollHeight; return; }
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect(), h = [...box.children].filter(x => getComputedStyle(x).position === 'sticky');
+    const foot = h.find(x => x.matches('.pop-foot')), top = h.filter(x => x !== foot).reduce((m, x) => Math.max(m, x.getBoundingClientRect().bottom), b.top);
+    const lo = top + 4, hi = (foot ? foot.getBoundingClientRect().top : b.bottom) - 4;
+    if (r.bottom > hi) box.scrollTop += r.bottom - hi; else if (r.top < lo) box.scrollTop -= lo - r.top;
+  }
   function openPop(anchor, key, arg, opts = {}) {
     if (key === 'notifs') { closePop(); ntOpen(); return; } // one Notifications window for the whole app
     if (key === 'whatif') { wiOpen(arg); return; } // one What-if popup for the whole app
+    if (key === 'turnin' && anchor !== $('bigLabel')) { closePop(); tiPopup.open(); return; } // the shortcut: Quick turn in, with every assignment, as on Assignments
     if ($('sumCard')) $('sumCard').classList.toggle('menuopen', key === 'sumfirst');
     if (cur && cur.anchor === anchor && !opts.keep) { closePop(); return; }
     if (cur && cur.anchor !== anchor) closePop();
@@ -4493,7 +4505,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           e.preventDefault();
           const at = items.indexOf(document.activeElement && document.activeElement.closest('.mi'));
           const i = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? Math.min(items.length - 1, at + 1) : Math.max(0, at - 1);
-          items[i].focus({ preventScroll: true }); items[i].scrollIntoView({ block: 'nearest' });
+          items[i].focus({ preventScroll: true }); popSee(items[i], items);
           return;
         }
         if (e.key === 'Enter' && e.target.matches('input:not([type=file])')) {
@@ -4988,7 +5000,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function tiDetailBase() {
     const m = MATERIALS.find(x => x.id === tiSel); if (!m) return '';
     const gp = m.got != null ? m.got / m.pts * 100 : null;
-    let head = `<div class="ti-head">${tile(m)}<div><h3>${esc(m.name)}</h3><small>${m.turned ? `${esc(FSX.turnedIn(m.turned))}` : m.dueTxt ? `Due ${esc(m.dueTxt)}` : 'No due date'} · ${m.pts} points</small></div>${gp != null ? `<span class="ti-grade" aria-label="Graded ${letter(gp)}, ${m.got} of ${m.pts}"><b class="${gcls(gp)}">${letter(gp)}</b><small>${m.got} / ${m.pts}</small></span>` : ''}${tiFull ? '' : `<button class="btn sm ti-openas" data-go="${FSX.hubUrl(m.c, 'assignments', { a: m.id })}">Open assignment</button>`}</div>
+    let head = `<div class="ti-head">${tile(m)}<div><h3>${esc(m.name)}</h3><small>${m.turned ? `${esc(FSX.turnedIn(m.turned))}` : m.dueTxt ? `Due ${esc(m.dueTxt)}` : 'No due date'}${m.pts ? ` · ${m.pts} points` : ''}</small></div>${gp != null ? `<span class="ti-grade" aria-label="Graded ${letter(gp)}, ${m.got} of ${m.pts}"><b class="${gcls(gp)}">${letter(gp)}</b><small>${m.got} / ${m.pts}</small></span>` : ''}${tiFull ? '' : `<button class="btn sm ti-openas" data-go="${FSX.hubUrl(m.c, 'assignments', { a: m.id })}">Open assignment</button>`}</div>
       <p class="ti-desc">${esc(m.desc)}</p>`;
     if (tiInline) head = '';
     if (tiDone(m)) {
@@ -5388,10 +5400,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const [todo, done] = tiList();
     tiSel = id || (todo[0] || done[0] || {}).id; tiFrom = document.activeElement; closeMenu();
     document.body.insertAdjacentHTML('beforeend', `<div class="ti-scrim"><div class="ti-pop" role="dialog" aria-modal="true" aria-labelledby="tiTitle">
-      <div class="ti-top"><button class="ti-side" data-tiside aria-controls="tiList">${ico(tiListOn ? 'panel-x' : 'panel')}</button><div><h2 id="tiTitle">${tiFull ? 'Turn in your work' : 'Quick turn in'}</h2><small>${esc(CLASSOF())}</small></div><button class="ti-close" data-ticlose aria-label="Close">${ico('x')}</button></div>
+      <div class="ti-top"><button class="ti-side" data-tiside aria-controls="tiList">${ico(tiListOn ? 'panel-x' : 'panel')}</button><div><h2 id="tiTitle">${tiFull ? 'Turn in your work' : 'Quick turn in'}</h2><small>${id ? esc(CLASSOF()) : 'Assignments in all your classes'}</small></div><button class="ti-close" data-ticlose aria-label="Close">${ico('x')}</button></div>
       <div class="ti-body"><div class="ti-list" id="tiList" role="listbox" aria-label="Assignments"></div><div class="ti-main"></div></div>
       <div class="ti-foot"></div></div></div>`);
-    ti = document.body.lastElementChild; ti.querySelector('.ti-pop').classList.add('one', 'solo'); // Home: just this assignment
+    ti = document.body.lastElementChild; if (id) ti.querySelector('.ti-pop').classList.add('one', 'solo'); else tiSide(tiListOn, true);   // one assignment's own button: just that one. The shortcut: all of them
     if (tiFull) ti.querySelector('.ti-pop').classList.add('one', 'solo'); // from the assignment page: just that assignment
     tiWire();
     tiRender(true);
@@ -5533,7 +5545,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       e.preventDefault();
       items.forEach(x => x.classList.remove('sel'));
       i = e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
-      if (items[i]) { items[i].classList.add('sel'); items[i].scrollIntoView({ block: 'nearest' }); }
+      if (items[i]) { items[i].classList.add('sel'); popSee(items[i], items); }
     } else if (e.key === 'Enter' && items.length && (i >= 0 || big.value.trim())) {
       e.preventDefault();
       cur.opts.keep = false;

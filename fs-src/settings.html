@@ -819,10 +819,14 @@
   .seg button { height: 28px; padding: 0 12px; border-radius: 8px; font-weight: 800; font-size: 13px; color: var(--ink-2); }
   .seg button:hover { background: var(--inner); }
   .seg button[aria-pressed="true"] { background: var(--field); color: var(--ink); }
-  .sw { width: 32px; height: 20px; border-radius: 10px; background: var(--inner); position: relative; flex: none; }
-  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--field); transition: transform .15s ease; }
+  .sw { width: 32px; height: 20px; border-radius: 10px; background: var(--inner); position: relative; flex: none; transition: background-color .25s ease, opacity .2s ease; }
+  /* the motion of every switch on this page: --x is where the knob is, --k how wide. Sizes set those two, never their own transition */
+  .sw { --x: 0px; --k: 16px; }
+  .sw.on { --x: 12px; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--k); height: 16px; border-radius: 10px; background: var(--field); transform: translateX(var(--x)); transition: transform .38s cubic-bezier(.34, 1.45, .5, 1), width .18s ease; }
   .sw.on { background: var(--accent); }
-  .sw.on::after { transform: translateX(12px); }
+  .sw.hold, .sw.hold::after, .potato-mode .sw, .potato-mode .sw::after { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
   /* dark: a light knob on a lighter track, so the switch reads as a switch */
   html[data-theme="dark"] .sw:not(.on) { background: #3d4052; }
   html[data-theme="dark"] .sw::after { background: #ffffff; }
@@ -2974,24 +2978,22 @@
   .sg-seg.ready .sg-thumb { opacity: 1; }
   .sg-seg button { position: relative; z-index: 1; transition: background-color .15s ease, color .2s ease; }
   .sg-row .sg-seg.ready button[aria-pressed="true"] { background: transparent; box-shadow: none; }
-  .potato-mode .sg-seg .sg-thumb { transition: none; }
+  .sg-seg .sg-thumb.hold, .potato-mode .sg-seg .sg-thumb { transition: none; }
   @media (prefers-reduced-motion: reduce) { .sg-seg .sg-thumb { transition: none; } }
   .sg-row .seg button[aria-disabled="true"] { color: color-mix(in srgb, var(--muted) 60%, transparent); cursor: default; }
   .sg-row .seg button[aria-disabled="true"]:hover { background: none; }
   .sg-row .seg svg.i { width: 15px; height: 15px; margin-right: 8px; vertical-align: -3px; }
   /* the switches: the knob slides over with a little overshoot, stretches while you press, and the track fades to the accent */
-  .sg-row .sw { width: 40px; height: 24px; border-radius: 12px; transition: background-color .25s ease; }
+  .sg-row .sw { --k: 20px; width: 40px; height: 24px; border-radius: 12px; }
+  .sg-row .sw.on { --x: 16px; }
   /* a white knob in both themes: in dark mode the panel color made it darker than its track, a hole that looked off center */
-  .sg-row .sw::after { width: 20px; height: 20px; border-radius: 10px; box-shadow: 0 1px 2px rgba(20, 21, 31, .25); transition: transform .38s cubic-bezier(.34, 1.45, .5, 1), width .18s ease; }
-  .sg-row .sw.on::after { transform: translateX(16px); }
+  .sg-row .sw::after { height: 20px; box-shadow: 0 1px 2px rgba(20, 21, 31, .25); }
   .sg-row .sw::after { --keep-dark: 1; background: #ffffff; }
   .sg-row[aria-busy="true"] { cursor: progress; }
   .sg-row[aria-busy="true"] > .sw { opacity: .55; }
   html[data-theme="dark"] body .sg-row .sw:not(.on) { background: #3d4052; }
-  button.sg-row:not([aria-disabled="true"]):active .sw::after { width: 25px; }
-  button.sg-row:not([aria-disabled="true"]):active .sw.on::after { transform: translateX(11px); }
-  .potato-mode .sg-row .sw, .potato-mode .sg-row .sw::after { transition: none; }
-  @media (prefers-reduced-motion: reduce) { .sg-row .sw, .sg-row .sw::after { transition: none; } }
+  button.sg-row:not([aria-disabled="true"]):active .sw { --k: 25px; }
+  button.sg-row:not([aria-disabled="true"]):active .sw.on { --x: 11px; }
   .sg-row.flash { animation: sgFlash 1.4s ease; }
   @keyframes sgFlash { 0%, 45% { background: color-mix(in srgb, var(--accent) 14%, var(--field)); } }
   .potato-mode .sg-row.flash { animation: none; box-shadow: inset 0 0 0 2px var(--accent); }
@@ -4668,6 +4670,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         it.setAttribute('aria-checked', on); it.querySelector('.sw').classList.toggle('on', on);
         if (typeof centerInk === 'function') { inkMemo.clear(); centerInk(); }
         marquee(true);
+        if (window.SG_ME) window.SG_ME('potato');   // the same switch under Appearance
         FSX.saved(on ? 'Potato mode on' : 'Potato mode off'); return;
       }
       
@@ -4825,6 +4828,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // what the school's admin turned off (the API's src/schoolRules.ts): plus, ask, bell, cal, lang, canva, drive, sync, photo, board
   const bySchool = k => (LIVE.school || FSD.me.schoolOff || []).includes(k);
   const BYS = 'Turned off by your school.';
+  const SWB = {};   // switches waiting for an answer (turnTo): { on, slow }
   const SGV = { q: '', open: innerWidth > 860 || !!BACK };
   // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
   Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
@@ -4963,7 +4967,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const tx = (t, sub) => `<span class="tx"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>`;
   const row = (id, t, sub, right = '', cls = '') => `<div class="sg-row${cls}" data-set="${id}">${tx(t, sub)}${right}</div>`;
   const pick = (id, set, sub) => `<div class="sg-row" data-set="${set}">${tx(PICKS[id].t, sub)}<button class="btn sg-ddb" data-act="startdd" data-dd="${id}" aria-haspopup="listbox" aria-expanded="false"><span>${pickT(id)}</span>${ico('chev-d', 'i chev')}</button></div>`;
-  const tog = (id, t, sub, on, dis = false, lead = '') => `<button class="sg-row${lead ? ' has-ic' : ''}" role="switch" aria-checked="${!!on}" data-set="${id}" data-tog="${id}"${dis ? ' aria-disabled="true"' : ''}>${lead}${tx(t, sub)}<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
+  const tog = (id, t, sub, on, dis = false, lead = '') => { const J = SWB[id]; if (J) on = J.on;   // still waiting (turnTo): as asked, whatever is drawn meanwhile
+    return `<button class="sg-row${lead ? ' has-ic' : ''}" role="switch" aria-checked="${!!on}" data-set="${id}" data-tog="${id}"${dis ? ' aria-disabled="true"' : ''}${J && J.slow ? ' aria-busy="true"' : ''}>${lead}${tx(t, sub)}<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button>`; };
   const seg = (key, opts, val, label, off = []) => `<div class="seg sg-seg" role="group" aria-label="${label}"><span class="sg-thumb" aria-hidden="true"></span>${opts.map(([v, t, ic]) => `<button data-seg="${key}" data-v="${v}" aria-pressed="${v === val}"${off.includes(v) ? ' aria-disabled="true"' : ''}>${ic ? ico(ic) : ''}${t}</button>`).join('')}</div>`;
   // a section without the white box (Theme: its buttons are the boxes)
   const sec = (h, inner) => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}${inner}</section>`;
@@ -5301,7 +5306,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           : viaServer ? 'Sent to our server to translate. We don\'t keep them.'
           : 'Point at a translated name to see the original.';
         return grp(`Advanced translation${billingOn() || locked ? plusChip() : ''}`,
-        tog('trItems', 'Translate class names, titles, posts and messages', desc, SGV.trWant !== undefined ? SGV.trWant : on && (!viaServer || L.serverOn()), locked),
+        tog('trItems', 'Translate class names, titles, posts and messages', desc, on && (!viaServer || L.serverOn()), locked),
         viaServer ? 'Chrome or Edge on a computer translate on the device instead: nothing leaves it there.' : LIVE.serverTr ? 'Your browser translates on this device when it can (Chrome or Edge on a computer). Otherwise our server translates, and we don\'t keep anything.' : 'Your browser translates on this device (Chrome or Edge on a computer). Nothing leaves your device.'); })()}`;
     },
 
@@ -5432,11 +5437,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         });
       }
     }
+    const motion = fresh ? null : motionKeep($('sgPane'));
     $('sgPane').innerHTML = mdl ? `<div class="sg-in mc-page">${PANES[s.id]()}</div>` : `<div class="sg-in${fresh && !calm() ? ' fresh' : ''}"><button class="btn sg-back" data-act="back">${ico('chev-l')}Settings</button>
       <div class="sg-ph"><div><h2 id="sgTitle">${s.t}</h2><p>${s.d}</p></div></div>${PANES[s.id]()}</div>`;
     if (s.id === 'plan') tkFit();
     avSync(); segSync($('sgPane'), false);
-    if (SGV.flip) { const sw = $('sgPane').querySelector(`[data-tog="${SGV.flip}"] .sw`); SGV.flip = null; if (sw && !calm()) { const on = sw.classList.contains('on'); sw.classList.toggle('on', !on); void sw.offsetWidth; sw.classList.toggle('on', on); } }
+    if (motion) motionGo($('sgPane'), motion);
     if (k) { const n = $('sgPane').querySelector(k); if (n) n.focus({ preventScroll: true }); else if (document.activeElement === document.body) $('sgTitle').focus?.(); }
     sgUrl(mdl);
   }
@@ -5451,6 +5457,63 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // the version list closes when you click anywhere off it, or press Escape
   document.addEventListener('click', ev => { if (SGV.aiVerOpen && !ev.target.closest('.mc-vc')) { SGV.aiVerOpen = false; sgPane(); } });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && SGV.aiVerOpen) { SGV.aiVerOpen = false; sgPane(); } });
+  // ---------- every switch and slider in Settings moves through here ----------
+  // Drawing a section again replaces its switches. Each new one starts where the old one was (halfway, if it was still
+  // moving) and goes on from there, so nothing jumps and nobody has to say which one changed.
+  function motionKeep(root) {
+    if (calm()) return null;
+    const m = {};
+    root.querySelectorAll('.sg-row[data-tog] > .sw').forEach(sw => {
+      if (sw.parentElement.getAttribute('aria-disabled') === 'true') return;   // "Checking…" and locked ones: their first real answer just shows
+      const a = getComputedStyle(sw), b = getComputedStyle(sw, '::after'), x = new DOMMatrix(b.transform === 'none' ? '' : b.transform).m41;
+      m['t:' + sw.parentElement.dataset.tog] = { '--x': x + 'px', '--k': b.width, backgroundColor: a.backgroundColor, opacity: a.opacity };
+    });
+    root.querySelectorAll('.sg-seg.ready > .sg-thumb').forEach(t => {
+      const a = getComputedStyle(t), k = t.parentElement.querySelector('[data-seg]').dataset.seg;
+      m['s:' + k] = { transform: a.transform, width: a.width };
+    });
+    return m;
+  }
+  function motionGo(root, m) {
+    const held = [];
+    const hold = (el, from) => {
+      const was = {}; el.classList.add('hold');
+      Object.keys(from).forEach(k => { if (k[0] === '-') el.style.setProperty(k, from[k]); else { was[k] = el.style[k]; el.style[k] = from[k]; } });
+      held.push(() => { el.classList.remove('hold'); Object.keys(from).forEach(k => { if (k[0] === '-') el.style.removeProperty(k); else el.style[k] = was[k]; }); });
+    };
+    root.querySelectorAll('.sg-row[data-tog] > .sw').forEach(sw => { const f = m['t:' + sw.parentElement.dataset.tog]; if (f && sw.parentElement.getAttribute('aria-disabled') !== 'true') hold(sw, f); });
+    root.querySelectorAll('.sg-seg.ready > .sg-thumb').forEach(t => { const f = m['s:' + t.parentElement.querySelector('[data-seg]').dataset.seg]; if (f) hold(t, f); });
+    if (held.length) { void root.offsetWidth; held.forEach(go => go()); }
+  }
+  // Every switch turns with turnTo(id, on, work, opts). It moves the moment it's pressed. work(on) does the change:
+  //   nothing returned: done already.
+  //   a promise (our server, the browser): the switch stays as asked, a little faded once that takes over 0.3 s, and
+  //   more presses wait. If it fails, or takes over 20 s, the switch goes back and says why. An answer after that
+  //   still counts: the section is drawn again with what's true.
+  // opts: say [on, off] or a function of the answer; draw: the section's words change too; fail(e): what to say;
+  //   undo: puts back what was changed before asking; done(answer): after the section is drawn; limit: ms, 0 = none;
+  //   stop: pressing again while it waits calls it off (the ones that can take minutes).
+  function turnTo(k, on, work, o = {}) {
+    if (SWB[k]) return;
+    const job = SWB[k] = { on, slow: false };
+    const show = v => { const r = $('sgPane').querySelector(`.sg-row[data-tog="${k}"]`), sw = r && r.querySelector('.sw'); if (!sw) return;
+      r.setAttribute('aria-checked', v); sw.classList.toggle('on', v); if (job.slow) r.setAttribute('aria-busy', 'true'); };
+    const said = r => { const m = typeof o.say === 'function' ? o.say(r) : o.say && o.say[on ? 0 : 1]; if (m) FSX.saved(m); };
+    const end = () => { clearTimeout(job.t1); clearTimeout(job.t2); delete SWB[k]; };
+    show(on);
+    let p; try { p = work && work(on); } catch (e) { p = Promise.reject(e); }
+    if (!p || typeof p.then !== 'function') { end(); if (o.draw) redraw(); else { sgSave(); sgNav(); } said(); return; }
+    job.t1 = setTimeout(() => { job.slow = true; show(on); }, 300);
+    let over = false;
+    if (o.stop) job.stop = () => { if (over) return; over = true; end(); o.stop(); redraw(); };
+    const back = e => { if (over) return; over = true; end(); if (o.undo) o.undo(); redraw(); const m = o.fail && o.fail(e); toast(m || 'Couldn\'t save that. Try again in a moment.'); };
+    const limit = o.limit === undefined ? 20000 : o.limit;
+    if (limit) job.t2 = setTimeout(() => back(new Error('too_slow')), limit);
+    p.then(r => {
+      if (over) { if (o.late) o.late(); if (!SWB[k]) redraw(); return; }
+      over = true; end(); redraw(); if (o.done) o.done(r); said(r);
+    }, back);
+  }
   // put each segmented control's pill under the picked option; animate only when you pick something
   function segSync(root, animate) {
     root.querySelectorAll('.sg-seg').forEach(g => {
@@ -5736,10 +5799,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function notifOn() {
         // the browser's own question has to be asked inside this click
         const ask = 'Notification' in window ? Notification.requestPermission() : Promise.resolve('denied');
-        LIVE.busy = 'notif';
-        Promise.resolve(ask).then(perm => {
-          if (perm !== 'granted') { LIVE.busy = ''; toast('Your browser said no. Allow notifications for Averages.io in its site settings, then try again.'); return; }
-          return window.AveragesPush.enable(pushTypes()).then(r => { LIVE.busy = ''; if (r.ok) { SG.notif = true; SGV.flip = 'notif'; redraw(); FSX.saved('Notifications are on'); } else toast(r.code === 'plus_required' ? 'Browser notifications come with Plus.' : 'Couldn\'t turn on notifications. Try again in a moment.'); });
+        let off = false;
+        turnTo('notif', true, () => Promise.resolve(ask).then(perm => {
+          if (off) throw new Error('stopped');
+          if (perm !== 'granted') throw new Error('denied');
+          return window.AveragesPush.enable(pushTypes());
+        }).then(r => { if (!r.ok) throw new Error(r.code || 'failed'); SG.notif = true; }), {
+          limit: 0,   // the browser's question can stay open as long as the student likes
+          stop: () => { off = true; },
+          say: ['Notifications are on'],
+          fail: e => e.message === 'denied' ? 'Your browser said no. Allow notifications for Averages.io in its site settings, then try again.' : e.message === 'plus_required' ? 'Browser notifications come with Plus.' : 'Couldn\'t turn on notifications. Try again in a moment.',
         });
   }
   const SC_CAT = [
@@ -5982,6 +6051,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     FSX.saved('Course order updated');
   };
   document.addEventListener('pointerup', cDrop); document.addEventListener('pointercancel', cDrop);
+  let typesQ = Promise.resolve();   // which notifications: saved one after another
   const pushTypes = () => ({ grades: SG.nGrades, assignments: SG.nAssign, due: SG.nDue, messages: SG.nMsgs, announcements: SG.nAnn });
   function testNote() {
     window.AveragesPush.test().then(r => toast(r.ok ? 'Sent. It shows up in a moment.' : 'Couldn\'t send a test. Try again in a moment.'));
@@ -6222,29 +6292,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(WORD).then(done, () => inp.focus()); else inp.focus();
     };
   }
-  // The switch moves the moment it's pressed and waits there (a little faded) while the link is made or turned off;
-  // then the link slides in or out. If it can't, the switch goes back. Presses while it's waiting do nothing.
+  // the link under the switch slides in once it's made, or out before it's gone
   function calSet(on, fresh) {
-    if (LIVE.busy) return; LIVE.busy = 'cal';
-    const row = $('sgPane').querySelector('[data-tog="cal"]'), sw = row && row.querySelector('.sw');
-    const show = v => { if (!row) return; row.setAttribute('aria-checked', v); if (sw) sw.classList.toggle('on', v); };
-    if (row && !fresh) { show(on); row.setAttribute('aria-busy', 'true'); }
-    const was = $('sgPane').querySelector('[data-set="calLink"]'), drop = (el, done) => { if (!el || calm() || !el.animate) { done(); return; }
-      el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' }).onfinish = done; };
-    (on ? FSX.api('/calendar', { method: 'POST', json: {} }) : FSX.api('/calendar', { method: 'DELETE' })).then(j => {
-      LIVE.cal = Object.assign({}, LIVE.cal, on ? { on: true, url: j.url } : { on: false, url: null });
-      try { on ? localStorage.setItem('averages_calendar_on', '1') : localStorage.removeItem('averages_calendar_on'); } catch (_) {}
-      SG.cal = on;
-      const finish = () => {
-        LIVE.busy = ''; redraw();
-        const link = on && !fresh && $('sgPane').querySelector('[data-set="calLink"]');
-        if (link && !calm() && link.animate) link.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-        FSX.saved(on ? (fresh ? 'New link made' : 'Calendar sync is on') : 'Calendar sync is off');
+    const ease = { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+    turnTo('cal', on, () => FSX.api('/calendar', on ? { method: 'POST', json: {} } : { method: 'DELETE' }).then(j => {
+      const link = !on && $('sgPane').querySelector('[data-set="calLink"]'), keep = () => {
+        LIVE.cal = Object.assign({}, LIVE.cal, on ? { on: true, url: j.url } : { on: false, url: null });
+        try { on ? localStorage.setItem('averages_calendar_on', '1') : localStorage.removeItem('averages_calendar_on'); } catch (_) {}
+        SG.cal = on;
       };
-      on ? finish() : drop(was, finish);
-    }, e => {
-      LIVE.busy = ''; if (row) { row.removeAttribute('aria-busy'); if (!fresh) show(!on); }
-      toast(e && e.message === 'plus_required' ? 'Calendar sync comes with Plus.' : e && e.message === 'incognito_mode' ? 'Calendar sync is off in Incognito.' : 'Couldn\'t change calendar sync. Try again in a moment.');
+      if (!link || calm() || !link.animate) { keep(); return; }
+      link.style.overflow = 'hidden'; link.animate([{ height: link.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px' }], Object.assign({ fill: 'forwards' }, ease));
+      return new Promise(r => setTimeout(r, ease.duration)).then(keep);
+    }), {
+      say: [fresh ? 'New link made' : 'Calendar sync is on', 'Calendar sync is off'],
+      done: () => { const link = on && !fresh && $('sgPane').querySelector('[data-set="calLink"]'); if (link && !calm() && link.animate) link.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], ease); },
+      fail: e => e && e.message === 'plus_required' ? 'Calendar sync comes with Plus.' : e && e.message === 'incognito_mode' ? 'Calendar sync is off in Incognito.' : 'Couldn\'t change calendar sync. Try again in a moment.',
     });
   }
   function applyAccent() { const [, , c, h] = accentOf(SG.accent); const r = document.documentElement.style; r.setProperty('--accent', c); r.setProperty('--accent-hover', h); }
@@ -6264,6 +6327,24 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   $('sgClear').addEventListener('mousedown', e => e.preventDefault());
   $('sgClear').addEventListener('click', e => { e.preventDefault(); $('sgFind').value = ''; SGV.q = ''; sgSearchSync(); sgNav(); $('sgFind').focus(); });
 
+  // The switches that only change something on this device: [change it, what to say (on, off), the section's words change too]
+  const TOGS = {
+    // the 30-second check for anything new while Averages is open
+    bgrefresh: [on => saveOpt('backgroundRefresh', on), ['Background refresh is on', 'Background refresh is off'], true],
+    potato: [on => {
+      document.body.classList.toggle('potato-mode', on); store.set('fsmock_potato', on); window.__fsPotatoAuto = false;   // picked by hand now
+      if (typeof inkMemo !== 'undefined' && typeof centerInk === 'function') { inkMemo.clear(); centerInk(); }
+      if (typeof marquee === 'function') marquee(true);
+    }, ['Potato mode on', 'Potato mode off'], true],   // Reduce motion says On while it's on
+    facPhotos: [on => saveOpt('facultyPhotos', on), ['Faculty photos are on', 'Faculty photos are off']],
+    ctSchool: [on => { SG.ctSchool = on; saveOpt('contactsSearch', on ? 'school' : 'everyone'); }, ['Searching your school', 'Searching all of Schoology']],
+    tnPop: [on => { SG.tnPop = on; saveOpt('turnInSummary', on); }, ['Turn-in summary is on', 'Turn-in summary is off']],
+    officePdf: [on => { SG.officePdf = on; saveOpt('officePdfPreviews', on); }, ['Office files show as PDFs', 'Office files show originals']],
+    previews: [on => { SG.previews = on; saveOpt('filePreviews', on); if (!on) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } }, ['File previews are on', 'File previews are off']],
+    hideGrades: [on => { optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); }, ['Grades are hidden', 'Grades are showing']],
+    hideLocked: [on => { optSet('hideLockedHome', on || null); }, ['Locked work is hidden', 'Locked work is showing']],
+    letters: [on => { optSet('stickerLetters', on ? null : false); }, ['Stickers show letters', 'Stickers show scores'], true],
+  };
   $('sgPane').addEventListener('click', e => {
     const t = e.target.closest('[data-tog]');
     if (t) {
@@ -6280,9 +6361,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         else toast('Turn on browser notifications first.');
         return;
       }
+      if (SWB[k]) { if (SWB[k].stop) SWB[k].stop(); return; }   // still waiting for the last press
+      const want = t.getAttribute('aria-checked') !== 'true';
+      if (TOGS[k]) { const [set, say, draw] = TOGS[k]; turnTo(k, want, set, { say, draw }); return; }
       if (k === 'askLabs') {
         const L = window.AvAsk && window.AvAsk.labs; if (!L) return;
-        const flipped = (v, msg) => L.set(v).then(() => { SGV.askHistN = undefined; SGV.flip = 'askLabs'; sgPane(); FSX.saved(msg); });
+        const flipped = (v, msg) => turnTo('askLabs', v, () => L.set(v).then(() => { SGV.askHistN = undefined; }), { say: [msg, msg] });
         if (L.wanted()) dlgOpen({ title: 'Turn off chat history and on-device prep?', danger: true, ok: 'Turn off',
           body: '<p>Every Ask A.I. chat saved on this computer is deleted, and questions go to Ask A.I. the usual way. This can\'t be undone.</p>',
           onOk: () => { flipped(false, 'Chat history is off'); } });
@@ -6292,47 +6376,34 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           onOk: () => { flipped(true, 'Chat history is on'); } });
         return;
       }
-      if (k === 'askOn' || k === 'askMsgs') { if (k === 'askOn') SGV.askOn = SGV.askOn === false; else SGV.askMsgs = !SGV.askMsgs; SGV.flip = k; sgPane(); return; }
-      if (k === 'bgrefresh') {
-        // Background refresh: the 30-second check for anything new while Averages is open
-        const on = optGet().backgroundRefresh === false; saveOpt('backgroundRefresh', on);
-        SGV.flip = 'bgrefresh'; sgPane(); FSX.saved(on ? 'Background refresh is on' : 'Background refresh is off'); return;
-      }
-      if (k === 'potato') {
-        const on = document.body.classList.toggle('potato-mode'); store.set('fsmock_potato', on);
-        if (typeof inkMemo !== 'undefined' && typeof centerInk === 'function') { inkMemo.clear(); centerInk(); }
-        if (typeof marquee === 'function') marquee(true);
-        t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); sgNav(); FSX.saved(on ? 'Potato mode on' : 'Potato mode off');
-        // Reduce motion says On while Potato mode is on (it turns motion off too)
-        const mr = $('sgPane').querySelector('[data-set="motion"]');
-        if (mr) { const v = mr.querySelector('.val'), d = mr.querySelector('small, p, .sg-sub'); if (v) v.textContent = on || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'On' : 'Off'; if (d) d.textContent = on ? 'On because Potato mode is on. Otherwise it follows your device\'s setting.' : 'Follows your device\'s setting. Potato mode turns off motion too.'; }
-        return;
-      }
       if (k === 'trItems') {
-        const L = window.AvI18n, viaServer = SGV.trDevice === false && !!LIVE.serverTr, on = viaServer ? !(L.trOn() && L.serverOn()) : !L.trOn();
-        // the switch moves right away (asking the browser for its translator can take a few seconds)
-        t.setAttribute('aria-checked', on); const sw0 = t.querySelector('.sw'); if (sw0) sw0.classList.toggle('on', on);
-        if (on && viaServer) L.setServer(true);   // known already: only the server can translate here
-        SGV.trWant = on;   // shown as asked while the browser answers (a redraw meanwhile keeps it)
-        L.setItems(on).then(r => {
-          SGV.trWant = undefined;
-          if (!on) L.forget();
-          // this browser can't translate on its own: the server does it (the row says so)
-          if (on && !r.device && LIVE.serverTr) L.setServer(true);
-          SGV.trDevice = on ? r.device : SGV.trDevice; SGV.flip = 'trItems'; redraw();
-          (!on || r.device || LIVE.serverTr ? FSX.saved : toast)(!on ? 'Advanced translation is off' : r.device || LIVE.serverTr ? 'Advanced translation is on' : 'This browser can\'t translate on its own. Try Chrome or Edge on a computer.'); });
+        const L = window.AvI18n, viaServer = SGV.trDevice === false && !!LIVE.serverTr;
+        turnTo(k, want, () => {
+          if (want && viaServer) L.setServer(true);   // known already: only the server can translate here
+          return L.setItems(want).then(r => {
+            if (!want) { L.forget(); return r; }
+            if (!L.trOn()) return r;   // called off meanwhile
+            // this browser can't translate on its own: the server does it (the row says so)
+            if (!r.device && LIVE.serverTr) L.setServer(true);
+            SGV.trDevice = r.device; return r;
+          });
+        }, {
+          limit: 0,   // the browser may be downloading its translator
+          stop: () => { L.setItems(false); L.forget(); FSX.saved('Advanced translation is off'); },
+          say: r => !want ? 'Advanced translation is off' : r.device || LIVE.serverTr ? 'Advanced translation is on' : '',
+          done: r => { if (want && !r.device && !LIVE.serverTr) toast('This browser can\'t translate on its own. Try Chrome or Edge on a computer.'); },
+        });
         return;
       }
       if (k === 'aiOn') {
         const A = window.AvAI; if (!A || !AIX.st) return;
         // off (also in the middle of the download or the check): stops it and deletes what was saved
-        if ((AIX.st.on && AIX.st.saved) || AIX.st.busy) { A.remove().then(() => { SGV.flip = 'aiOn'; FSX.saved('A.I. search is off'); }); return; }
-        A.download(AIX.st.v).then(() => FSX.saved('A.I. search is on'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); });
+        if ((AIX.st.on && AIX.st.saved) || AIX.st.busy) { turnTo(k, false, () => A.remove().then(aiStat), { say: ['', 'A.I. search is off'] }); return; }
+        turnTo(k, true, () => { A.download(AIX.st.v).then(() => FSX.saved('A.I. search is on'), e => { if (e && e.message === 'stopped') return; toast(AI_ERR[e && e.message] || 'The download didn\'t finish. Try again.'); }); });
         return;
       }
-      if (k === 'trServer') { const L = window.AvI18n, on = !L.serverOn(); L.setServer(on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Server translation is on' : 'Server translation is off'); return; }
       if (k === 'notif' && !SG.notif) { notifConsent(); return; }
-      if (k === 'notif') { window.AveragesPush.disable().then(() => { SG.notif = false; SGV.flip = 'notif'; redraw(); FSX.saved('Notifications are off'); }); return; }
+      if (k === 'notif') { turnTo(k, false, () => window.AveragesPush.disable().then(() => { SG.notif = false; }), { say: ['', 'Notifications are off'] }); return; }
       if (k === 'cal') {
         if (!(LIVE.cal && LIVE.cal.on)) { calConsent(); return; }
         if (!pushKept()) { calSet(false); return; }
@@ -6340,32 +6411,20 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         return;
       }
       if (k === 'mateShare') {
-        if (!LIVE.share || LIVE.share.available === false || incog() || LIVE.busy) return;
-        const on = !LIVE.share.on; LIVE.busy = 'share';
-        t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); t.setAttribute('aria-busy', 'true');
-        FSX.api('/media/photo/share', { method: 'POST', json: { on } }).then(r => {
-          LIVE.share = Object.assign({}, LIVE.share, { on, photo: r && r.photo, classes: r && r.classes || 0 }); LIVE.busy = ''; SGV.flip = 'mateShare'; redraw();
-          if (on) shareNeedsPhoto();
-          FSX.saved(on ? 'Classmates see your photo' : 'Photo hidden');
-        }, e => {
-          LIVE.busy = ''; redraw();
-          toast(e && e.message === 'not_supported' ? 'Only for Schoology classes for now.' : 'Couldn\'t save that. Try again in a moment.');
+        if (!LIVE.share || LIVE.share.available === false || incog()) return;
+        turnTo(k, want, () => FSX.api('/media/photo/share', { method: 'POST', json: { on: want } }).then(r => { LIVE.share = Object.assign({}, LIVE.share, { on: want, photo: r && r.photo, classes: r && r.classes || 0 }); }), {
+          say: ['Classmates see your photo', 'Photo hidden'], done: () => { if (want) shareNeedsPhoto(); },
+          fail: e => e && e.message === 'not_supported' ? 'Only for Schoology classes for now.' : '',
         });
         return;
       }
-      if (k === 'facPhotos') { const on = OPTS().facultyPhotos === false; saveOpt('facultyPhotos', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Faculty photos are on' : 'Faculty photos are off'); return; }
-      if (k === 'ctSchool') { SG.ctSchool = !SG.ctSchool; saveOpt('contactsSearch', SG.ctSchool ? 'school' : 'everyone'); t.setAttribute('aria-checked', SG.ctSchool); t.querySelector('.sw').classList.toggle('on', SG.ctSchool); sgNav(); FSX.saved(SG.ctSchool ? 'Searching your school' : 'Searching all of Schoology'); return; }
-      if (k === 'tnPop') { SG.tnPop = !SG.tnPop; saveOpt('turnInSummary', SG.tnPop); t.setAttribute('aria-checked', SG.tnPop); t.querySelector('.sw').classList.toggle('on', SG.tnPop); FSX.saved(SG.tnPop ? 'Turn-in summary is on' : 'Turn-in summary is off'); return; }
-      if (k === 'officePdf') { SG.officePdf = !SG.officePdf; saveOpt('officePdfPreviews', SG.officePdf); t.setAttribute('aria-checked', SG.officePdf); t.querySelector('.sw').classList.toggle('on', SG.officePdf); FSX.saved(SG.officePdf ? 'Office files show as PDFs' : 'Office files show originals'); return; }
-      if (k === 'previews') { SG.previews = !SG.previews; saveOpt('filePreviews', SG.previews); if (!SG.previews) { try { sessionStorage.removeItem('averages_previews'); } catch (_) {} } t.setAttribute('aria-checked', SG.previews); t.querySelector('.sw').classList.toggle('on', SG.previews); FSX.saved(SG.previews ? 'File previews are on' : 'File previews are off'); return; }
-      if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) { SG[k] = !SG[k]; t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgNav(); window.AveragesPush.setTypes(pushTypes()).then(r => { if (r.ok) FSX.saved('Notifications updated'); else toast('Couldn\'t save that. Try again in a moment.'); }); return; }
-      if (k === 'hideGrades') { const on = !optGet().hideGrades; optSet('hideGrades', on || null); document.documentElement.classList.toggle('fsx-hide', on); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Grades are hidden' : 'Grades are showing'); return; }
-      if (k === 'hideLocked') { const on = !optGet().hideLockedHome; optSet('hideLockedHome', on || null); t.setAttribute('aria-checked', on); t.querySelector('.sw').classList.toggle('on', on); FSX.saved(on ? 'Locked work is hidden' : 'Locked work is showing'); return; }
-      if (k === 'letters') { const on = optGet().stickerLetters === false; optSet('stickerLetters', on ? null : false); sgPane(); FSX.saved(on ? 'Stickers show letters' : 'Stickers show scores'); return; }
-      SG[k] = !SG[k];
-      // switches that change what else shows redraw the section; the rest just flip
-      if (['notif', 'nDue', 'cal', 'early'].includes(k)) { SGV.flip = k; redraw(); }
-      else { t.setAttribute('aria-checked', SG[k]); t.querySelector('.sw').classList.toggle('on', SG[k]); sgSave(); sgNav(); }
+      if (['nGrades', 'nAssign', 'nDue', 'nMsgs', 'nAnn'].includes(k)) {
+        SG[k] = want;
+        // one at a time, each with all five as they are by then: two pressed quickly can't save over each other
+        const save = () => window.AveragesPush.setTypes(pushTypes()).then(r => { if (!r.ok) throw new Error(r.code || 'failed'); });
+        turnTo(k, want, () => (typesQ = typesQ.then(save, save)), { say: ['Notifications updated', 'Notifications updated'], undo: () => { SG[k] = !want; }, late: () => { SG[k] = want; } });
+        return;
+      }
       return;
     }
     const s = e.target.closest('[data-seg]');
@@ -6660,7 +6719,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   $('scroller').addEventListener('scroll', () => ddClose(), { passive: true });
   addEventListener('resize', () => ddClose());
   // the gear in the profile menu: Edit profile and Settings work here
-  window.SG_ME = k => { if (k === 'profile') { if (!PROF_LOCKED) editProfile(); return true; } if (k === 'settings') { openSec('account', true); return true; } return false; };
+  window.SG_ME = k => { if (k === 'potato') { redraw(); return true; } if (k === 'profile') { if (!PROF_LOCKED) editProfile(); return true; } if (k === 'settings') { openSec('account', true); return true; } return false; };
   addEventListener('resize', () => { if (innerWidth > 860 && !SGV.open) { SGV.open = true; sgAll(); } });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (SG.sec === 'appearance') sgPane(); });
 
