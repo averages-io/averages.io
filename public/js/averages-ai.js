@@ -54,9 +54,10 @@
       : navigator.gpu.requestAdapter().then(function (a) { return !!a && !!a.features && a.features.has('shader-f16'); }).catch(function () { return false; });
     return gpuP;
   }
+  function askFlag() { return window.FSX.api('/config/features').then(function (r) { return !!(r && r.features && r.features['ai-search']); }); }
   function flagOk() {
     if (!flagP) flagP = !window.FSX || !window.FSX.api ? Promise.resolve(false)
-      : window.FSX.api('/config/features').then(function (r) { return !!(r && r.features && r.features['ai-search']); }).catch(function () { return false; });
+      : askFlag().catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(askFlag); }).catch(function () { return false; });   // one missed answer doesn't hide it
     return flagP;
   }
   var potato = function () { return document.body && document.body.classList.contains('potato-mode'); };
@@ -74,9 +75,17 @@
     if (!window.caches) return Promise.resolve([]);
     return caches.has(CACHE).then(function (h) { return h ? caches.open(CACHE).then(function (c) { return c.keys().then(function (ks) { return ks.map(function (k) { return { c: c, k: k }; }); }); }) : []; }).catch(function () { return []; });
   }
+  // Every file of a model is saved but the note that it's on is gone (site data partly cleared): it's on again, with no
+  // new download. Turning it off or deleting it leaves the note, so that's never undone here.
+  function found(ks) {
+    if (DL || LS.getItem(STORE) !== null) return;
+    var has = Object.keys(VARIANTS).filter(function (v) { return VARIANTS[v].files.every(function (f) { return ks.some(function (x) { return x.k.url.slice(-(VARIANTS[v].model + '/' + f).length) === VARIANTS[v].model + '/' + f; }); }); });
+    if (has.length) saveOpts({ on: true, v: has[has.length - 1] });
+  }
   /** { on, v, saved, bytes, busy, loaded, total, error } */
   function status() {
     return cacheKeys().then(function (ks) {
+      found(ks);
       var v = variantOf(), V = VARIANTS[v], saved = ks.some(function (x) { return x.k.url.indexOf('/ai/models/' + V.model + '/' + V.data) >= 0; });
       return Promise.all(ks.map(function (x) { return x.c.match(x.k).then(function (r) { return r ? +r.headers.get('content-length') || 0 : 0; }).catch(function () { return 0; }); }))
         .then(function (sizes) {

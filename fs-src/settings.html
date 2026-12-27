@@ -6005,14 +6005,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // back with the browser's Back button: the page is as it was left, so the button works again and the plan is asked again
   addEventListener('pageshow', e => { if (e.persisted) { TK.going = ''; loadBilling(); } });
 
+  // what Ask A.I. remembers for 10 minutes (averages-ask.js): { ok: it's this student's to use, feat: its switch is on }
+  const askKept = () => { try { return JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); } catch (_) { return null; } };
+  // its switch isn't what it remembers (the school turned Plus off or back on): asked again now
+  function askFeat(on) {
+    const k = askKept(); if (!k || k.feat === !!on) return;
+    try { sessionStorage.removeItem('averages_ask_ok'); } catch (_) {}
+    if (window.AvAsk && window.AvAsk.recheck) window.AvAsk.recheck();
+  }
   // What the API says about this student's plan. Plus changing hands reaches the pieces that remember it for 10 minutes.
   function setBilling(b) {
     const was = LIVE.billing;
     LIVE.billing = b; SG.plan = b && b.plus ? 'plus' : 'free';
     if (b.plus && !TK.tear) TK.setPaid(false);
     let kept = null; try { kept = JSON.parse(sessionStorage.getItem('averages_plus_member') || 'null'); } catch (_) {}
-    const ok = b.plus === true || b.enabled === false;
-    if (!b.error && ((was && !was.error && !!was.plus !== !!b.plus) || (b.enabled && kept && kept.plus !== !!b.plus))) {
+    const ok = b.plus === true || b.enabled === false, ask = askKept();
+    if (!b.error && ((was && !was.error && !!was.plus !== !!b.plus) || (kept && kept.plus !== ok) || (ask && ask.feat && ask.ok !== ok))) {
       try { sessionStorage.removeItem('averages_plus_member'); sessionStorage.removeItem('averages_ask_ok'); } catch (_) {}
       if (window.AvAsk && window.AvAsk.recheck) window.AvAsk.recheck();
       if (window.AvI18n && window.AvI18n.plusChanged) window.AvI18n.plusChanged(ok);
@@ -6201,7 +6209,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (el.querySelector('#sgDelTxt').value.trim() !== WORD) { el.querySelector('#sgDelTxt').focus(); return false; }
         toast('Deleting…');
         FSX.api('/account', { method: 'DELETE' }).then(() => {
-          try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
+          try { const ai = localStorage.getItem('averages_ai'); localStorage.clear(); if (ai) localStorage.setItem('averages_ai', ai); sessionStorage.clear(); } catch (_) {}   // the A.I. search model stays, like signing out
           location.replace('/?deleted=1');
         }, e => toast(e && e.message === 'plus_active' ? 'You have Averages Plus. Cancel it in Plan first, then delete your account when it ends.' : 'Couldn\'t delete your account. Try again in a moment.'));
       } });
@@ -6682,7 +6690,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     shareNeedsPhoto.busy = true;
     photoUpload(PROFILE.photo).catch(() => {}).then(() => FSX.api('/media/photo/share')).then(r => { if (r) { LIVE.share = r; redraw(); } }).catch(() => {}).then(() => { shareNeedsPhoto.busy = false; });
   }
-  FSX.api('/config/features').then(f => { LIVE.school = Array.isArray(f && f.school) ? f.school : []; LIVE.early = Array.isArray(f && f.early) ? f.early : []; LIVE.serverTr = !!(f && f.features && f.features['server-translate']); LIVE.feats = (f && f.features) || {}; aiLeave(); redraw(); }).catch(() => { LIVE.feats = {}; redraw(); });
+  FSX.api('/config/features').then(f => { LIVE.school = Array.isArray(f && f.school) ? f.school : []; LIVE.early = Array.isArray(f && f.early) ? f.early : []; LIVE.serverTr = !!(f && f.features && f.features['server-translate']); LIVE.feats = (f && f.features) || {}; if (f && f.features) askFeat(f.features['ai-ask']); aiLeave(); redraw(); }).catch(() => { LIVE.feats = {}; redraw(); });
   FST.ready().then(() => { SG.drive = FST.connected('drive'); SG.onedrive = FST.connected('onedrive'); redraw(); }).catch(() => {});
   (function pushReady() {
     const go2 = () => Promise.all([window.AveragesPush.config(), window.AveragesPush.status()]).then(([cfg, st]) => { LIVE.pushCfg = cfg; LIVE.push = st; SG.notif = !!(st && st.on && st.here);
