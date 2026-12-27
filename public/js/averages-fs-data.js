@@ -1859,6 +1859,15 @@
       var u = typeof url === 'string' ? url : '';
       return /^https:\/\/([a-z0-9-]+\.)*schoology\.com\/[^?#"'<>\s]*\/pictures\/picture-[A-Za-z0-9_.-]+\.(png|jpe?g|gif|webp)$/i.test(u) ? u : '';
     },
+    /**
+     * A teacher's picture: { id }, or { c: a class, name }. A class's only teacher is them however the name is written;
+     * with several, only an exact name counts. '' when there's none to show (facultyPhoto's rules).
+     */
+    teacherPhoto: function (who) {
+      var D = window.FSD || {}, L = who.id ? (D.people && D.people.CONTACTS) || [] : (D.C && D.C[who.c] && D.C[who.c].teachers) || [], n = String(who.name || '').trim().toLowerCase();
+      var p = L.filter(function (x) { return x && (who.id ? String(x.id) === String(who.id) : String(x.name || '').trim().toLowerCase() === n); })[0] || (!who.id && L.length === 1 ? L[0] : null);
+      return p ? FSX.facultyPhoto(p.photo) : '';
+    },
     /** A small picture of a person for lists: square for teachers, round for students. */
     personAv: function (p) {
       var A = window.AveragesAvatar, st = p.photo ? 'background-image:url(&quot;' + String(p.photo).replace(/["<>&]/g, '') + '&quot;);background-size:cover;background-position:center' : A ? 'background:' + A.background(p.name) : '';

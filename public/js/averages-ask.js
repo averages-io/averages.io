@@ -120,6 +120,7 @@
     '.ask-li.ask-ex:focus-visible{outline:2px solid var(--accent);outline-offset:1px}',
     '.ask-li:hover{background:var(--inner)}',
     '.ask-li .ask-ic,.ask-card .ask-ic{grid-row:span 2;align-self:center;width:30px;height:30px;padding:0;margin:0;border-radius:8px;display:flex;align-items:center;justify-content:center;line-height:0;background:var(--inner);color:var(--ink-2)}',
+    '.ask-ic.ask-face{position:relative;overflow:hidden}.ask-ic.ask-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '.ask-li .ask-ic svg,.ask-card .ask-ic svg{width:16px;height:16px;display:block;margin:0;flex:none}',
     '.ask-li .ask-ic.ask-fi,.ask-card .ask-ic.ask-fi{background:none}.ask-li .ask-ic.ask-fi svg,.ask-card .ask-ic.ask-fi svg{width:26px;height:26px}',
     '.ask-li .ask-ic.ask-em1,.ask-card .ask-ic.ask-em1{background:color-mix(in srgb,var(--c,#9ca3af) 18%,#ffffff)}.ask-li .ask-ic.ask-em1 svg,.ask-card .ask-ic.ask-em1 svg{width:19px;height:19px;display:block}',
@@ -526,6 +527,8 @@
   }
   function tile(r) {
     var c = classOf(r.href), color = c && /^#[0-9a-f]{3,8}$|^rgb|^hsl/i.test(String(c.color || '')) ? String(c.color) : '';
+    var pid = r.kind === 'person' && /[?&]person=([^&#]+)/.exec(String(r.href || '')), face = pid && window.FSX && window.FSX.teacherPhoto ? window.FSX.teacherPhoto({ id: decodeURIComponent(pid[1]) }) : '';
+    if (face) return '<span class="ask-ic ask-face">' + iconOf('person') + '<img src="' + esc(face) + '" alt="" onerror="this.remove()"></span>';
     if (r.kind === 'person' || r.kind === 'event') return '<span class="ask-ic">' + iconOf(r.kind) + '</span>';
     // a file or course material: its file type's icon (PDF, Word, link, page…); a folder stays a folder
     if ((r.kind === 'file' || r.kind === 'material') && window.AveragesFileIcons) {

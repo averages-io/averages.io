@@ -11,6 +11,8 @@
   const BGS = [['plus', 'Plus'], ['notebook', 'Notebook'], ['comp', 'Comp book'], ['graph', 'Graph'], ['chalk', 'Chalkboard'], ['gym', 'Gym floor'], ['bus', 'Bus seat'], ['picnic', 'Picnic'], ['night', 'Stars']];
   const CSS = `.lb-hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 20px}.lb-hd h2{margin:0 auto 0 4px;font-size:34px;font-weight:900;font-style:italic;letter-spacing:-.03em;line-height:1.05}
 .lb-seg{position:relative;display:flex;background:var(--panel);border-radius:13px;padding:4px}.lb-seg button{position:relative;background:none!important;box-shadow:none!important;height:36px;padding:0 15px;border-radius:10px;font-size:14.5px;font-weight:800;color:var(--ink-2);transition:color .2s}.lb-seg button[aria-pressed=true]{color:var(--sheet)}html[data-theme=dark] .lb-seg button[aria-pressed=true]{color:#fff}
+/* how long is left, under the one you point at */
+.lb-seg button[data-tip]::after{content:attr(data-tip);position:absolute;z-index:6;top:calc(100% + 11px);left:50%;transform:translate(-50%,-4px);padding:6px 11px;border-radius:9px;background:var(--ink);color:var(--sheet);font-size:13px;font-weight:800;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}.lb-seg button[data-tip]:hover::after,.lb-seg button[data-tip]:focus-visible::after{opacity:1;transform:translate(-50%,0)}html[data-theme=dark] .lb-seg button[data-tip]::after{background:#4a4a5c;color:#fff}.lb-seg button[data-tip]:last-child::after{left:auto;right:0;transform:translate(0,-4px)}.lb-seg button[data-tip]:last-child:hover::after,.lb-seg button[data-tip]:last-child:focus-visible::after{transform:none}@media(hover:none){.lb-seg button[data-tip]:hover::after{opacity:0}}
 .lb-thumb{position:absolute;left:0;top:4px;height:36px;border-radius:10px;background:var(--ink)}html[data-theme=dark] .lb-thumb{background:#4a4a5c}@media(prefers-reduced-motion:no-preference){.lb-thumb.lb-on{transition:transform .42s cubic-bezier(.22,1,.36,1),width .42s cubic-bezier(.22,1,.36,1)}}
 .lb-em{display:block}.lb-em svg{display:block;width:100%;height:100%}
 .lb-you{display:inline-block;padding:2px 9px;border-radius:8px;background:#ffc53d;color:#17171f;font-size:13px;font-weight:900;font-style:normal;transform:rotate(-3deg)}
@@ -19,12 +21,14 @@
 
 /* the top three are a fan of cards, everyone else is a bar as long as their points */
 .lb-vw{position:relative}
-.lb-fan{display:flex;justify-content:center;align-items:flex-end;--s2:clamp(88px,28cqw,164px);--s1:clamp(108px,36cqw,206px);margin:30px 0 40px;perspective:1100px}
+.lb-fan{display:flex;justify-content:center;align-items:flex-end;--s2:clamp(88px,28cqw,164px);--s1:clamp(108px,36cqw,206px);margin:30px 0 40px}
+/* 3D only while a card turns over (.lb-lift): it makes every card a layer of its own, see hand() */
+.lb-fan:has(>.lb-lift){perspective:1100px}
 .lb-cd{position:relative;flex:none;width:var(--w);aspect-ratio:5/7.2;border-radius:calc(var(--w)*.13);padding:calc(var(--w)*.045);margin-inline:0;box-shadow:0 20px 34px -16px rgba(0,0,0,.65);color:#17171f;transition:background .4s}
 .lb-cd.lb-p1{--w:var(--s1);order:2;z-index:3;transform:translateY(-10px);background:linear-gradient(150deg,#ffe28a,#f5ac12 55%,#ffd65e)}.lb-cd.lb-p2{--w:var(--s2);order:1;z-index:1;transform:rotate(-5deg);background:linear-gradient(150deg,#f3f5f9,#aab4c5 55%,#dfe4ec)}.lb-cd.lb-p3{--w:var(--s2);order:3;z-index:2;transform:rotate(5deg);background:linear-gradient(150deg,#f6c597,#c0733a 55%,#eaa66c)}
 .lb-bk{display:none;position:absolute;inset:calc(var(--w)*.045);border-radius:calc(var(--w)*.09);background:linear-gradient(150deg,#ff8a5c,#c93636);place-items:center;transform:rotateY(180deg);backface-visibility:hidden}.lb-bk svg{width:52%}.lb-cd.lb-lift{transform-style:preserve-3d}.lb-cd.lb-lift .lb-bk{display:grid}.lb-cd.lb-lift .lb-you{opacity:0;transition:none}
 .lb-cd.lb-me{background:linear-gradient(150deg,#ff8a5c,#d23a38 60%,#f0633f)}
-.lb-cd .lb-in{position:relative;height:100%;border-radius:calc(var(--w)*.09);background:color-mix(in srgb,var(--c) 26%,#fff);display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(var(--w)*.075) calc(var(--w)*.05);backface-visibility:hidden}
+.lb-cd .lb-in{position:relative;height:100%;border-radius:calc(var(--w)*.09);background:color-mix(in srgb,var(--c) 26%,#fff);display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(var(--w)*.075) calc(var(--w)*.05)}.lb-cd.lb-lift .lb-in{backface-visibility:hidden}
 .lb-cd .lb-pl2{font-size:calc(var(--w)*.2);font-weight:900;font-style:italic;letter-spacing:-.04em;line-height:1;position:relative}.lb-cd .lb-em{position:relative;width:46%;aspect-ratio:1;margin:auto 0}.lb-cd b{position:relative;font-size:max(12.5px,calc(var(--w)*.105));font-weight:900;line-height:1.1;letter-spacing:-.01em}.lb-cd i{position:relative;margin-top:.25em;font-size:max(14px,calc(var(--w)*.115));font-weight:900;font-variant-numeric:tabular-nums;opacity:.72}
 .lb-pic{position:relative;flex:none;display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:31%;border:3px solid #fff;background:color-mix(in srgb,var(--c) 30%,#fff);box-shadow:0 12px 24px -12px rgba(0,0,0,.6)}.lb-pic>.lb-em{position:relative;width:62%;height:62%}
 /* Averages Plus: a background behind the emoji, picked in Customize. Nothing on the board moves unless points change */
@@ -183,6 +187,23 @@
   };
   const GLIDE = curve(.45, 0, .12, 1), RUNUP = curve(.45, 0, .7, .72), LAND = curve(.22, .55, .16, 1), SOFT = curve(.4, 0, .2, 1);
   const film = (e, ms, ez, fn, o = {}) => e.animate(Array.from({ length: 61 }, (_, i) => fn(ez.at(i / 60), i / 60)), { duration: ms, easing: 'linear', ...o });
+  /**
+   * film() for a whole card, drawn by the page a frame at a time. As a browser animation the card becomes a layer of its
+   * own, which the graphics card draws in blocks (256px tall): while it scales, the seam between two of them can flash as a line
+   * across the card. A newer one on the same card takes over from an older one.
+   */
+  const HAND = new WeakMap();
+  function hand(e, ms, ez, fn, delay = 0) {
+    const me = { onfinish: null }, t0 = performance.now(), set = (v) => { for (const k of ['translate', 'scale', 'rotate', 'opacity']) e.style[k] = v[k] === undefined ? '' : v[k]; };
+    HAND.set(e, me); set(fn(ez.at(0), 0));
+    const f = (now) => {
+      if (HAND.get(e) !== me) return;
+      const p = Math.max(0, Math.min(1, (now - t0 - delay) / ms));
+      if (p < 1 && e.isConnected) { set(fn(ez.at(p), p)); requestAnimationFrame(f); return; }
+      HAND.delete(e); set({}); if (me.onfinish) me.onfinish();
+    };
+    requestAnimationFrame(f); return me;
+  }
   const ANG = { 'lb-p1': 0, 'lb-p2': -5, 'lb-p3': 5 }, ang = (e) => ANG[(e.className.match(/\blb-p\d/) || ['lb-p1'])[0]];
   const inks = (e) => e.querySelectorAll('.lb-fill>span,.lb-edge>span');
   // a bar whose end was dx away: its color, score and tile all slide by the same amount
@@ -224,7 +245,7 @@
       if (p.card && r.card) {
         if (Math.hypot(dx, dy) < 1) return;
         const s = p.w / r.w, t = A[x.k] - ang(e), up = x.me ? -54 : 26;
-        film(e, ms, GLIDE, (u) => ({ translate: `${dx * (1 - u)}px ${dy * (1 - u) + up * Math.sin(Math.PI * u)}px`, scale: `${lerp(s, 1, u)}`, rotate: `${t * (1 - u)}deg` }));
+        hand(e, ms, GLIDE, (u) => ({ translate: `${dx * (1 - u)}px ${dy * (1 - u) + up * Math.sin(Math.PI * u)}px`, scale: `${lerp(s, 1, u)}`, rotate: `${t * (1 - u)}deg` }));
       } else if (r.card) {
         const s = p.w / r.w, cx = dx * .5 + (dx >= 0 ? 36 : -36), cy = Math.min(dy, 0) * .5 - 104; e.classList.add('lb-lift');
         // walk the arc at an even pace, then ease that, starting at the speed you left the list with
@@ -236,7 +257,7 @@
         const s = p.w / r.w, pic = e.querySelector('.lb-pic'), br = e.querySelector('.lb-br'), d = ms * .94, g = was[x.k], w = br.offsetWidth;
         const at = (u) => { const v = 1 - u; return [v * v * dx + 2 * v * u * (dx * .5 - 26), v * v * dy + 2 * v * u * dy * .7]; }, part = (u, f, t) => Math.max(0, Math.min(1, (u - f) / (t - f)));
         e.classList.add('lb-drop'); fan.append(g);
-        film(g, d, GLIDE, (u) => { const c = at(u); return { translate: `${c[0] - dx}px ${c[1] - dy}px`, scale: `${lerp(1, r.w / p.w, u)}`, rotate: `${-A[x.k] * u}deg`, opacity: 1 - part(u, .3, .75) }; }, { fill: 'forwards' }).onfinish = () => g.remove();
+        hand(g, d, GLIDE, (u) => { const c = at(u); return { translate: `${c[0] - dx}px ${c[1] - dy}px`, scale: `${lerp(1, r.w / p.w, u)}`, rotate: `${-A[x.k] * u}deg`, opacity: 1 - part(u, .3, .75) }; }).onfinish = () => g.remove();
         film(pic, d, GLIDE, (u) => { const c = at(u); return { translate: `${c[0]}px ${c[1]}px`, scale: `${lerp(s, 1, u)}`, opacity: part(u, .15, .45) }; }).onfinish = () => e.classList.remove('lb-drop');
         inks(e).forEach((c) => film(c, d, GLIDE, (u) => ({ translate: `${-w * (1 - u)}px 0`, opacity: part(u, .02, .2) })));
         [...br.querySelectorAll('b,i'), e.querySelector('.lb-k')].forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: d, easing: 'ease-out' }));
@@ -331,7 +352,7 @@
   function deal() {
     if (calm()) return 0;
     const at = spot(), mid = q('.lb-fan').offsetWidth / 2 + q('.lb-fan').offsetLeft;
-    [...q('.lb-fan').children].forEach((e) => { const n = +e.className.match(/lb-p(\d)/)[1], dx = mid - at[e.dataset.k].x; film(e, 720, LAND, (u) => ({ translate: `${dx * (1 - u)}px ${54 * (1 - u)}px`, scale: `${lerp(.82, 1, u)}`, rotate: `${-ang(e) * (1 - u)}deg`, opacity: Math.min(1, u * 2.2) }), { delay: (3 - n) * 70, fill: 'backwards' }); });
+    [...q('.lb-fan').children].forEach((e) => { const n = +e.className.match(/lb-p(\d)/)[1], dx = mid - at[e.dataset.k].x; hand(e, 720, LAND, (u) => ({ translate: `${dx * (1 - u)}px ${54 * (1 - u)}px`, scale: `${lerp(.82, 1, u)}`, rotate: `${-ang(e) * (1 - u)}deg`, opacity: Math.min(1, u * 2.2) }), (3 - n) * 70); });
     [...q('.lb-rest').children].forEach((e, i) => {
       const br = e.querySelector('.lb-br'), w = br.offsetWidth, o = { duration: 760, delay: 90 + i * 38, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' };
       for (const c of [...inks(e), e.querySelector('.lb-pic')]) { c.animate([{ translate: `${-w * .94}px 0` }, { translate: '0 0' }], o); c.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1 }], o); }
@@ -373,7 +394,7 @@
     O.box.innerHTML = `<div class="lb-root"><div class="lb-hd"><h2>Leaderboard</h2><div class="lb-seg" role="group" aria-label="Show"><span class="lb-thumb"></span><button data-lbper="month" aria-pressed="${per === 'month'}">This month</button><button data-lbper="term" aria-pressed="${per === 'term'}">This term</button></div></div>
       ${none ? '<div class="lb-none"><b>No points yet.</b><span>Turn something in on time to be the first.</span></div>' : '<div class="lb-vw lb-duo"><div class="lb-fan" role="list"></div><div class="lb-rest" role="list"></div></div>'}
       <p class="lb-zero"${none || find(l) ? ' hidden' : ''}>You don't have any points yet.</p><p class="lb-sr" role="status"></p>${nextUp()}${KEY}${foot()}</div>`;
-    NODE = { card: {}, row: {} }; shown = {}; turn++; thumb();
+    NODE = { card: {}, row: {} }; shown = {}; turn++; thumb(); tips();
     if (window.ResizeObserver) { const w = new ResizeObserver(() => { if (O) thumb(); }); O.box.querySelectorAll('.lb-seg button').forEach((b) => w.observe(b)); }   // translated words are another width
     if (!none) { sync(l); q('.lb-vw').classList.toggle('lb-few', l.length < 4); return dealt ? deal() : 0; }
     return 0;
@@ -383,6 +404,13 @@
     if (!B.open) { drawWaiting(); return 0; }
     return drawBoard(from, dealt);
   }
+  /** "5 days left": how long this month's or this term's places go on for. The API says when each is over (B.ends). */
+  function left(p) {
+    const end = (B.ends || [])[p === 'month' ? 0 : 1]; if (!end) return '';
+    const ms = end - Date.now(), h = Math.ceil(ms / 36e5);
+    return ms <= 0 ? (p === 'term' ? 'This term is over' : '') : h > 24 ? `${Math.ceil(h / 24)} days left` : h > 1 ? `${h} hours left` : 'Less than an hour left';
+  }
+  function tips() { if (O && B) O.box.querySelectorAll('[data-lbper]').forEach((b) => { const t = left(b.dataset.lbper); if (t === (b.dataset.tip || '')) return; if (t) b.dataset.tip = t; else delete b.dataset.tip; }); }
   // the pill under the picked one slides when you pick the other
   function thumb(slide) { const t = q('.lb-thumb'), b = q('.lb-seg [aria-pressed=true]'); if (!t || !b) return; t.classList.toggle('lb-on', !!slide && !calm()); t.style.width = b.offsetWidth + 'px'; t.style.transform = `translateX(${b.offsetLeft}px)`; }
   /** A new answer: moves the board that's on screen, or draws the page again when it's another kind of page. */
@@ -390,7 +418,7 @@
     const was = B, same = was && was.joined && was.open && next.joined && next.open && q('.lb-vw') && (next[per] || []).length;
     const a = same ? now : null; B = next; O.joined(!!B.joined); now = rows(B[per]);
     if (!same) { draw(true); saw('month'); saw('term'); return; }
-    const strip = q('.lb-nxt'), h = nextUp(); if (strip) strip.outerHTML = h || '<div class="lb-nxt" hidden></div>';
+    tips(); const strip = q('.lb-nxt'), h = nextUp(); if (strip) strip.outerHTML = h || '<div class="lb-nxt" hidden></div>';
     q('.lb-zero').hidden = !!find(now); q('.lb-vw').classList.toggle('lb-few', now.length < 4);
     play(a, now); saw('month'); saw('term');
   }
@@ -523,6 +551,8 @@
       if (k === 'roll') { pick = roll(pick, 'both'); drawJoin(); q('[data-lb=roll]').focus({ preventScroll: true }); }
       else if (k === 'join') join(b); else if (k === 'custom') custom(); else if (k === 'leave') leave(); else if (k === 'again') load();
     });
+    // worked out again each time: the page can stay open for days
+    box.addEventListener('pointerover', (e) => { if (e.target.closest('[data-lbper]')) tips(); }); box.addEventListener('focusin', (e) => { if (e.target.closest('[data-lbper]')) tips(); });
     addEventListener('resize', () => { if (O) thumb(); });
     if (document.fonts) document.fonts.ready.then(() => { if (O) thumb(); });
   }
