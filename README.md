@@ -39,7 +39,7 @@ Everything above is free. Averages Plus is optional, $2.99 a month plus tax, and
 - calendar sync, with your due dates in Google Calendar or Apple Calendar;
 - Ask A.I., about 100 questions a day about your classes and studying.
 
-You can cancel anytime in Settings › Plus.
+You can cancel anytime in Settings › Plan.
 
 ## Your privacy
 

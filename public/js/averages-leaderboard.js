@@ -433,6 +433,7 @@
       if (O !== mine) return; B = b;
     } catch (e) { if (O === mine) oops(e && e.status === 403 ? 'It\'s only for students in this class.' : 'Check your connection and try again.'); return; }
     O.joined(!!B.joined);
+    if (!B.joined) { const all = LS.get(SEEN); if (all[O.id]) { delete all[O.id]; LS.set(SEEN, all); } }   // left on another device
     const last = B.joined && B.open ? seen(per) : null, from = last && find(rows(last)) ? rows(last) : null;
     now = from || rows(B[per]);
     const t0 = Date.now(), dur = draw(true, from);

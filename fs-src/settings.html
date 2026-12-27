@@ -4807,6 +4807,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // back from Stripe: ?section=plan&billing=success, cancelled (checkout) or portal (Manage plan)
   const BACK = FSX.q.get('billing') || '';
   if (BACK) SG.sec = 'plan';
+  // the API sent them back here from something that's off (connecting Canva, Google Drive or OneDrive)
+  const OFF_BACK = FSX.q.get('feature_off') || '';
+  if (OFF_BACK) {
+    try { const u = new URL(location.href); u.searchParams.delete('feature_off'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {}
+    if (/^(canva|drive|onedrive)-integration$/.test(OFF_BACK)) { SG.sec = 'apps'; setTimeout(() => toast('That app is turned off right now.'), 600); }
+  }
   if (FSX.q.get('billing')) { try { const u = new URL(location.href); u.searchParams.delete('billing'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {} }   // once: a reload doesn't tear it again
   // what the API says (filled in as each answer comes back): Plus, the calendar link, Canva, notifications
   const LIVE = { billing: null, feats: null, cal: null, canva: null, push: null, pushCfg: null, early: [], busy: '', share: null, school: null };

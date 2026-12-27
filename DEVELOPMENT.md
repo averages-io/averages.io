@@ -59,30 +59,14 @@ live-data wiring silently does nothing.
 
 How code here is written: [CONVENTIONS.md](CONVENTIONS.md).
 
-## The three modes
+## Signing in
 
-| Mode | How you get there | What renders |
-|---|---|---|
-| **live** | Sign in with a personal API key from your school's learning platform | The student's real courses, grades, assignments |
-| **demo** | Sign in at `/?keys` with `demo` as **both** the key and the secret | Every page, fully usable, on built-in sample data |
-| signed-out | Neither | App pages bounce to the login screen |
+Students sign in with Schoology, on Schoology's own page. The App Center reviewers have a key of their own, entered at
+`/?keys`, that opens a pretend school (the API's `reviewSandbox.ts`), and it's the way to try the whole app without a
+Schoology account. Anyone else is sent to the sign-in page.
 
-Demo mode is the beta-testing path: a tester with no school account gets the
-whole app, not a cut-down demo. Same pages, same interactions; only the data
-source differs. A "Demo · sample data" badge marks it; closing that badge, or
-Sign out, returns to the login screen.
-
-### The server decides, not the browser
-
-Demo mode is a **real sign-in**: the API accepts `demo`/`demo` and issues the
-same kind of httpOnly session cookie a live login gets. Every page then asks
-`/auth/me` who you are before it renders anything.
-
-That's deliberate. An earlier version kept the mode in `localStorage` and let
-Escape on the login screen set it, which meant anyone could reach any page by
-editing browser storage or typing a URL, and pages flashed their content before
-the redirect caught up. There is now no keyboard shortcut, no local flag to
-forge, and no paint of a protected page for a signed-out visitor.
+The server decides who is signed in, never the browser: the API sets an httpOnly session cookie, and every page asks
+`/auth/me` who this is before it shows anything.
 
 ### How live data reaches the pages
 
