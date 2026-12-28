@@ -67,10 +67,10 @@ export function launchRedirect(url, query) {
   });
 }
 /**
- * Where someone goes who opens Blueprints and isn't signed in: the sign-in page. Once the page about Blueprints is on
- * the landing site, this becomes "https://averages.io/blueprints".
+ * Where someone goes who opens Blueprints and isn't signed in: the page about it on the landing site. While that page
+ * is off (BLUEPRINTS in averages.landing's wrangler.jsonc), the landing site sends them on to its front page.
  */
-const ABOUT_BLUEPRINTS = "/";
+const ABOUT_BLUEPRINTS = "https://averages.io/blueprints";
 /** Whether a form body holds a note. @param {string} body */
 export const hasNote = (body) => { try { return body.length < 200000 && !!new URLSearchParams(body).get("SAMLResponse"); } catch { return false; } };
 

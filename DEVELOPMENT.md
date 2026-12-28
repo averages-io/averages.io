@@ -86,7 +86,8 @@ is hidden while the `blueprints` switch is off.
 
 While the question is up, the address is `/auth/blueprints`. That's a page too (`public/auth/blueprints.html`): a refresh
 there asks again on the page it came from. Blueprints also sends people there who have no pass. Someone who isn't signed
-in goes to the sign-in page instead (`ABOUT_BLUEPRINTS` in `worker/index.js`; later `averages.io/blueprints`).
+in goes to `averages.io/blueprints` instead (`ABOUT_BLUEPRINTS` in `worker/index.js`), which goes on to `averages.io`
+while that page is off.
 
 ## Image screening (NSFW)
 
