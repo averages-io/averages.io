@@ -6,7 +6,8 @@
 // What it hands over is a pass from the API (averages.api src/blueprints.ts): good once, for a minute, and only for
 // reading grades. It's after the # of the address, so no server ever gets it. Nothing here sees the sign-in.
 // Loaded first in <head> on Grades, the course pages and Settings, so a page someone comes back to is covered by the
-// packet before it draws. Buttons are [data-blueprint] (its value: a class id, or nothing for all of them); they stay
+// packet before it draws. On the other pages only for students who have it (build-fs.mjs, averages-fs.js), for the shortcuts
+// in the top bar, on Home and in search (FSX.bp). Buttons are [data-blueprint] (its value: a class id, or nothing for all of them); they stay
 // hidden until the "blueprints" switch says yes.
 (function () {
   'use strict';
@@ -33,19 +34,21 @@
     "@media(min-width:1100px){html[data-blueprints] .gr-h .hub-t{flex:1 1 0;min-width:480px}html[data-blueprints] .gr-h .hub-meta{gap:8px 14px}}" +
     "@media(max-width:680px){.hub-acts .avbp-btn{flex:1}html[data-blueprints] .gd-cht{flex-wrap:wrap}html[data-blueprints] .gd-cht b{flex:1 0 100%}html[data-blueprints] .gd-cht button{flex:1}}" +
     ".avbp-fold-page *{animation:none!important;transition:none!important}" +
-    ".avbp-fold button{margin:0;border:0;background:none;cursor:pointer}" +
-    ".avbp-fold h2,.avbp-fold p,.avbp-fold li{font-family:inherit;font-style:normal;transform:none;color:inherit;text-transform:none}" +
+    // coming back: the entrance (charts drawing, cards rising) would play behind the paper, where nobody sees it, and slow it down
+    "html[data-avbp-in] #app *,html[data-avbp-in] #app ::before,html[data-avbp-in] #app ::after{animation-duration:0s!important;animation-delay:0s!important}" +
+    ".avbp-fold .avbp-ask button{margin:0;border:0;background:none;cursor:pointer}" +
+    ".avbp-fold .avbp-ask h2,.avbp-fold .avbp-ask p,.avbp-fold .avbp-ask li{font-family:inherit;font-style:normal;transform:none;color:inherit;text-transform:none}" +
     ".avbp-fold{position:fixed;inset:0;z-index:2147483000;font-family:Inter,system-ui,sans-serif;overflow:hidden;color-scheme:light;perspective:2600px;perspective-origin:50% 50%}" +
     ".avbp-fold-all,.avbp-fold-desk,.avbp-fold.desk::before{position:absolute;inset:0}" +
     ".avbp-fold-all{perspective:inherit;perspective-origin:inherit}" +
     ".avbp-fold-desk,.avbp-fold.desk::before{content:'';background:#ecece6 linear-gradient(#12121213 1px,transparent 1px) -1px -1px / 56px 56px;background-image:linear-gradient(#12121213 1px,transparent 1px),linear-gradient(90deg,#12121213 1px,transparent 1px)}" +
     ".avbp-fold-desk[style*='width']{inset:auto}" +
     ".avbp-fold-under{position:absolute}" +
-    ".avbp-fold-sheet{position:absolute;inset:0;transform-origin:0 0;transform-style:preserve-3d}" +
-    ".avbp-fold-flap{position:absolute;transform-style:preserve-3d}" +
+    ".avbp-fold-sheet{position:absolute;inset:0;transform-origin:0 0;perspective:inherit;perspective-origin:inherit}" +
     ".avbp-fold-face{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}" +
-    ".avbp-fold-sheet,.avbp-fold-flap,.avbp-fold-two{will-change:transform}" +
+    ".avbp-fold-sheet,.avbp-fold-two{will-change:transform}" +
     ".avbp-fold-face,.avbp-fold-dim{will-change:opacity}" +
+    ".avbp-fold-sheet>.avbp-fold-face{will-change:transform,opacity}" +
     ".avbp-fold .avbp-on-io .avbp-fold-page{background-color:#17171d}" +
     ".avbp-fold .avbp-on-app .avbp-fold-page{background-color:#ecece6}" +
     ".avbp-fold-paper{position:absolute;background-color:var(--back);background-repeat:no-repeat;box-shadow:inset 0 0 0 1px #ffffff3d}" +
@@ -55,7 +58,7 @@
     ".avbp-fold .avbp-on-app{--back:#0041ba}" +
     ".avbp-fold-dim{position:absolute;inset:0;background:#000;opacity:0}" +
     ".avbp-fold-logo{width:62%;overflow:visible}" +
-    ".avbp-fold-flap .avbp-fold-logo{width:auto;height:62%;aspect-ratio:468 / 470;max-width:62%}" +
+    ".avbp-fold-sheet .avbp-fold-logo{width:auto;height:62%;aspect-ratio:468 / 470;max-width:62%}" +
     ".avbp-fold-logo .line{fill:none;stroke:#fff;stroke-width:8;stroke-linejoin:round;opacity:0}" +
     ".avbp-fold-packet{position:absolute;inset:0;margin:auto}" +
     ".avbp-fold-two{position:absolute;inset:0;transform-style:preserve-3d}" +
@@ -121,6 +124,18 @@
   // ---------- folding ----------
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!(document.body && document.body.classList.contains('potato-mode'));
   const frame = () => new Promise((done) => requestAnimationFrame(done));
+  /** Too faint to see, but the browser paints it. */
+  const FAINT = 0.0015;
+  /** Waits until the browser keeps up again (so many quick frames in a row), but never longer than `most` ms. */
+  async function quiet(frames, most) {
+    const until = performance.now() + most;
+    for (let last = performance.now(), n = 0; n < frames && last < until; ) {
+      await frame();
+      const now = performance.now();
+      n = now - last < 26 ? n + 1 : 0;
+      last = now;
+    }
+  }
   const stage = { box: null, moving: [], hurry: false, busy: false, asking: false };
   const make = (parent, cls, css = {}, html = '') => {
     const el = document.createElement('div');
@@ -141,9 +156,13 @@
     stage.moving = list;
     if (hold) {
       for (const a of list) a.pause();
+      // the sides that aren't up yet are painted now, too faint to see. Hidden, they'd be painted in the middle of a fold
+      const faint = moves
+        .filter(({ frames }) => frames[backwards ? frames.length - 1 : 0].opacity === 0)
+        .map(({ el }) => el.animate([{ opacity: FAINT }, { opacity: FAINT }], { duration: 1e6, fill: 'both' }));
       await frame();
-      await frame();
-      await frame();
+      await quiet(2, 300);
+      for (const a of faint) a.cancel();
       started?.();
       for (const a of list) stage.hurry ? a.finish() : a.play();
     }
@@ -188,6 +207,8 @@
     return { copy, settle: () => scrolled.forEach(([el, x, y]) => el.scrollTo(x, y)) };
   }
 
+  /** How long each fold takes. The first one swings half the window over, so it gets the most frames. */
+  const EACH = [400, 330, 300];
   /** Lays out every fold of a page, with the moves that fold it up. side: what's printed on the back of it. */
   function layOut(page, side) {
     // the copy has the same ids as the page. It comes after it, so the app's own scripts always find the real one first
@@ -197,9 +218,8 @@
       H = box.clientHeight,
       { folds, w, h } = foldsFor(W, H),
       size = packetOf(W, H, w, h);
-    const each = 300,
-      moves = [],
-      total = folds.length * each + 170,
+    const moves = [],
+      total = EACH.slice(0, folds.length).reduce((sum, ms) => sum + ms, 170),
       layer = make(box, `fold-all on-${side}`),
       sheet = make(layer, 'fold-sheet');
     let settle = () => {};
@@ -212,7 +232,8 @@
       moves.push({ el, frames: [...before, { opacity: 1, offset: a }, { opacity: 1, offset: b }, ...after] });
     };
     folds.forEach(({ x, cut, w: fw, h: fh }, n) => {
-      const at = n * each,
+      const each = EACH[n],
+        at = EACH.slice(0, n).reduce((sum, ms) => sum + ms, 0),
         end = at + each,
         last = n === folds.length - 1,
         until = last ? total : end;
@@ -237,9 +258,12 @@
         layer.insertBefore(under, sheet);
         between(under, 0, end);
       }
-      const flap = make(sheet, 'fold-flap', { ...goes, transformOrigin: x ? '0 50%' : '50% 0' });
-      const front = make(flap, n ? 'fold-face fold-paper' : 'fold-face fold-page'),
-        back = make(flap, `fold-face fold-paper${last ? '' : folds[n + 1].x ? ' next-x' : ' next-y'}`, { transform: x ? 'rotateY(180deg)' : 'rotateX(180deg)' }, last ? logo(side) : '');
+      // the half that turns: its front and its back, each a sheet of its own that swings on the crease. (Both in one 3D box
+      // would be simpler, but Firefox can't tell how big such a box is while it stands on its edge, and draws all of it again
+      // for every frame.) What comes later is on top, so nothing needs sorting by depth
+      const hinge = { ...goes, transformOrigin: x ? '0 50%' : '50% 0' },
+        front = make(sheet, n ? 'fold-face fold-paper' : 'fold-face fold-page', hinge),
+        back = make(sheet, `fold-face fold-paper${last ? '' : folds[n + 1].x ? ' next-x' : ' next-y'}`, hinge, last ? logo(side) : '');
       if (!n) {
         const c = copyOf(page, goes.left, goes.top, W, H);
         front.append(c.copy);
@@ -247,8 +271,10 @@
       }
       between(front, at, upright);
       between(back, upright, until);
-      const turn = deg => `translateZ(${(n + 1) * (deg / 180)}px) ${x ? `rotateY(${-deg}deg)` : `rotateX(${deg}deg)`}`;
-      moves.push({ el: flap, at, ms: each, ease, frames: [{ transform: turn(0) }, { transform: turn(180) }] });
+      const turn = deg => (x ? `rotateY(${-deg}deg)` : `rotateX(${deg}deg)`),
+        over = x ? ` translateX(${goes.width}px) rotateY(180deg)` : ` translateY(${goes.height}px) rotateX(180deg)`;
+      moves.push({ el: front, at, ms: each, ease, frames: [{ transform: turn(0) }, { transform: turn(180) }] });
+      moves.push({ el: back, at, ms: each, ease, frames: [{ transform: turn(0) + over }, { transform: turn(180) + over }] });
       // light: the flap gets darker as it stands up and lighter as it lies down, and it throws a shadow on what it lands on
       const dim = (el, frames) => moves.push({ el: make(el, 'fold-dim'), at, ms: each, ease, frames });
       dim(front, [{ opacity: 0 }, { opacity: 0.5, offset: 0.5 }, { opacity: 0.5 }]);
@@ -258,7 +284,7 @@
     // on its way to the middle while the last fold is still closing
     const x = (W - size.w) / 2,
       y = (H - size.h) / 2,
-      from = (folds.length - 1) * each + each * 0.25;
+      from = total - 170 - EACH[folds.length - 1] * 0.75;
     moves.push({ el: sheet, at: from, ms: total - from, ease: 'cubic-bezier(.45, 0, .2, 1)', frames: [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${size.w / w}, ${size.h / h})` }] });
     return { layer, moves, total, settle, ...size };
   }
@@ -285,6 +311,11 @@
   function closeStage() {
     stage.box?.remove();
     stage.box = null;
+    if (root.hasAttribute('data-avbp-in')) {
+      root.removeAttribute('data-avbp-in');
+      // it's all been in place for a while: nothing starts over now
+      for (const a of page().getAnimations({ subtree: true })) if (Number.isFinite(a.effect && a.effect.getComputedTiming().endTime)) a.finish();
+    }
     stage.busy = stage.hurry = false;
     stage.moving = [];
   }
@@ -297,10 +328,12 @@
   /** Folds a page up. What's left is the packet, with that page's side up. */
   async function foldUp(page, side, speed) {
     const f = layOut(page, side),
-      folding = play(f.moves, f.total, { speed, hold: true });
+      p = packet(f.w, f.h, side); // painted along with the rest, so it can turn over the moment the last fold is down
+    p.style.opacity = FAINT;
+    const folding = play(f.moves, f.total, { speed, hold: true });
     f.settle();
     await folding;
-    const p = packet(f.w, f.h, side);
+    p.style.opacity = '';
     f.layer.remove();
     return p;
   }
@@ -397,7 +430,7 @@
     let ready = known().then((a) => (a.error ? a : a.on ? pass() : null));
     let p = covered || null;
     if (moves && !covered) {
-      const been = !!(access && access.on), speed = been ? 1.6 : 1.1;   // faster once they've seen it
+      const been = !!(access && access.on), speed = been ? 1.4 : 1.1;   // faster once they've seen it
       p = await foldUp(page(), 'io', speed);
       stage.box.classList.add('desk');
       await turnOver(p, 'app', speed, !been);
@@ -422,9 +455,9 @@
   async function backOut(p, from) {
     addressBack();
     if (p) {
-      await turnOver(p, 'io', 1.6);
+      await turnOver(p, 'io', 1.4);
       stage.box.classList.remove('desk');
-      await unfold(p, page(), 'io', 1.6);
+      await unfold(p, page(), 'io', 1.4);
     }
     closeStage();
     if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
@@ -542,6 +575,16 @@
   }
 
   // ---------- coming back, and passing through ----------
+  /**
+   * The page says it's ready with gray bars still on it, and fills in part by part. Each part makes Firefox draw all of it
+   * again, paper too. So it unfolds once the bars you'd see are gone, or after `most` ms when something takes long.
+   */
+  async function filledIn(most) {
+    const until = performance.now() + most;
+    const bars = () => [...page().querySelectorAll('.skel-bar')].some((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight && r.bottom > 0; });
+    while (performance.now() < until && bars()) await new Promise((done) => setTimeout(done, 40));
+    await quiet(3, 400);
+  }
   /** Runs `then` once the page is drawn (or after a while, if it never says so). */
   function drawn(then) {
     let done = false;
@@ -557,8 +600,9 @@
     if (through) { u.searchParams.delete('blueprints'); u.searchParams.delete('class'); }
     history.replaceState(history.state, '', u.pathname + u.search + u.hash.replace(/#unfold$/, ''));
     if (calm()) { if (through) drawn(() => feature.then((yes) => (yes ? open(cls) : say(why('feature_off'))))); return; }
+    root.setAttribute('data-avbp-in', '');
     const p = cover(back ? 'io' : 'app');
-    if (back) return drawn(async () => { stage.box.classList.remove('desk'); await unfold(p, page(), 'io', 1.6); closeStage(); });
+    if (back) return drawn(async () => { await filledIn(1500); stage.box.classList.remove('desk'); await unfold(p, page(), 'io', 1.4); closeStage(); });
     // sent here by Blueprints for a pass: straight back, or the question first
     drawn(() => feature.then((yes) => {
       if (yes && !incognito()) return open(cls, p);
@@ -576,5 +620,5 @@
     open(b.dataset.blueprint || '');
   }, true);
 
-  window.AvBlueprints = { on: () => on, known, forget, open: () => open(''), MAP };
+  window.AvBlueprints = { on: () => on, known, forget, open: (cls) => open(cls || ''), MAP };
 })();

@@ -202,6 +202,10 @@
     .then(function (j) {
       if (j && j.features) {
         try { sessionStorage.setItem('averages_fs_featchk', String(Date.now())); } catch (e) {}
+        // Blueprints' script is only for students who have it: now, and first thing on every page after this one (build-fs.mjs)
+        var bp = j.features.blueprints === true;
+        try { if (bp) sessionStorage.setItem('averages_bp', '1'); else sessionStorage.removeItem('averages_bp'); } catch (e) {}
+        if (bp && !window.AvBlueprints && window.__avbp) { var bs = document.createElement('script'); bs.src = window.__avbp; document.head.appendChild(bs); }
         var msg = j.maintenance && typeof j.maintenance.message === 'string' ? j.maintenance.message.trim().slice(0, 300) : '';
         try { sessionStorage.setItem('averages_fs_maint', msg); } catch (e) {}
         maintBanner(msg);

@@ -85,6 +85,12 @@ function buildVersion() {
 }
 const VERSION = buildVersion();
 const BLUEPRINTS_PAGES = new Set(["grades.html", "course-hub.html", "settings.html"]);
+// Everywhere else its shortcuts are only for students who have it, so nobody else loads the script: averages-fs.js asks
+// once and remembers it for the tab. Also when the page is what someone comes back to (#unfold)
+function blueprintsTag(file, src) {
+  if (BLUEPRINTS_PAGES.has(file)) return `<script src="${src}"></script>\n`;
+  return `<script>window.__avbp="${src}";try{if(/#unfold$/.test(location.hash)||sessionStorage.getItem("averages_bp")==="1")document.write('<script src="'+window.__avbp+'"><\\/script>')}catch(e){}</script>\n`;
+}
 const TURNIN_PAGES = new Set(["home.html", "assignments.html", "course-hub.html", "files.html", "settings.html"]);
 
 // ---------- colors ----------
@@ -409,7 +415,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     // 1. the link to the app, first thing in <head>
     if (!/<head>/.test(s)) throw new Error(`${file}: no <head>`);
     s = s.replace(/const VER = "[^"]*", SHA = "[^"]*", WHEN = "[^"]*", STAGE = "[^"]*";/, `const VER = ${JSON.stringify(VERSION.base)}, SHA = ${JSON.stringify(VERSION.sha)}, WHEN = ${JSON.stringify(VERSION.when)}, STAGE = ${JSON.stringify(VERSION.stage ? VERSION.stage + " " : "")};`);
-    s = s.replace(/<head>/, `<head>\n${BLUEPRINTS_PAGES.has(file) ? `<script src="/js/averages-blueprints.js?v=${ver(BLUEPRINTS_FILE)}"></script>\n` : ""}${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
+    s = s.replace(/<head>/, `<head>\n${blueprintsTag(file, `/js/averages-blueprints.js?v=${ver(BLUEPRINTS_FILE)}`)}${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
     // 2. "In the app, this opens ..." moves for real
     const before = s;
     s = s.replace(/function toast\((\w+)(?:, \w+)?\) \{/, (m, a) => `${m} if (window.__fsNav && window.__fsNav(${a})) return;`);

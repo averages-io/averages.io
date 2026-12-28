@@ -2112,6 +2112,7 @@ html[data-theme="dark"] .avh-st-ctl:hover { background: #3d4052; color: var(--in
 
 <!-- line icons: 24x24, stroke 1.75, butt caps, miter joins; carets are solid triangles -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5 9 4v13.5L3 20z"/><path d="M9 4l6 2.5V20l-6-2.5"/><path d="m15 6.5 6-2.5v13.5L15 20"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></symbol>
   <symbol id="i-binder" viewBox="0 0 24 24" data-adj><g transform="translate(12.4 12) scale(1) translate(-12 -12)" style="stroke-width:2.2"><rect x="2.5" y="4" width="4" height="16" rx="1"/><rect x="9.5" y="7" width="4" height="13" rx="1"/><path d="M16 8.8l3.3-.9 2.8 10.7-3.3.9Z"/><path d="M2.5 8.5h4M9.5 11h4"/></g></symbol>
@@ -2701,6 +2702,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     { id: 'week',     g: 'do', label: 'This week',            icon: 'cal',     kind: 'pop', pop: 'week' },
     // Ask A.I.'s small window, ready to type in (not the full page); only while Ask A.I. is on (averages-ask.js)
     { id: 'ask',      g: 'do', label: 'Ask A.I.',             icon: 'ask',     kind: 'run', kw: 'ai chat question help assistant' },
+    // folds the page up and opens Blueprints; only for students who have it (FSX.bp)
+    { id: 'blueprints', g: 'do', label: 'Blueprints',         icon: 'map',     kind: 'run', kw: 'plan predict what if' },
     { id: 'edit',     g: 'do', label: 'Edit shortcuts',       icon: 'sliders', kind: 'pop', pop: 'shortcuts', look: 'edit', short: 'Edit', kw: 'customize change pick' },
     { id: 'p-courses', g: 'pages', label: 'Courses',          icon: 'binder',    kind: 'open', where: 'the Courses page', kw: 'classes' },
     { id: 'p-grades', g: 'pages', label: 'Grades',            icon: 'chart',   kind: 'open', where: 'the Grades page' },
@@ -2726,17 +2729,18 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const scOf = id => SC.find(x => x.id === id) || (id.startsWith('c-') && C[id.slice(2)] ? { id, g: 'classes', label: C[id.slice(2)].name, cls: C[id.slice(2)], kind: 'class' } : null);
   const askOn = () => !!(window.AvAsk && window.AvAsk.on());
-  const scShown = id => id !== 'ask' || askOn();
+  const SC_IF = { ask: askOn, blueprints: () => FSX.bp.on() }; // these two are only there while they're on for the student
+  const scShown = id => !SC_IF[id] || SC_IF[id]();
   const scAll = () => SC.filter(s => scShown(s.id)).concat(CLASSES.map(c => scOf('c-' + c.id)));
-  // Ask A.I. joins Home's shortcuts once, the first time it's on here: before Edit shortcuts, in a row with room
-  function askShortcutOnce() {
-    if (!askOn() || store.get('fsmock_sc_ask') || scFlat().includes('ask')) return;
-    store.set('fsmock_sc_ask', true);
+  // Ask A.I. and Blueprints join Home's shortcuts once, the first time they're on here: before Edit shortcuts, in a row with room
+  function shortcutOnce(id, key) {
+    if (!scShown(id) || store.get(key) || scFlat().includes(id)) return;
+    store.set(key, true);
     const rows = state.scRows, at = rows.findIndex(r => r.includes('edit'));
     const ri = at >= 0 && rows[at].length < rowMax(at) ? at : rows.findIndex((r, i) => r.length < rowMax(i));
     if (ri < 0) return;
     const e = rows[ri].indexOf('edit');
-    rows[ri].splice(e >= 0 ? e : rows[ri].length, 0, 'ask');
+    rows[ri].splice(e >= 0 ? e : rows[ri].length, 0, id);
     saveShortcuts();
   }
 
@@ -3198,14 +3202,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
   function saveShortcuts() { store.set('fsmock_shortcuts2', state.scRows); renderChips(); }
-  // rows read back from the editor leave out a hidden Ask A.I. (it's off): put it back where it was
+  // rows read back from the editor leave out a hidden Ask A.I. or Blueprints (it's off): put it back where it was
   function keepHidden(rows) {
-    if (askOn() || rows.flat().includes('ask')) return rows;
-    state.scRows.forEach((r, i) => { const k = r.indexOf('ask'); if (k >= 0 && rows[i] && rows[i].length < rowMax(i)) rows[i].splice(Math.min(k, rows[i].length), 0, 'ask'); });
+    Object.keys(SC_IF).filter(id => !scShown(id) && !rows.flat().includes(id)).forEach(id =>
+      state.scRows.forEach((r, i) => { const k = r.indexOf(id); if (k >= 0 && rows[i] && rows[i].length < rowMax(i)) rows[i].splice(Math.min(k, rows[i].length), 0, id); }));
     return rows;
   }
   // Ask A.I. turned on or off (here, or synced from another device): its shortcut shows or hides with it
-  window.addEventListener('askai:state', () => { askShortcutOnce(); renderChips(); });
+  window.addEventListener('askai:state', () => { shortcutOnce('ask', 'fsmock_sc_ask'); renderChips(); });
+  const bpShortcut = () => { shortcutOnce('blueprints', 'fsmock_sc_bp'); renderChips(); };
+  window.addEventListener('averages:blueprints', bpShortcut);
+  if (scShown('blueprints')) setTimeout(bpShortcut);   // known before this page's script ran
   // Drag and drop for the shortcut list. Mouse drags from anywhere on a row; touch drags from the grip so the list can still scroll.
   // The other rows slide out of the way (FLIP), and the arrow keys on the grip move a row for keyboard users.
   // opts.commit(lists): save the new order (default: the shortcut rows). opts.gripOnly: only the grip starts a drag,
@@ -3548,7 +3555,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const best = (list, want, hay, n = 3) => list.map(x => [x, fit(want, hay(x))]).filter(p => p[1]).sort((a, b) => b[1] - a[1]).slice(0, n).map(p => p[0]);
   const classHay = c => `${c.teacher} ${c.name} ${c.short} ${c.id}`;
   const dueHay = d => `${d.t} ${C[d.c].name} ${C[d.c].short}`;
-  const PAGES = () => SC.filter(x => x.g === 'pages').concat([{ label: 'Notifications', icon: 'bell', where: 'your notifications', kw: 'alerts', pop: 'notifs' }]);
+  const PAGES = () => SC.filter(x => x.g === 'pages').concat([{ label: 'Notifications', icon: 'bell', where: 'your notifications', kw: 'alerts', pop: 'notifs' }],
+    scShown('blueprints') ? [{ label: 'Blueprints', icon: 'map', run: 'blueprints' }] : []);
   const CMD = [
     { k: 'email',   re: /^(email|e-mail|e mail|mail)\b/, alias: ['email'] },
     { k: 'msg',     re: /^(message|msg|text|dm|contact|write to|write|ask|talk to)\b/, alias: ['message', 'contact'] },
@@ -3573,7 +3581,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       edit:    { attrs: 'data-go="shortcuts"', icon: 'sliders', t: 'Edit shortcuts', sub: 'Pick what shows under search' },
     }[k];
   }
-  const pageCmd = p => p.pop ? { attrs: `data-go="${p.pop}"`, icon: p.icon, t: `Go to ${p.label}`, sub: `Opens ${p.where}` }
+  const pageCmd = p => p.run ? { attrs: `data-run="${p.run}"`, icon: p.icon, t: `Open ${p.label}`, sub: 'Try a score before you get it back' } : p.pop ? { attrs: `data-go="${p.pop}"`, icon: p.icon, t: `Go to ${p.label}`, sub: `Opens ${p.where}` }
     : { attrs: `data-act="openpage" data-arg="page:${esc(p.label)}"`, icon: p.icon, t: `Go to ${p.label}`, sub: `Opens ${p.where}` };
   // returns the actions to show above the results, and the part of the query to search for
   function commands(q) {
@@ -3653,7 +3661,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const CMD_WORDS = 'message msg email text contact write ask talk turn submit upload hand what takes does take need points needed whatif open goto show view missing overdue late work this week due soon edit shortcuts customize about regarding notifications alerts';
   const vocab = () => [...new Set([CMD_WORDS, ...CLASSES.flatMap(c => [c.name, c.teacher, c.room]), ...DUE.map(d => d.t), ...DONE.map(d => d.t), ...GRADED.map(g => g.t),
-    ...FILES.map(f => f.name.replace(/\.[a-z0-9]+$/i, '')), ...THREADS.map(t => t.subject), ...SC.map(x => `${x.label} ${x.kw || ''}`)]
+    ...FILES.map(f => f.name.replace(/\.[a-z0-9]+$/i, '')), ...THREADS.map(t => t.subject), ...SC.filter(x => scShown(x.id)).map(x => `${x.label} ${x.kw || ''}`)]
     .flatMap(t => norm(t).split(' ')))].filter(w => w.length >= 2 && !/^\d+$/.test(w));
   // returns the query with its misspelled words fixed, or null when nothing needed fixing
   function autocorrect(raw) {
@@ -3693,6 +3701,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       mi({ attrs: 'data-go="turnin"', lead: ico('upload'), t: 'Turn in an assignment' }) +
       mi({ attrs: 'data-go="whatif"', lead: ico('calc'), t: 'What-if grades' }) +
       mi({ attrs: 'data-go="teachers"', lead: ico('msg'), t: 'Message a teacher' }) +
+      (scShown('blueprints') ? mi({ attrs: 'data-run="blueprints"', lead: ico('map'), t: 'Open Blueprints' }) : '') +
       `<div class="s-tip">${ico('bolt')}<span>Or type a command, like <b>message ${esc(FSD.exampleTeacher)}</b>, <b>turn in</b> or <b>open calendar</b></span></div>` + searchFoot };
   }
 
@@ -5481,6 +5490,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     const run = e.target.closest('[data-run]');
     if (run && run.dataset.run === 'refresh') { $('refresh').click(); return; }
+    if (run && run.dataset.run === 'blueprints') { closePop(); FSX.bp.open(); return; }
     if (run && run.dataset.run === 'ask') { closePop(); if (window.AvAsk) window.AvAsk.popup(); return; }
     const link = e.target.closest('a[href="#"]');
     if (link) e.preventDefault();
@@ -5590,12 +5600,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       // recent searches, shared with Home's search (FSX.recentSearches)
       const rec = FSX.recentSearches ? FSX.recentSearches() : [];
       if (rec.length) html += `<div class="lbl">Recent searches</div>` + rec.map(r => crow(`data-cmdkrecent="${esc(r)}"`, ico('search'), esc(r), '')).join('');
-      html += `<div class="lbl">Quick actions</div>` + crow('data-cmdkmsg=""', ico('msg'), 'Message a teacher', 'Start a new message', ' s-cmd') + crow('data-toast="Turn in, on the Assignments page"', ico('upload'), 'Turn in an assignment', 'Pick from what you have due', ' s-cmd')
+      html += `<div class="lbl">Quick actions</div>` + crow('data-cmdkmsg=""', ico('msg'), 'Message a teacher', 'Start a new message', ' s-cmd') + crow('data-toast="Turn in, on the Assignments page"', ico('upload'), 'Turn in an assignment', 'Pick from what you have due', ' s-cmd') + FSX.bp.row()
         + (HERE ? crow('data-cmdkhere=""', ico('search'), `Search ${esc(HERE)}`, 'Just this page. You can also press / or T', ' s-cmd') : '');
       html += `<div class="lbl">Your classes</div>` + CLASSES.map(c => cclass(c, '')).join('');
       html += `<div class="s-tip">${ico('bolt')}<span>Or type a command, like <b>message ${esc(FSD.exampleTeacher)}</b> or <b>open grades</b></span></div>`;
     } else {
       // "message ..." picks a teacher; "open ..." or "go to ..." is the same as typing the name
+      if (FSX.bp.match(q)) html += `<div class="lbl">Actions</div>` + FSX.bp.row();
       const em = q.match(/^(email|e-mail|e mail|mail)\b\s*(.*)$/i);
       // "email ..." picks someone whose school email Schoology shares, and opens a new email to them
       if (em) { const hits = (FSX.emails ? FSX.emails() : []).filter(x => !em[2].trim() || chit(em[2], x.name + ' ' + x.email)).slice(0, 5);

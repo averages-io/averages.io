@@ -2444,6 +2444,24 @@
   };
   FSX.st = fsSt;
   /**
+   * Blueprints from any page: its shortcuts and its line in search. They're only there for students who have it (its
+   * switch, or the beta school). averages-fs.js asks, and loads averages-blueprints.js for them and nobody else.
+   */
+  FSX.bp = (function () {
+    function on() { return !!(window.AvBlueprints && window.AvBlueprints.on()); }
+    /** Folds this page up and goes there: to this class from its own page. */
+    function open() { requestAnimationFrame(function () { if (on()) window.AvBlueprints.open(page === 'course-hub' ? courseQ : ''); }); }
+    /** "blueprints", "open blueprints", or the start of it ("open bluep"). */
+    function match(q) {
+      var w = String(q || '').toLowerCase().replace(/[^a-z ]+/g, '').replace(/^\s*(open|go to|goto|show me|show)\s+/, '').trim();
+      return on() && w.length > 2 && 'blueprints'.indexOf(w) === 0;
+    }
+    /** Its line in search anything, or nothing. The search window closes itself (data-cmdkx), then the click below opens it. */
+    function row() { return on() ? '<button class="mi s-cmd" data-cmdkx data-bpgo><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span class="tx"><b>Open Blueprints</b><small>Try a score before you get it back</small></span></button>' : ''; }
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-bpgo]')) { e.preventDefault(); open(); } });
+    return { on: on, open: open, match: match, row: row };
+  })();
+  /**
    * The top bar's shortcuts, the buttons left of your picture: up to 4, the same on every page, picked in Settings >
    * Personalization (synced: AvPrefs in averages-install.js). Drawn as soon as the bar is on the page (build-fs.mjs), and
    * again once your classes are known. Where a page has something closer, the button opens that: Home's popups, a
@@ -2455,8 +2473,10 @@
     var ITEMS = [['cal', 'Calendar', 'cal', 'calendar'], ['msg', 'Messages', 'msg', 'messages'], ['grades', 'Grades', 'chart', 'grades'],
       ['whatif', 'What-if grades', 'calc', 'grades', { whatif: 1 }], ['turnin', 'Turn in', 'upload', 'assignments', { turnin: 1 }],
       ['asg', 'Assignments', 'inbox', 'assignments'], ['missing', 'Missing work', 'alert', 'assignments', { show: 'missing' }],
-      ['courses', 'Courses', 'binder', 'courses'], ['files', 'Files', 'folder', 'files'], ['sgy', 'Open in Schoology', 'up']];
+      ['courses', 'Courses', 'binder', 'courses'], ['files', 'Files', 'folder', 'files'], ['sgy', 'Open in Schoology', 'up'], ['bp', 'Blueprints', 'map']];
     var BY = {}, last = null;
+    var shown = function (id) { return id !== 'bp' || FSX.bp.on(); };   // Blueprints: only for students who have it
+    var def = function () { return shown('bp') ? DEF.concat('bp') : DEF.slice(); };
     ITEMS.forEach(function (x) { BY[x[0]] = x; });
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     var ico = function (n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
@@ -2464,10 +2484,10 @@
     var classOf = function (id) { var l = classes() || []; for (var i = 0; i < l.length; i++) if ('c-' + l[i].id === id) return l[i]; return null; };
     /** The saved list (the default when there's none). A class you no longer have is left out; an empty list stays empty. */
     function get() {
-      var v = FSX.lget(KEY), seen = {}; if (!Array.isArray(v)) return DEF.slice();
+      var v = FSX.lget(KEY), seen = {}; if (!Array.isArray(v)) return def();
       return v.filter(function (id) {
         if (typeof id !== 'string' || seen[id]) return false; seen[id] = 1;
-        return !!BY[id] || (/^c-[\w-]{1,40}$/.test(id) && (!classes() || !!classOf(id)));
+        return (!!BY[id] && shown(id)) || (/^c-[\w-]{1,40}$/.test(id) && (!classes() || !!classOf(id)));
       }).slice(0, MAX);
     }
     function set(l) {
@@ -2492,6 +2512,7 @@
         else if (id === 'grades' && hub) to = 'data-hubtab="grades"';
         else if (id === 'cal' && hub) to = 'data-go="' + esc(FSX.url('calendar', { course: courseQ })) + '"';
         else if (id === 'sgy') to = 'data-sgy';
+        else if (id === 'bp') to = 'data-bpgo';
         else to = 'data-go="' + esc(FSX.url(x[3], x[4])) + '"';
         if (hub && id === 'grades') label = 'This class grades';
         if (hub && id === 'whatif') label = 'What-if grades for this class';
@@ -2520,8 +2541,9 @@
     window.addEventListener('fs:ready', draw);
     window.addEventListener('fs:fresh', draw);
     window.addEventListener('fs:synced-settings', draw);
+    window.addEventListener('averages:blueprints', draw);
     window.addEventListener('storage', function (e) { if (e.key === KEY) draw(); });   // changed in another tab
-    return { MAX: MAX, DEF: DEF, ITEMS: ITEMS, get: get, set: set, draw: draw };
+    return { MAX: MAX, def: def, ITEMS: ITEMS, shown: shown, get: get, set: set, draw: draw };
   })();
   /** "Turned in" and when ("Turned in today"), or just "Turned in" when the time isn't known. */
   FSX.turnedIn = turnedIn;
