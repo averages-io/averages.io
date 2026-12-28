@@ -66,6 +66,8 @@ export function launchRedirect(url, query) {
     headers: { Location: `${api}/auth/schoology/launch${query === undefined ? "" : "?SAMLResponse=" + encodeURIComponent(query)}`, "Cache-Control": "no-store" },
   });
 }
+/** Blueprints' page on the landing site: what someone sees who isn't signed in (averages.landing blueprints.html). */
+const ABOUT_BLUEPRINTS = "https://averages.io/blueprints";
 /** Whether a form body holds a note. @param {string} body */
 export const hasNote = (body) => { try { return body.length < 200000 && !!new URLSearchParams(body).get("SAMLResponse"); } catch { return false; } };
 
@@ -149,6 +151,11 @@ export default {
     if (request.method === "GET" && url.pathname === "/" && url.searchParams.has("SAMLResponse")) {
       // the same packet in the address (the docs don't say how it comes, so both are taken)
       return launchRedirect(url, url.searchParams.get("SAMLResponse") || "");
+    }
+    // Blueprints (blueprints.averages.app) sends people here who came without a pass. Only this site can tell whether
+    // they're signed in. If not: the page about it. If so: the page that goes on and asks (public/auth/blueprints.html)
+    if (url.pathname === "/auth/blueprints" && /(^|\.)averages\.io$/.test(url.hostname) && !hasCookie(request.headers.get("Cookie"), SIGNED_IN_COOKIE)) {
+      return new Response(null, { status: 302, headers: { Location: ABOUT_BLUEPRINTS, "Cache-Control": "no-store" } });
     }
     // Share to Averages reaching here means the app's service worker (public/sw.js), which takes the files, wasn't
     // running: Turn in opens without them instead of an error page

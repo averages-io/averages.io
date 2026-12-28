@@ -361,8 +361,26 @@
   const WHY = { offline: "You're offline, so Blueprints can't open.", feature_off: "Blueprints isn't turned on for your school yet.", incognito_mode: 'Blueprints needs Classic mode.', rate_limited: 'Too many tries. Wait a minute.' };
   const why = (error) => WHY[error] || "Blueprints couldn't open. Try again in a moment.";
 
+  // While the question is up, the address is /auth/blueprints. That's a page too (public/auth/blueprints.html): a refresh
+  // there, or a link to it, comes back to the page it was asked on and asks again.
+  const AUTH = '/auth/blueprints', FROM = 'averages_blueprints_from';
+  let was = '';   // the page's own address, while it says /auth/blueprints
+  function address(cls) {
+    if (was) return;
+    was = location.pathname + location.search + location.hash;
+    try { sessionStorage.setItem(FROM, JSON.stringify({ to: was, cls: cls || '' })); } catch (e) { /* a refresh asks on Grades */ }
+    history.replaceState(history.state, '', AUTH);
+  }
+  function addressBack() {
+    if (!was) return;
+    history.replaceState(history.state, '', was);
+    was = '';
+    try { sessionStorage.removeItem(FROM); } catch (e) { /* off */ }
+  }
+
   /** To the other site. The pass goes after the #, with the class to open and the way back. */
   function go(token, cls) {
+    addressBack();   // first, so the browser's Back button finds the page and not the question
     const q = new URLSearchParams({ pass: token, back: location.pathname === '/' ? '/home' : location.pathname + location.search + location.hash });
     if (cls) q.set('class', cls);
     location.assign(`${SITE}/#${q}`);
@@ -388,6 +406,7 @@
     if (!got || got.error === 'not_allowed') {
       stage.hurry = false;
       access = { on: false, since: null };
+      address(cls);
       if (!(await ask(p))) return backOut(p, from);
       ready = allow().then((a) => (a.error ? a : pass()));
       got = await ready;
@@ -401,6 +420,7 @@
   }
   /** Cancelled, or it couldn't open: the page unfolds again. */
   async function backOut(p, from) {
+    addressBack();
     if (p) {
       await turnOver(p, 'io', 1.6);
       stage.box.classList.remove('desk');
@@ -437,7 +457,10 @@
     const inside = [...card.children].filter(el => el !== spot);
     // the blue of the packet stretches into the card while the logo moves to its corner
     const sheet = p && make(stage.box, 'ask-sheet');
-    if (p) card.before(sheet);
+    if (p) {
+      sheet.setAttribute('data-anim-size', '');   // averages-fs-data.js takes sizes out of every animation that doesn't say this
+      card.before(sheet);
+    }
     const box = el => {
       const a = el.getBoundingClientRect(),
         b = stage.box.getBoundingClientRect();

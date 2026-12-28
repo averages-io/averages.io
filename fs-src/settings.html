@@ -2898,7 +2898,8 @@
   @media (prefers-reduced-motion: no-preference) { body:not(.potato-mode) .hub-logo.sg-logo:hover { transform: rotate(60deg); } }
   .sg-h .hub-meta { gap: 8px 20px; }
   .sg-h .hub-meta .gm { gap: 8px; }
-  .sg-h .hub-meta b { color: var(--ink); font-weight: 900; }
+  .sg-h .hub-meta b { color: var(--ink); font-weight: 900; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .sg-h .hub-meta .gm { max-width: 100%; }
 
   /* two panes: the sections (and search) on the left, one section on the right */
   .sg { display: grid; grid-template-columns: minmax(260px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
@@ -5452,6 +5453,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   // the address says which tab is open (?account, ?appearance, ?ai&model=ask-ai); other parameters are kept
   function sgUrl(mdl) {
+    if (location.pathname === '/auth/blueprints') return;   // Blueprints' question is up (averages-blueprints.js): it puts the address back
     const slugs = { search: 'almost-intelligent-search', search8: 'almost-intelligent-search-8-bit', ask: 'ask-ai' };
     const p = new URLSearchParams(location.search); p.delete('section'); p.delete('model'); SG_SECS.forEach(k => p.delete(k));
     const rest = p.toString().replace(/=(?=&|$)/g, '');
@@ -5764,7 +5766,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function editProfile() {
     let photo = PROFILE.photo;
     const d = dlgOpen({ title: 'Edit profile', ok: 'Save', body: `
-      <label class="sg-fl"><b>Name</b><input id="sgName" maxlength="40" autocomplete="name" value="${esc(PROFILE.name)}"><small>This is how you show up in Messages and Contacts.</small></label>
+      <label class="sg-fl"><b>Name</b><input id="sgName" maxlength="30" autocomplete="name" value="${esc(PROFILE.name)}"><small>This is how you show up in Messages and Contacts.</small></label>
       <div class="sg-fl"><b>Photo</b><div class="sg-ph2"><span class="av-wrap"><span class="av" id="sgPhAv"></span></span><button class="btn" data-dact="pick">Change photo</button><button class="btn" data-dact="rm"${photo ? '' : ' hidden'}>Remove</button></div><small>Every picture is checked on this device before it's used.</small></div>`,
       onOk: el => {
         const n = el.querySelector('#sgName').value.trim().replace(/\s+/g, ' ');

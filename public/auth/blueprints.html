@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Blueprints</title>
+<!-- The address of the question "Let Blueprints use your Averages.io grades?". The question itself is drawn over the page
+     it was asked on (public/js/averages-blueprints.js). A refresh or a link lands here, and goes back there to ask again.
+     Blueprints sends people here too, for a new pass (?class= the one that was open). Signed out: worker/index.js -->
+<style>
+  html { min-height: 100%; background: #ecece6; background-image: linear-gradient(#12121213 1px, transparent 1px), linear-gradient(90deg, #12121213 1px, transparent 1px); background-position: -1px -1px; background-size: 56px 56px; color: #121212; }
+  p { margin: 40vh 16px 0; text-align: center; font: 500 15px/1.5 system-ui, sans-serif; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<noscript><p>Blueprints needs JavaScript. <a href="/grades">Go to Grades</a></p></noscript>
+<script>
+(function () {
+  var from = {}, u = new URL('/grades', location.origin);
+  try { from = JSON.parse(sessionStorage.getItem('averages_blueprints_from') || '{}') || {}; } catch (e) { /* Grades */ }
+  try {
+    var to = new URL(String(from.to || ''), location.origin);
+    // only the pages that have Blueprints on them
+    if (to.origin === location.origin && /^\/(grades|course-hub|settings)$/.test(to.pathname)) u = to;
+  } catch (e) { /* Grades */ }
+  var asked = new URLSearchParams(location.search).get('class'), cls = asked || from.cls || '';
+  if (asked) u = new URL('/grades', location.origin);
+  u.searchParams.set('blueprints', '');
+  if (/^\d{1,20}$/.test(cls)) u.searchParams.set('class', cls);
+  location.replace(u.pathname + u.search + u.hash);
+})();
+</script>
+</body>
+</html>

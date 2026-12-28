@@ -84,6 +84,10 @@ It asks the API for a pass that works once and opens `blueprints.averages.app/#p
 `src/js/fold.js` in that repo: `foldsFor`, `packetOf` and `turnOver` have to stay the same in both. Everything about it
 is hidden while the `blueprints` switch is off.
 
+While the question is up, the address is `/auth/blueprints`. That's a page too (`public/auth/blueprints.html`): a refresh
+there asks again on the page it came from. Blueprints also sends people there who have no pass. Someone who isn't signed
+in goes to `averages.io/blueprints` instead (`worker/index.js`).
+
 ## Image screening (NSFW)
 
 Profile photos are screened in the browser with
