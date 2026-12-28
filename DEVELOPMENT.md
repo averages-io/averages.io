@@ -73,6 +73,17 @@ The server decides who is signed in, never the browser: the API sets an httpOnly
 `public/js/averages-fs-data.js` asks the API who this is (`/auth/me`), loads `/data/bundle`, and turns it into
 `window.FSD`, which every page draws from. `fs:ready` fires once it's there.
 
+## Blueprints
+
+[Blueprints](https://github.com/averages-io/averages.blueprints) is a site of its own, blueprints.averages.app.
+`public/js/averages-blueprints.js` is this app's side: the Blueprint buttons (`data-blueprint`, its value is the class
+to open), the question the first time, the page folding up on the way there and opening on the way back. It loads first
+in `<head>` on Grades, the course pages and Settings.
+
+It asks the API for a pass that works once and opens `blueprints.averages.app/#pass=...`. The other half of the fold is
+`src/js/fold.js` in that repo: `foldsFor`, `packetOf` and `turnOver` have to stay the same in both. Everything about it
+is hidden while the `blueprints` switch is off.
+
 ## Image screening (NSFW)
 
 Profile photos are screened in the browser with

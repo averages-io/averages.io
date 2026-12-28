@@ -48,6 +48,9 @@ const TZ_FILE = path.resolve(HERE, "../public/js/averages-tz.js");
 const INSTALL_FILE = path.resolve(HERE, "../public/js/averages-install.js");
 // "Move to a real tab?", in the small window Schoology opens
 const TOTAB_FILE = path.resolve(HERE, "../public/js/averages-totab.js");
+// Blueprints (the what-if grade site): its buttons and the page folding up on the way there. First in <head>, so a page
+// someone comes back to from there is covered before it draws
+const BLUEPRINTS_FILE = path.resolve(HERE, "../public/js/averages-blueprints.js");
 const I18N_DIR = path.resolve(HERE, "../public/i18n");
 const SPLASH_FILE = path.resolve(HERE, "../app/lib/splash.ts");
 function splashTag() {
@@ -81,6 +84,7 @@ function buildVersion() {
   return /^[0-9a-f]{7,40}$/i.test(sha) ? { base, stage, sha: sha.toLowerCase(), when: `Commit ${sha.toLowerCase()}, built ${when} Pacific` } : { base, stage, sha: "unknown", when: `Built ${when} Pacific` };
 }
 const VERSION = buildVersion();
+const BLUEPRINTS_PAGES = new Set(["grades.html", "course-hub.html", "settings.html"]);
 const TURNIN_PAGES = new Set(["home.html", "assignments.html", "course-hub.html", "files.html", "settings.html"]);
 
 // ---------- colors ----------
@@ -405,7 +409,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     // 1. the link to the app, first thing in <head>
     if (!/<head>/.test(s)) throw new Error(`${file}: no <head>`);
     s = s.replace(/const VER = "[^"]*", SHA = "[^"]*", WHEN = "[^"]*", STAGE = "[^"]*";/, `const VER = ${JSON.stringify(VERSION.base)}, SHA = ${JSON.stringify(VERSION.sha)}, WHEN = ${JSON.stringify(VERSION.when)}, STAGE = ${JSON.stringify(VERSION.stage ? VERSION.stage + " " : "")};`);
-    s = s.replace(/<head>/, `<head>\n${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
+    s = s.replace(/<head>/, `<head>\n${BLUEPRINTS_PAGES.has(file) ? `<script src="/js/averages-blueprints.js?v=${ver(BLUEPRINTS_FILE)}"></script>\n` : ""}${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
     // 2. "In the app, this opens ..." moves for real
     const before = s;
     s = s.replace(/function toast\((\w+)(?:, \w+)?\) \{/, (m, a) => `${m} if (window.__fsNav && window.__fsNav(${a})) return;`);
