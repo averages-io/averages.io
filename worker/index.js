@@ -66,8 +66,11 @@ export function launchRedirect(url, query) {
     headers: { Location: `${api}/auth/schoology/launch${query === undefined ? "" : "?SAMLResponse=" + encodeURIComponent(query)}`, "Cache-Control": "no-store" },
   });
 }
-/** Blueprints' page on the landing site: what someone sees who isn't signed in (averages.landing blueprints.html). */
-const ABOUT_BLUEPRINTS = "https://averages.io/blueprints";
+/**
+ * Where someone goes who opens Blueprints and isn't signed in: the sign-in page. Once the page about Blueprints is on
+ * the landing site, this becomes "https://averages.io/blueprints".
+ */
+const ABOUT_BLUEPRINTS = "/";
 /** Whether a form body holds a note. @param {string} body */
 export const hasNote = (body) => { try { return body.length < 200000 && !!new URLSearchParams(body).get("SAMLResponse"); } catch { return false; } };
 
@@ -153,7 +156,7 @@ export default {
       return launchRedirect(url, url.searchParams.get("SAMLResponse") || "");
     }
     // Blueprints (blueprints.averages.app) sends people here who came without a pass. Only this site can tell whether
-    // they're signed in. If not: the page about it. If so: the page that goes on and asks (public/auth/blueprints.html)
+    // they're signed in. If not: ABOUT_BLUEPRINTS. If so: the page that goes on and asks (public/auth/blueprints.html)
     if (url.pathname === "/auth/blueprints" && /(^|\.)averages\.io$/.test(url.hostname) && !hasCookie(request.headers.get("Cookie"), SIGNED_IN_COOKIE)) {
       return new Response(null, { status: 302, headers: { Location: ABOUT_BLUEPRINTS, "Cache-Control": "no-store" } });
     }
