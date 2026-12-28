@@ -4615,7 +4615,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       return $('flFolders').children.length;
     }
     const cls = FL.place.startsWith('c:') ? FL.place.slice(2) : '', n = fn => FILES.filter(fn).length;
-    const tf = T_FOLDERS.filter(([, c]) => !cls || c === cls).sort((a, b) => CLASSES.findIndex(c => c.id === a[1]) - CLASSES.findIndex(c => c.id === b[1]));
+    // (a class folder with no files in it, only assignments or links, has nothing to show here)
+    const tf = T_FOLDERS.filter(([id, c]) => (!cls || c === cls) && FILES.some(f => f.tf === id)).sort((a, b) => CLASSES.findIndex(c => c.id === a[1]) - CLASSES.findIndex(c => c.id === b[1]));
     const mine = cls ? [] : MY_FOLDERS, nf = k => `${k} ${k === 1 ? 'file' : 'files'}`;
     if (!cls && CVF.on && LINKED.has('canva')) cvfRoot();
     const cv = !cls && CVF.on && LINKED.has('canva') ? CVF.root : [];

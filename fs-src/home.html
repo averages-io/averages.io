@@ -1303,6 +1303,7 @@
   .cmdk-foot kbd { font-size: 11px; line-height: 20px; padding: 0 4px; }
   @media (hover: none) { .cmdk-foot { display: none; } }
   .g-na { color: var(--muted) !important; }
+  .none-yet { grid-column: 1 / -1; margin: 0; padding: 4px 12px 16px; font-size: 14px; font-weight: 700; color: var(--muted); }
   .arow > .btn.sm:not(.primary) { background: var(--field); box-shadow: inset 0 0 0 2px var(--inner); }
   .arow > .btn.sm:not(.primary):hover { background: var(--inner); }
   svg .ax.nd { font-size: 14px; font-weight: 800; fill: var(--ink-2); }
@@ -2875,7 +2876,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function renderGraded() {
     $('gradedRows').innerHTML = GRADED.slice(0, fillRows('gradedRows', 4)).map(g => { const p = g.got / g.of * 100;
-      return `<a class="rg-row" href="#" data-open="graded:${g.id}">${badge(C[g.c])}<span class="tx"><b><span class="rg-n">${esc(g.t)}</span>${g.isNew ? '<span class="newtag">New</span>' : ''}</b><small>${esc(C[g.c].name)} · ${esc(g.when)}</small></span><span class="rg-s"><b class="${gcls(p)}">${letter(p)} <span>${Math.round(p)}%</span></b><small>${g.got} / ${g.of}</small></span></a>`; }).join('');
+      return `<a class="rg-row" href="#" data-open="graded:${g.id}">${badge(C[g.c])}<span class="tx"><b><span class="rg-n">${esc(g.t)}</span>${g.isNew ? '<span class="newtag">New</span>' : ''}</b><small>${esc(C[g.c].name)} · ${esc(g.when)}</small></span><span class="rg-s"><b class="${gcls(p)}">${letter(p)} <span>${Math.round(p)}%</span></b><small>${g.got} / ${g.of}</small></span></a>`; }).join('') || '<p class="none-yet">Nothing graded yet</p>';
   }
   const EXT_COLOR = { pdf: '#c23a2f', docx: '#2f5fb3', xlsx: '#1b7f4f', pptx: '#c8562a', jpg: '#7a4fae', png: '#7a4fae' };
   // the repo's animated file icons (drawing slides up, label fades in on hover); the old letter tile if the script is missing
@@ -2926,7 +2927,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         <span class="gt-c">${badge(c)}<span class="tx"><b>${esc(c.name)}</b><small>${esc([/^Period /.test(c.room || '') ? c.room : '', c.teacher].filter(Boolean).join(' · '))}</small></span></span>
         <span class="gt-g">${c.none ? '<b class="g-na">N/A</b><small>No grades yet</small>' : `<b class="${gcls(c.pct)}">${letter(c.pct)}</b><small>${FSX.pf(c.pct)}%</small>`}</span>
         <span class="gt-p">${c.none ? '<span class="g-na">N/A</span>' : `<span class="trend ${c.trend}" data-trend="${c.id}" aria-label="Predicted ${letter(c.predictedPct)}, ${Math.round(c.predictedPct)} percent"><span class="arrow" aria-hidden="true">${TREND_ARROW[c.trend]}</span>${letter(c.predictedPct)}<span class="tp">${Math.round(c.predictedPct)}%</span></span>`}</span>
-        <span class="gt-u">${esc(c.updated)}</span></a>`).join('');
+        <span class="gt-u">${esc(c.updated)}</span></a>`).join('') || '<p class="none-yet">Your Schoology classes show up here.</p>';
     // hovering the predicted grade shows the trend it comes from, as on the live Home page
     $('gradesRows').querySelectorAll('[data-trend]').forEach(el => bindTrend(el, C[el.dataset.trend]));
   }
@@ -3194,9 +3195,20 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // a row with 7 or 8 shortcuts tightens up so it can stay on one line
     $('chipList').innerHTML = (rows.length ? rows : [[]]).map(r => r.filter(scShown)).map(r => `<div class="chip-row${r.length > 6 ? ' dense' : ''}">${r.map(id => chip(scOf(id))).join('')}</div>`).join('');
     $('chips').hidden = !scFlat().length;
+    chipTight();
     // the editor stays attached to the new Edit chip after the row redraws
     if (cur && cur.key === 'shortcuts' && !cur.anchor.isConnected) { const e = document.querySelector('#chips [data-sc="edit"]'); if (e) { cur.anchor = e; e.setAttribute('aria-expanded', 'true'); } }
   }
+  // a row that just misses fitting on one line tightens up too, so Edit isn't left alone under it
+  function chipTight() {
+    document.querySelectorAll('#chipList .chip-row').forEach(r => {
+      const n = r.children.length; if (n < 2 || n > 6) return;
+      const wraps = () => r.lastElementChild.offsetTop > r.firstElementChild.offsetTop + 8;
+      r.classList.remove('dense'); if (!wraps()) return;
+      r.classList.add('dense'); if (wraps()) r.classList.remove('dense');
+    });
+  }
+  let chipW = innerWidth; addEventListener('resize', () => { if (innerWidth !== chipW) { chipW = innerWidth; chipTight(); } });
   // a class shortcut's name width (--lw, for its pill to open to), and near the right end of its row it opens to the left
   const chipFit = w => { const box = (w.closest('#chips') || w.parentElement).getBoundingClientRect(), r = w.getBoundingClientRect(), lab = w.querySelector('.lab'), c = w.firstElementChild; if (!lab || !c) return; const lw = Math.ceil(lab.getBoundingClientRect().width) || 120; c.style.setProperty('--lw', lw + 'px'); w.classList.toggle('to-left', r.left + r.width + 8 + lw > box.right); };
   document.addEventListener('pointerover', e => { const w = e.target.closest && e.target.closest('.chip-cw'); if (w) chipFit(w); });
@@ -4090,12 +4102,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
           const cat = makeSelect(el.querySelector('#wiCatBox'), 'wiCat', catItems(c.id), '0', () => calc());
           const sel = makeSelect(el.querySelector('#wiClassBox'), 'wiClass', classItems, c.id, v => { cat.setItems(catItems(v), '0'); calc(); });
           const calc = () => {
-            const k = C[sel.value], cats = CATS[k.id], [cn, w, cp, cpts] = cats[+cat.value] || cats[0];
+            const k = C[sel.value], cats = CATS[k.id], [cn, w, cp] = cats[+cat.value] || cats[0];
             const s = parseFloat(sc.value), o = parseFloat(out.value);
             if (!(o > 0) || !(s >= 0)) { res.innerHTML = 'Enter a score and the points it is out of.'; return; }
             // the new score only moves its own category; the class grade moves by that category's weight
             const wg = cats.filter(x => x[2] != null).reduce((a, x) => a + x[1], 0);
-            const catNext = ((cp || 0) * cpts / 100 + s) / (cpts + o) * 100;
+            const catNext = FSX.catNext(cats[+cat.value] || cats[0], s, o);
             const now = k.pct, next = cp == null ? (wg ? (now * wg + catNext * w) / (wg + w) : catNext) : now + (w / (wg || w)) * (catNext - cp), diff = next - now;
             res.innerHTML = `<span class="wi-cat">${esc(cn)}: ${cp == null ? 'nothing yet' : cp.toFixed(1) + '%'} ${arrowR} ${catNext.toFixed(1)}%</span>
               ${now.toFixed(1)}% ${letter(now)} ${arrowR} <b>${next.toFixed(1)}% ${letter(next)}</b><br><span style="color:${diff >= 0 ? 'var(--good)' : 'var(--bad)'}">${diff >= 0 ? '+' : ''}${diff.toFixed(1)} points</span> in ${esc(k.name)}`;
@@ -6096,10 +6108,10 @@ function wiHTML() {
 }
 function wiCalc() {
   if (!wiEl || !WI_CLASSES.length) return;
-  const c = WI_CLASSES.find(x => x.id === WI.cls) || WI_CLASSES[0], cats = WI_CATS[c.id], [cn, w, cp, cpts] = cats[WI.cat] || cats[0];
+  const c = WI_CLASSES.find(x => x.id === WI.cls) || WI_CLASSES[0], cats = WI_CATS[c.id], [cn, w, cp] = cats[WI.cat] || cats[0];
   const s = parseFloat(WI.score), o = parseFloat(WI.out), res = wiEl.querySelector('#wiRes');
   if (!(o > 0) || !(s >= 0)) { res.innerHTML = '<div class="wi-msg">Type a score and the points it is out of.</div>'; return; }
-  const wg = cats.filter(x => x[2] != null).reduce((a, x) => a + x[1], 0), catNext = ((cp || 0) * cpts / 100 + s) / (cpts + o) * 100;
+  const wg = cats.filter(x => x[2] != null).reduce((a, x) => a + x[1], 0), catNext = FSX.catNext(cats[WI.cat] || cats[0], s, o);
   const now = c.pct, next = cp == null ? (wg ? (now * wg + catNext * w) / (wg + w) : catNext) : now + (w / (wg || w)) * (catNext - cp), diff = next - now, k = Math.abs(diff) < .05 ? 'flat' : diff > 0 ? 'up' : 'down';
   const moved = wiLetter(next) !== wiLetter(now);
   res.innerHTML = `<div class="wi-g"><small>Now</small><b>${now.toFixed(1)}%<span>${wiLetter(now)}</span></b></div><span class="wi-arrow" aria-hidden="true">${wiIco('fwd')}</span>

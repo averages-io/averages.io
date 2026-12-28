@@ -1044,8 +1044,14 @@
     var x = extrasPlan(), out = {};
     Object.keys(x).forEach(function (k) {
       // kept from a moment ago: no cost, so it comes with the page; otherwise asked for once the page is up
-      if (x[k][2] === '@later' && held && cacheRead('averages_extras_' + x[k][1], 'data', who) === undefined) { held[k] = x[k]; return; }
-      if (x[k][0] === '@for') out[k] = bundleP.then(function (b) { var q = subsQuery(b); return q ? extra(k, '/data/submissions?' + q, 'fs_subs_' + q.length + '_' + q.slice(-24), who) : { files: [] }; });
+      if (x[k][0] !== '@for' && x[k][2] === '@later' && held && cacheRead('averages_extras_' + x[k][1], 'data', who) === undefined) { held[k] = x[k]; return; }
+      if (x[k][0] === '@for') {
+        var keyOf = function (q) { return 'fs_subs_' + q.length + '_' + q.slice(-24); };
+        var ask = function () { return bundleP.then(function (b) { var q = subsQuery(b); return q ? extra(k, '/data/submissions?' + q, keyOf(q), who) : { files: [] }; }); };
+        var b0 = x[k][2] === '@later' && held && cacheRead('averages_bundle_cache', 'bundle'), q0 = b0 && subsQuery(b0);
+        if (x[k][2] === '@later' && held && !(b0 && (!q0 || cacheRead('averages_extras_' + keyOf(q0), 'data', who) !== undefined))) held[k] = ask; else out[k] = ask();
+      }
+      else if (x[k][2] === '@people' && out.people) out[k] = settle(out.people, 8000).then(function () { return extra(k, x[k][0], x[k][1], who); });
       else if (x[k][2] === '@after') out[k] = bundleP.then(function () { return extra(k, x[k][0], x[k][1], who); });
       else out[k] = extra(k, x[k][0], x[k][1], who);
     });
@@ -1097,22 +1103,30 @@
       hubEvents: ['/data/events?start=' + hs + '&end=' + he + '&course=' + q + zq, 'events_' + hs + '_' + he + '_' + id],
     };
   }
+  var COUNT_ONLY = { messages: 1, contacts: 1, settings: 1 };
+  var REDRAWS = { home: 1, grades: 1, assignments: 1, calendar: 1, courses: 1 };
   function extrasPlan() {
     var now = new Date(), tz = zone(), zq = tz ? '&tz=' + encodeURIComponent(tz) : '';
-    // Home: drawn as soon as grades, assignments and turned-in work are in; teachers, course updates,
-    // messages and files come a moment later (@later), so the first round stays inside Schoology's 50 calls per 5 s.
-    var later = page === 'home' ? '@later' : '';
-    var x = { people: ['/data/people', 'people', later], updates: ['/data/updates', 'updates', later] };
+    // Drawn as soon as grades, assignments and turned-in work are in; teachers, course updates, messages and files come
+    // a moment later (@later), so the first round stays inside Schoology's 50 calls per 5 s. Past that, Schoology makes
+    // the page wait up to 5 s more, and turned-in work could come too late to count. The pages that show a teacher take
+    // them in place (REDRAWS); Messages, Contacts, Files and a class page need them to draw at all.
+    var later = REDRAWS[page] || page === 'settings' ? '@later' : '';
+    var x = { people: ['/data/people', 'people', later], updates: ['/data/updates', 'updates', page === 'course-hub' ? '' : '@later'] };
     if (page === 'calendar') {
       var s = ymd(addDays(now, -120)), e = ymd(addDays(now, 240));
       x.events = ['/data/events?start=' + s + '&end=' + e + zq, 'events_' + s + '_' + e];
     }
     if (page === 'messages' || page === 'home' || page === 'contacts') x.messages = ['/messages', 'messages', later]; // Home: after the bundle, which has just read the inbox
-    if (page === 'files' || page === 'home' || page === 'course-hub' || page === 'assignments') x.files = ['/data/files', 'fs_files', page === 'files' ? '' : later || '@after']; // assignments: Contains attachment
+    if (page === 'files' || page === 'home' || page === 'course-hub' || page === 'assignments') x.files = ['/data/files', 'fs_files', page === 'files' ? '' : later || '@after']; // Assignments: Contains attachment
     // what's been turned in (files), so finished work isn't called missing. Every page asks: the sidebar's
     // to-do count and each class's missing count show on all of them.
-    x.submissions = page === 'files' ? ['/data/submissions', 'fs_submissions'] : ['@for'];
-    if (page === 'contacts' || page === 'course-hub' || page === 'messages') x.classmates = ['/data/classmates', 'fs_classmates'];
+    // Messages, Contacts and Settings show nothing else from it, so there it comes later and the count waits for it.
+    x.submissions = page === 'files' ? ['/data/submissions', 'fs_submissions'] : ['@for', '', COUNT_ONLY[page] ? '@later' : ''];
+    // after the teachers: both read the same class lists, which the API then has at hand
+    if (page === 'contacts' || page === 'course-hub' || page === 'messages') x.classmates = ['/data/classmates', 'fs_classmates', '@people'];
+    // a class page needs only its own class's files, unless every class's are already here
+    if (page === 'course-hub' && /^\d+$/.test(courseQ || '') && cacheRead('averages_extras_fs_files', 'data') === undefined) x.files = ['/data/files?course=' + courseQ, 'fs_files_' + courseQ, '@after'];
     if (page === 'course-hub' && courseQ) { var h = hubPlan(courseQ); Object.keys(h).forEach(function (k) { x[k] = h[k]; }); }
     return x;
   }
@@ -1190,7 +1204,7 @@
     var keys = Object.keys(HELD), D = window.FSD;
     if (!keys.length || !D || !D.me) return;
     var who = D.me.uid;
-    Promise.all(keys.map(function (k) { return settle(extra(k, HELD[k][0], HELD[k][1], who), 25000); })).then(function (got) {
+    Promise.all(keys.map(function (k) { return settle(typeof HELD[k] === 'function' ? HELD[k]() : extra(k, HELD[k][0], HELD[k][1], who), 25000); })).then(function (got) {
       var D2 = window.FSD; if (!D2 || !window.FSA) return;
       var raw = Object.assign({}, D2.raw), have = [];
       keys.forEach(function (k, i) { if (got[i] !== undefined && !(got[i] && got[i].__signedOut)) { raw[k] = got[i]; have.push(k); } });
@@ -1198,6 +1212,12 @@
       var fresh; try { fresh = window.FSA.adapt(raw); } catch (e) { return; }
       mergeLater(D2, fresh, raw);
       window.dispatchEvent(new CustomEvent('fs:more', { detail: { keys: have } }));
+      // Home redraws itself on 'fs:more'; the others the way they take a background update, but quietly
+      if (page !== 'home' && REDRAWS[page]) {
+        var root = document.documentElement; root.classList.add('fs-quiet');
+        try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: { asg: [], work: [], classes: [], updates: [], regraded: [], msgs: [], term: true } })); } catch (e) { /* the page keeps what it showed */ }
+        setTimeout(function () { root.classList.remove('fs-quiet'); }, 100);
+      }
     });
   }
   /**
@@ -1227,6 +1247,12 @@
     // the classes: teachers and how many new posts, onto the same objects the page already holds
     (D.CLASSES || []).forEach(function (c) { var f = fresh.C && fresh.C[c.id]; if (f) { c.teacher = f.teacher; c.teacherIds = f.teacherIds; c.teachers = f.teachers; c.updates = f.updates; } });
     ['updates', 'people', 'classmates', 'exampleTeacher', 'counts'].forEach(function (k) { if (fresh[k] !== undefined) D[k] = fresh[k]; });
+    // the sidebar's count of work to do, where it waited for what's been turned in
+    if (HELD.submissions && raw.submissions) {
+      D.ASG = refill(D.ASG, fresh.ASG);
+      var n = document.getElementById('cntAssign'), pip = document.getElementById('pipAssign'), a = D.counts.assign;
+      if (n) { n.textContent = a || ''; n.hidden = !a; } if (pip) pip.hidden = !a;
+    }
     // the bell: what's new from the late lists, into the same list the page already holds
     var have = {}, seenIds = {};
     (D.NT || []).forEach(function (it) { have[it.id] = true; });
@@ -1342,8 +1368,9 @@
     // that finds the session gone gets the sign-in page instead of a loop)
     try { document.cookie = 'averages_bounced=; Path=/; Max-Age=0; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookies off */ }
     var who = me.uid, bP = earlyBundle, xs = extrasFor(who, bP, HELD), names = Object.keys(xs), sP = seenPull(me);
+    // (turned-in work gets a little longer: without it, finished work would show as missing)
     var main = function (n) { return (page === 'files' && n === 'files') || (page === 'course-hub' && (n === 'files' || n === 'folders')); };
-    return Promise.all([bP, sP].concat(names.map(function (n) { return settle(xs[n], main(n) ? 25000 : 8000); }))).then(function (all) {
+    return Promise.all([bP, sP].concat(names.map(function (n) { return settle(xs[n], main(n) ? 25000 : n === 'submissions' ? 12000 : 8000); }))).then(function (all) {
       all.splice(1, 1);   // the seen lists are in place now; they aren't part of the data
       var raw = { me: me, bundle: all[0] };
       names.forEach(function (n, i) { raw[n] = all[i + 1] && all[i + 1].__signedOut ? undefined : all[i + 1]; });
@@ -1353,6 +1380,7 @@
   started.then(function (raw) {
     if (!raw) return;
     window.FSD = window.FSA.adapt(raw);
+    if (HELD.submissions) window.FSD.counts.assign = 0;   // not known yet: no count, rather than one that's too high
     // class names for Advanced translation, the ones the student didn't rename (averages-i18n.js)
     if (window.AvI18n && window.FSD && window.FSD.CLASSES) window.AvI18n.items(window.FSD.CLASSES.filter(function (c) { return c.name === c.origName; }).map(function (c) { return c.name; }));
     // a course hub needs one of the student's classes; anything else goes to Courses
@@ -1788,7 +1816,7 @@
     /** After 'fs:fresh': a page's own copies of the classes (by id) take the new numbers, keeping how the page shows them. */
     freshClasses: function (map) {
       var KEYS = ['pct', 'grade', 'none', 'trend', 'trendHas', 'trendPosted', 'steps', 'due', 'missing', 'updates', 'next', 'predicted', 'predictedPct', 'odds', 'dir', 'updated', 'points', 'dates', 'titles'];
-      ((window.FSD && window.FSD.CLASSES) || []).forEach(function (f) { var c = map && map[f.id]; if (c && c !== f) KEYS.forEach(function (k) { if (k in f) c[k] = f[k]; }); });
+      ((window.FSD && window.FSD.CLASSES) || []).forEach(function (f) { var c = map && map[f.id]; if (!c || c === f) return; KEYS.forEach(function (k) { if (k in f) c[k] = f[k]; }); if (f.teacher) { c.teacher = f.teacher; c.teacherIds = f.teacherIds; c.teachers = f.teachers || []; } });
     },
     turninKnown: function (k) { return tiLoad()[k]; },
     page: page,
@@ -2443,6 +2471,11 @@
     },
   };
   FSX.st = fsSt;
+  /** A category's average (a row of FSD.CATS) with one more score in it: `got` of `of`. */
+  FSX.catNext = function (cat, got, of) {
+    var p = cat[2] || 0;
+    return cat[4] ? (p * cat[5] + got / of * 100) / (cat[5] + 1) : (p * cat[3] / 100 + got) / (cat[3] + of) * 100;
+  };
   /**
    * Blueprints from any page: its shortcuts and its line in search. They're only there for students who have it (its
    * switch, or the beta school). averages-fs.js asks, and loads averages-blueprints.js for them and nobody else.
@@ -2665,11 +2698,12 @@
    * points so far, weighted (categories with nothing graded yet left out, the rest scaled up), or total
    * points when the class has no weights. Work with no graded time counts from the start. null: nothing yet.
    */
+  // (k.each: the teacher averages percents, so every score counts the same, whatever it's out of)
   function gradeAt(cats, t) {
     var tw = 0, tv = 0, pe = 0, pp = 0, weighted = cats.some(function (c) { return c.weight > 0; });
     cats.forEach(function (c) {
       var e = 0, p = 0;
-      arr(c.assignments).forEach(function (a) { if (a.graded && typeof a.score === 'number' && a.points > 0 && (!a.gradedAt || a.gradedAt <= t)) { e += a.score; p += a.points; } });
+      arr(c.assignments).forEach(function (a) { if (a.graded && typeof a.score === 'number' && a.points > 0 && (!a.gradedAt || a.gradedAt <= t)) { e += c.each ? a.score / a.points : a.score; p += c.each ? 1 : a.points; } });
       pe += e; pp += p;
       if (p > 0 && c.weight > 0) { tw += c.weight; tv += c.weight * (e / p * 100); }
     });
@@ -2711,7 +2745,7 @@
     list.sort(function (x, y) { return (x.a.gradedAt || x.a.due || 0) - (y.a.gradedAt || y.a.due || 0); });
     var e = cats.map(function () { return 0; }), p = cats.map(function () { return 0; }), out = [];
     list.forEach(function (x) {
-      e[x.ci] += x.a.score; p[x.ci] += x.a.points;
+      if (cats[x.ci].each) { e[x.ci] += x.a.score / x.a.points; p[x.ci] += 1; } else { e[x.ci] += x.a.score; p[x.ci] += x.a.points; }
       var tw = 0, tv = 0, pe = 0, pp = 0;
       cats.forEach(function (c, i) { pe += e[i]; pp += p[i]; if (p[i] > 0 && c.weight > 0) { tw += c.weight; tv += c.weight * (e[i] / p[i] * 100); } });
       var v = weighted ? (tw > 0 ? tv / tw : null) : (pp > 0 ? pe / pp * 100 : null);
@@ -2931,14 +2965,17 @@
     WORK.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
     PENDING.sort(function (x, y) { return (x.due || Infinity) - (y.due || Infinity); });
 
-    // ---------- each class's grading categories: [name, weight %, your % so far (null: nothing graded), points graded] ----------
+    // ---------- each class's grading categories: [name, weight %, your % so far (null: nothing
+    // graded), points graded, every score counts the same, scores graded] ----------
     var CATS = {};
     CLASSES.forEach(function (c) {
       var cats = arr(obj(gradebook[c.id]).categories), weighted = cats.some(function (k) { return k.weight > 0; });
       CATS[c.id] = cats.filter(function (k) { return weighted ? k.weight > 0 : true; }).map(function (k) {
-        var e = 0, pp = 0;
-        arr(k.assignments).forEach(function (a) { if (a.graded && typeof a.score === 'number' && a.points > 0) { e += a.score; pp += a.points; } });
-        return [k.name, weighted ? k.weight : Math.round(100 / Math.max(1, cats.length)), pp > 0 ? Math.round(e / pp * 1000) / 10 : null, pp];
+        var e = 0, pp = 0, sum = 0, n = 0;
+        arr(k.assignments).forEach(function (a) { if (a.graded && typeof a.score === 'number' && a.points > 0) { e += a.score; pp += a.points; sum += a.score / a.points; n++; } });
+        // Schoology's own average for the term on screen, when it gives one: it counts extra credit and dropped scores too
+        var own = weighted ? obj(k.avg)[term || Object.keys(obj(k.avg))[0]] : null, pct = !n ? null : typeof own === 'number' ? own : (k.each ? sum / n : e / pp) * 100;
+        return [k.name, weighted ? k.weight : Math.round(100 / Math.max(1, cats.length)), pct == null ? null : Math.round(pct * 100) / 100, pp, !!k.each, n];
       });
       if (!CATS[c.id].length) CATS[c.id] = [['All work', 100, null, 0]];
     });

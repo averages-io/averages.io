@@ -3698,7 +3698,7 @@
     const due = CLASSES.reduce((t, c) => t + c.due, 0), miss = CLASSES.reduce((t, c) => t + c.missing, 0), up = CLASSES.reduce((t, c) => t + c.updates, 0);
     const m = (icon, html, cls = '') => `<span class="cr-m${cls}">${ico(icon)}<span class="t">${html}</span></span>`;
     const n = (v, dp = 0) => `<span data-n="${v}" data-dp="${dp}">${dp ? v.toFixed(dp) : Math.round(v)}</span>`;
-    $('crMeta').innerHTML = (FSX.term.on() ? FSX.term.chip(ico('cal')) : m('cal', 'This term')) + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, FSX.dp())}% overall`, ' fsx-g')
+    $('crMeta').innerHTML = (FSX.term.on() ? FSX.term.chip(ico('cal')) : m('cal', 'This term')) + m('binder', `<b>${n(CLASSES.length)}</b> courses`) + (AVG_OF.length ? m('chart', `<b class="${gcls(avg)}">${letter(avg)}</b> ${n(avg, FSX.dp())}% overall`, ' fsx-g') : m('chart', 'No grades yet'))
       + m('inbox', `<b>${n(due)}</b> due this week`) + (miss ? m('alert', `<b>${n(miss)}</b> missing`, ' bad') : '') + m('bell', `<b>${n(up)}</b> new updates`);
   }
   // while syncing, each quick number shows its icon with a loading bar in place of the words
@@ -3765,6 +3765,7 @@
       <div class="cc-foot"><span class="cr-chips">${c.missing ? tag(c, 'missing', ' bad', `${c.missing} missing`) : ''}${c.due ? tag(c, 'todo', '', `${c.due} due`) : ''}${c.updates ? tag(c, 'updates', ' new', `${c.updates} new`) : ''}${!c.due && !c.missing && !c.updates ? '<span class="cr-none">All caught up</span>' : ''}</span><button class="cr-more" data-crmore="${c.id}" aria-haspopup="menu" aria-label="More for ${esc(c.name)}">${ico('dots')}</button></div></article>`;
   function crHTML() {
     const list = crList();
+    if (!list.length && !CR.q) return '<div class="cr-box"><div class="cr-empty"><b>No classes yet</b>Your Schoology classes show up here.</div></div>';
     if (!list.length) return `<div class="cr-box"><div class="cr-empty"><b>No courses match "${esc(CR.q)}"</b>${'Try a course name, a teacher or a period.'}</div></div>`;
     if (CR.view === 'cards') return `<div class="cr-cards">${list.map(card).join('')}</div>`;
     return `<div class="cr-box"><div class="cr-grid" role="table" aria-label="Courses"><div class="cr-head" role="row">${sortBtn('name', 'Course')}${sortBtn('grade', 'Grade')}<span class="cr-c-tr">Trend</span><span class="cr-c-due">${sortBtn('due', 'Due soon')}</span><span class="cr-c-up">Updates</span><span></span></div>${list.map(row).join('')}</div></div>`;

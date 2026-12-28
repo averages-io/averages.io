@@ -4457,7 +4457,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const seen = new Set(), list = EV.filter(e => e.kind === 'off' && e.date >= TODAY_K).sort(sortE).filter(e => { if (seen.has(e.t)) return false; seen.add(e.t); return true; }).slice(0, 4);
     $('calOff').innerHTML = list.map(e => { const all = EV.filter(x => x.kind === 'off' && x.t === e.t), d0 = dOf(all[0].date), d1 = dOf(all[all.length - 1].date), n = Math.round((dOf(e.date) - TODAY_D) / 864e5);
       const span = all.length > 1 ? `${MON3[d0.getMonth()]} ${d0.getDate()} to ${d0.getMonth() === d1.getMonth() ? '' : MON3[d1.getMonth()] + ' '}${d1.getDate()}` : `${WD[d0.getDay()]}, ${MON3[d0.getMonth()]} ${d0.getDate()}`;
-      return `<button class="cu-row" data-ev="${e.id}" aria-pressed="${CAL.sel === e.id}" style="--c:${SCHOOL.color}"><span class="ev-mk school" aria-hidden="true">${SUN}</span><span class="tx"><b>${esc(e.t)}</b><small>${span}${all.length > 1 ? ` · ${all.length} days` : ''}</small></span><span class="when">${n === 1 ? 'Tomorrow' : `In ${n} days`}</span></button>`; }).join('');
+      return `<button class="cu-row" data-ev="${e.id}" aria-pressed="${CAL.sel === e.id}" style="--c:${SCHOOL.color}"><span class="ev-mk school" aria-hidden="true">${SUN}</span><span class="tx"><b>${esc(e.t)}</b><small>${span}${all.length > 1 ? ` · ${all.length} days` : ''}</small></span><span class="when">${n === 1 ? 'Tomorrow' : `In ${n} days`}</span></button>`; }).join('')
+      || '<p class="cu-none">No days off coming up.</p>';
   }
   function calMeta() {
     const ws = weekStart(TODAY_D), we = addD(ws, 6), inWeek = e => e.date >= key(ws) && e.date <= key(we);
@@ -4846,7 +4847,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     });
     calBody(false); calUp(); calOff();
   });
-  const PARTS = [['calBody', () => calBody(false), '.cm-d, .cw-col, .cy-m, .cs-day, .cal-none'], ['calUp', calUp, '.cu-row, .cu-none'], ['calOff', calOff, '.cu-row']];
+  const PARTS = [['calBody', () => calBody(false), '.cm-d, .cw-col, .cy-m, .cs-day, .cal-none'], ['calUp', calUp, '.cu-row, .cu-none'], ['calOff', calOff, '.cu-row, .cu-none']];
   const lockOf = id => id === 'calBody' ? [$('calBar'), $('calBody')] : [$(id)];
   function land(id, render, sel) {
     render();
