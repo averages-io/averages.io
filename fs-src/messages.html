@@ -3035,6 +3035,7 @@
   .ms-fc b { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ms-fc small { font-size: 12px; font-weight: 700; color: var(--muted); }
   .ms-msg.me .ms-col > .ms-fc { align-self: flex-end; }
+  .ms-fc.nopv .ft { border-top: 0; }
   /* in the viewer: a document's pages scroll; an image fills the stage */
   .ms-lbdoc .mp-paper { flex: none; width: min(100%, 680px, calc((100vh - 140px) * 8.5 / 11)); box-shadow: 0 8px 32px rgba(0, 0, 0, .4); color: #14151f; }
   .ms-lbdoc .mp-paper.land { width: min(100%, 960px, calc((100vh - 140px) * 1.6)); }
@@ -3139,10 +3140,12 @@
   .ms-who { margin: 0 0 1px 12px; font-size: 12px; font-weight: 800; color: var(--muted); }
   .ms-bub { max-width: 54ch; padding: 8px 12px; border-radius: 18px; background: var(--field); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; box-shadow: 0 1px 1px rgba(20, 20, 40, .04); }
   .ms-msg:not(.me).first .ms-bub { border-top-left-radius: 6px; }
-  .ms-msg.me .ms-bub { background: var(--accent); color: #ffffff; }
+  /* yours: a soft tint of your accent color. The full color was hard to read next to theirs, most of all on a big screen */
+  .ms-msg.me .ms-bub { background: color-mix(in srgb, var(--accent) 18%, var(--field)); color: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+  html[data-theme="dark"] .ms-msg.me .ms-bub { background: color-mix(in srgb, var(--accent) 36%, var(--panel)); color: var(--ink); }
   .ms-msg.me.first .ms-bub { border-top-right-radius: 6px; }
   .ms-bub.ms-blank { font-style: italic; color: var(--muted); }
-  .ms-msg.me .ms-bub mark { background: rgba(255, 255, 255, .3); }
+  .ms-msg.me .ms-bub mark { background: color-mix(in srgb, var(--accent) 45%, transparent); }
   .ms-att { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 220px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--field); text-align: left; color: var(--ink); box-shadow: 0 1px 1px rgba(20, 20, 40, .04); transition: background-color .15s ease; }
   .ms-att:hover { background: var(--inner); }
   .ms-att .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -4520,24 +4523,25 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const whoOf = m => m.from === 'me' ? 'You' : P(m.from).name;
   // what a link's preview shows. The app reads the page's title; the mock knows these ones
   const LINKS = {};   // link cards name the page from its address
-  // a file: its pages stacked in their real shape, fanning out when you point at it (the page fan from the course hub)
+  // a file: a picture, or a PDF's own pages fanning out when you point at it (the page fan from the course hub). Anything
+  // else can't be shown here, so its card is only its icon, name and size: no drawn pages, and no page count
   const IMG_RE = /\.(png|jpe?g|gif|webp|heic|svg)$/i, WIDE_RE = /\.(pptx?|key|xlsx?|csv|numbers)$/i;
   function fileCard(a, mid) {
-    const img = IMG_RE.test(a.name), shape = img ? 'square' : WIDE_RE.test(a.name) ? 'landscape' : 'portrait';
-    const total = img ? 1 : a.pages || (/\.(docx?|pages)$/i.test(a.name) ? 3 : 2), shown = Math.min(total, 5);
-    const c = window.AveragesFileIcons ? AveragesFileIcons.color(a.name) : '#3b6fd1';
+    const img = IMG_RE.test(a.name), pdf = FSX.prev.kind(a.name) === 'pdf', c = window.AveragesFileIcons ? AveragesFileIcons.color(a.name) : '#3b6fd1';
+    const foot = kind => `<span class="ft">${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 28 }) : ico('doc')}<span class="tx"><b>${markQ(a.name)}</b><small>${esc([a.size, kind].filter(Boolean).join(' · '))}</small></span></span>`;
+    if (a.noPic || !(img || pdf)) { const ext = (/\.([a-z0-9]{1,5})$/i.exec(a.name) || [])[1], kind = ext ? ext.toUpperCase() : ''; return `<button class="ms-fc nopv avfi-host" style="--c:${c}" data-msfile="${mid || ''}" aria-haspopup="dialog" aria-label="Open ${esc([a.name, kind, a.size].filter(Boolean).join(', '))}">${foot(kind)}</button>`; }
+    const shape = img ? 'square' : 'portrait', total = img ? 1 : a.pages || 1, shown = Math.min(total, 5);
     let pages = '';
     for (let n = 1; n <= shown; n++) {
       let body;
-      if (img) body = a.real && a.url ? `<span class="pf-img real"><img src="${esc(a.url)}" alt="" loading="lazy" decoding="async" onload="window.__msFit && __msFit(this)" onerror="this.remove()"></span>` : `<span class="pf-img"></span>`; // a real picture shows itself, in its own shape (__msFit)
-      else if (shape === 'landscape') { const col = () => Array.from({ length: 3 }, (_, i) => `<span class="pf-ln${i === 2 ? ' s' : ''}"></span>`).join(''); body = `<span class="pf-band"></span><span class="pf-cols"><span>${col()}</span><span>${col()}</span></span>`; }
+      if (img) body = a.real && a.url ? `<span class="pf-img real"><img src="${esc(a.url)}" alt="" loading="lazy" decoding="async" onload="window.__msFit && __msFit(this)" onerror="window.__msNoPic && __msNoPic(this)"></span>` : `<span class="pf-img"></span>`; // a real picture shows itself, in its own shape (__msFit)
       else { const lines = 3 + ((n * 2) % 4); body = `<span class="pf-band"></span>` + Array.from({ length: lines }, (_, i) => `<span class="pf-ln${i === lines - 1 ? ' s' : ''}"></span>`).join(''); }
-      pages += `<span class="pf-page">${body}${img ? '' : `<span class="pf-num">${n}/${total}</span>`}</span>`;
+      pages += `<span class="pf-page">${body}${img || !a.pages ? '' : `<span class="pf-num">${n}/${total}</span>`}</span>`;
     }
-    const kind = img ? 'Image' : total === 1 ? '1 page' : total + (shape === 'landscape' && /\.(xlsx?|csv|numbers)$/i.test(a.name) ? ' sheets' : shape === 'landscape' ? ' slides' : ' pages');
+    const kind = img ? 'Image' : !a.pages ? 'PDF' : total === 1 ? '1 page' : total + ' pages';   // the PDF's own count, once it's been read (fcReal)
     const known = a.real && a.url && FIT[a.url] ? fitSize(FIT[a.url]) : null;
     const fitStyle = known ? `${img ? ' fit' : ''}" style="--pw:${known[0]}px;--ph:${known[1]}px;--peel:${Math.round(known[0] * .48)}px` : '';   // a picture drops the page look; a PDF keeps it
-    return `<button class="ms-fc pf-host avfi-host" style="--c:${c}" data-msfile="${mid || ''}" aria-haspopup="dialog" aria-label="Open ${esc(a.name)}, ${kind}, ${esc(a.size)}"><span class="art" aria-hidden="true"><span class="pf-stage"><span class="pf-doc ${shape}${total <= 1 ? ' one' : ''}${fitStyle}">${pages}</span>${total > 1 ? `<span class="pf-count">${kind}</span>` : ''}</span></span><span class="ft">${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 28 }) : ico('doc')}<span class="tx"><b>${markQ(a.name)}</b><small>${esc(a.size)} · ${kind}</small></span></span></button>`;
+    return `<button class="ms-fc pf-host avfi-host" style="--c:${c}" data-msfile="${mid || ''}" aria-haspopup="dialog" aria-label="Open ${esc(a.name)}, ${kind}, ${esc(a.size)}"><span class="art" aria-hidden="true"><span class="pf-stage"><span class="pf-doc ${shape}${total <= 1 ? ' one' : ''}${fitStyle}">${pages}</span>${total > 1 ? `<span class="pf-count">${kind}</span>` : ''}</span></span>${foot(kind)}</button>`;
   }
   // A real picture's card takes the picture's shape: as big as fits in the card (160 x 118), wide or tall, never cut off.
   // Kept per address, so a card drawn again starts in the right shape.
@@ -4545,16 +4549,19 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const fitSize = r => { let w = 160, h = w / r; if (h > 118) { h = 118; w = h * r; } return [Math.max(36, Math.round(w)), Math.max(28, Math.round(h))]; };
   const fitDoc = (doc, r) => { const [w, h] = fitSize(r); doc.style.setProperty('--pw', w + 'px'); doc.style.setProperty('--ph', h + 'px'); doc.style.setProperty('--peel', Math.round(w * .48) + 'px'); doc.classList.add('fit'); };
   window.__msFit = im => { const doc = im.closest('.pf-doc'); if (!doc || !im.naturalWidth || !im.naturalHeight) return; FIT[im.getAttribute('src')] = im.naturalWidth / im.naturalHeight; fitDoc(doc, FIT[im.getAttribute('src')]); };
+  // a picture or PDF that won't open here (a HEIC photo in most browsers): the plain card instead of an empty preview
+  const noPic = card => { const [, m] = msgById(card && card.dataset.msfile); if (!m || !m.att || m.att.noPic) return; m.att.noPic = true; card.outerHTML = fileCard(m.att, card.dataset.msfile); };
+  window.__msNoPic = im => noPic(im.closest('.ms-fc'));
   // the viewer: full screen, step through every file in the conversation with the arrows, download
   let lb = null;
   const msgById = mid => { for (const t of TH) { const m = t.msgs.find(x => x.id === mid); if (m) return [t, m]; } return []; };
   const kindOf = a => IMG_RE.test(a.name) ? 'Image' : (a.name.split('.').pop() || 'File').toUpperCase();
-  const pagesOf = a => IMG_RE.test(a.name) ? 1 : a.pages || 2;
+  const pagesOf = a => IMG_RE.test(a.name) ? 1 : a.pages || 1;
   function lbFig(a, who, pg = 0) {
     // a graph someone sent shows as a graph (the sample titration curve); other images as a soft picture
     if (IMG_RE.test(a.name) && /curve|graph|chart|plot/i.test(a.name)) return `<figure class="up-lb-fig ms-lbimg chart" role="img" aria-label="${esc(a.name)}: a titration curve, pH rising slowly, then sharply near 24.6 mL, then leveling off"><svg viewBox="0 0 800 600" aria-hidden="true"><rect width="800" height="600" fill="#ffffff"/><g stroke="#e6e6ec" stroke-width="2">${[1, 2, 3, 4, 5].map(i => `<line x1="90" x2="760" y1="${60 + i * 90}" y2="${60 + i * 90}"/>`).join('')}${[1, 2, 3, 4, 5, 6].map(i => `<line y1="60" y2="510" x1="${90 + i * 111.6}" x2="${90 + i * 111.6}"/>`).join('')}</g><path d="M90 510V60M90 510H760" stroke="#3a3a48" stroke-width="3" fill="none"/><path d="M90 470C250 452 380 432 440 406C468 394 477 362 482 290C487 218 497 162 540 141C600 126 680 120 760 118" stroke="#b6432f" stroke-width="5" fill="none"/><circle cx="482" cy="290" r="9" fill="#b6432f"/><text x="498" y="298" font-size="22" font-weight="700" fill="#3a3a48">24.6 mL</text><text x="425" y="560" font-size="22" font-weight="700" fill="#6b6b7b" text-anchor="middle">NaOH added (mL)</text><text x="40" y="285" font-size="22" font-weight="700" fill="#6b6b7b" text-anchor="middle" transform="rotate(-90 40 285)">pH</text></svg></figure>`;
     if (IMG_RE.test(a.name)) return `<figure class="up-lb-fig ms-lbimg" style="--c:${window.AveragesFileIcons ? AveragesFileIcons.color(a.name) : '#7a5cc4'}" role="img" aria-label="${esc(a.name)}"><span></span></figure>`;
-    const wide = WIDE_RE.test(a.name), total = a.pages || 2, ttl = a.name.replace(/\.[^.]+$/, '');
+    const wide = WIDE_RE.test(a.name), total = a.pages || 1, ttl = a.name.replace(/\.[^.]+$/, '');
     const page = p => `<div class="mp-paper${wide ? ' land' : ''}" role="img" aria-label="${esc(a.name)}, page ${p + 1} of ${total}">${p === 0 ? `<span class="bar"></span><div class="pt">${esc(ttl)}</div><div class="ps">From ${esc(who)}</div>` : ''}${Array.from({ length: wide ? 4 : 9 }, (_, i) => `<span class="ln" style="width:${[92, 84, 96, 70, 88, 64, 90, 78, 52][(i + p * 3) % 9]}%"></span>`).join('')}<div class="gap"></div><span class="ln" style="width:12%;align-self:center"></span></div>`;
     return `<figure class="up-lb-fig ms-lbdoc">${page(pg)}</figure>`;
   }
@@ -4866,7 +4873,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
             c.className = 'pf-real'; pg.textContent = ''; pg.appendChild(c); pg.classList.add('real');
           }, () => {});
         });
-      }, () => {});
+      }, () => noPic(card.isConnected ? card : document.querySelector(`#msThread .ms-fc[data-msfile="${card.dataset.msfile}"]`)));
     });
   }
 
@@ -5097,7 +5104,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (fi) fi.addEventListener('change', () => {
       const list = pendOf();
       [...fi.files].slice(0, Math.max(0, 10 - list.length)).forEach(f => {
-        const a = { name: f.name, size: fmtSize(f.size), pages: IMG_RE.test(f.name) ? 1 : Math.max(1, Math.min(9, Math.round(f.size / 40000))), state: 'up', frac: 0 };
+        const a = { name: f.name, size: fmtSize(f.size), state: 'up', frac: 0 };
         const redraw = () => { const box = $('msAtts'); if (box && pendOf() === list) box.innerHTML = attsHTML(); };
         a.file = f; a.redraw = redraw; upStart(a);
         list.push(a);
@@ -5134,7 +5141,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // ---------- sending ----------
   function sendIn(t, text, extra = {}) {
     const files = extra.files || []; delete extra.files;
-    const card = a => ({ name: a.name, size: a.size, pages: a.pages });
+    const card = a => ({ name: a.name, size: a.size });
     const mine = [];
     if (text || !files.length) mine.push(M('me', text, new Date(), Object.assign({ state: 'sending', fresh: true }, files[0] && text ? { att: card(files[0]) } : {}, extra)));
     files.slice(text ? 1 : 0).forEach(a => mine.push(M('me', '', new Date(), { state: 'sending', fresh: true, att: card(a) })));
