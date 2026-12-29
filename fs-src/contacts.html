@@ -3008,6 +3008,7 @@
   .ct-li .tx > small { font-size: 12px; font-weight: 700; color: var(--muted); }
   .ct-li .tx > b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
   .ct-li .tx > span { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct-lk, .ct-lk:visited { color: var(--accent); } .ct-lk:hover { text-decoration: underline; text-underline-offset: 2px; }
   .ct-li time { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
   .ct-li > .chev { width: 16px; height: 16px; flex: none; color: var(--muted); }
   .ct-li .ct-copy { flex: none; height: 32px; padding: 0 12px; border-radius: 9px; display: inline-flex; align-items: center; gap: 8px; background: var(--panel); font-size: 13px; font-weight: 800; color: var(--ink-2); transition: background-color .15s ease; }
@@ -4025,7 +4026,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     PEOPLE[String(x.id)] = { id: String(x.id), name: x.name || 'Teacher', role: 'Teacher', c: cls[0], cls, email: x.email || '', hours: '', photo: FSX.facultyPhoto(x.photo) }; });
   Object.entries(FSD.classmates || {}).forEach(([cid, list]) => { if (!C[cid]) return; (list || []).forEach(m => { const id = String(m.id); if (PEOPLE[id] && PEOPLE[id].role === 'Teacher') return;
     const q = PEOPLE[id] || (PEOPLE[id] = { id, name: m.name, role: 'Classmate', cls: [], photo: m.photo || '' }); if (!q.cls.includes(cid)) q.cls.push(cid); }); });
-  const SCHOOL = FSD.me.school || 'Your school';
+  const SCHOOL = /\.schoology\.com\b/i.test(FSD.me.school || '') ? '' : FSD.me.school || '';   // "Schoology (app.schoology.com)" is a site, not a school
   const DIR_SAVED = store.get('fsct_dir') || {};   // people you added: { id: name }, so they show before the list loads
   const DIR = Object.entries(DIR_SAVED).filter(([id]) => !PEOPLE[id]).map(([id, name]) => ({ id, name, role: 'Person', title: 'In Schoology', where: '', school: SCHOOL, email: '', hours: '', cls: [], kind: 'dir' }));
   let dirAsked = false;
@@ -4132,6 +4133,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // how to name someone in a sentence: a first name, or "Ms. Alvarez" when the name starts with a title (no "(Librarian)")
   const callName = n => { const w = String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim().split(/\s+/); return /^(mr|ms|mrs|mx|dr|coach|sr|sra|srta|prof)\.?$/i.test(w[0]) && w[1] ? w[0] + ' ' + w[1] : w[0]; };
   const canMsg = p => p.role === 'Teacher' || p.role === 'Staff' || (p.role === 'Person' && canOf(p.id) !== false);
+  // Their own school, by its name on Schoology (asked for with the rest; nothing shows until it's known)
+  const schoolRow = p => { const s = (FSX.whoKept(p.id) || {}).school || p.school; return s ? li('', `<small>School</small><b data-no-t>${esc(s)}</b>`) : ''; };
+  // What they wrote on their Schoology profile (asked for when their card opens; FSX.who). A teacher's school is in Contact.
+  const aboutHTML = p => { const l = FSX.aboutRows(FSX.whoKept(p.id)).filter(r => !(r.k === 'school' && (p.role === 'Teacher' || p.kind)) && !(r.k === 'role' && (p.role === 'Teacher' || p.role === 'Student')));
+    return l.length ? `<div class="ct-sec"><h3>About</h3><div class="ct-grp">${l.map(r => li('', `<small>${r.label}</small><b data-no-t style="white-space:pre-line">${r.href ? `<a class="ct-lk" href="${esc(r.href)}"${r.k === 'website' ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(r.text)}</a>` : esc(r.text)}</b>`)).join('')}</div></div>` : ''; };
   function ctCard(animate) {
     const box = $('ctCard'), p = CT.open && P(CT.open);
     // someone you added: their school email, when Schoology showed it in the can-message check
@@ -4148,14 +4154,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     let html = `<div class="ct-hero">${av(p)}<h2>${esc(p.name)}</h2><p>${T ? `Your ${esc(c.name)} teacher` : p.kind ? esc(p.title) : `Classmate in ${p.cls.length} of your classes`}</p><div class="ct-acts" style="--n:${acts.length}">${acts.join('')}</div></div>`;
     if (T) {
       html += `<div class="ct-sec"><h3>${p.cls.length > 1 ? 'Classes' : 'Class'}</h3><div class="ct-grp">${p.cls.map(id => { const k = C[id]; return li(tileOf(k), `<b>${esc(k.name)}</b><span>${[k.hasPeriod ? 'Period ' + k.period : '', k.students ? k.students + ' students' : ''].filter(Boolean).join(' · ') || 'Your class'}</span>`, `<svg class="i chev"><use href="#i-chev-r"/></svg>`, 'button', ` data-go="${FSX.hubUrl(k.id)}"`); }).join('')}</div></div>`;
-      html += `<div class="ct-sec"><h3>Contact</h3><div class="ct-grp">${p.email ? li('', `<small>School email</small><b>${esc(p.email)}</b>`, `<button class="ct-copy" data-ctcopy="${esc(p.email)}">${ico('copy')}Copy</button>`) : li('', `<small>Message</small><b>Through Schoology</b>`)}${li('', `<small>School</small><b>${esc(SCHOOL)}</b>`)}</div><p class="ct-fine">From Schoology. ${p.email ? '' : 'Schoology doesn\'t share this teacher\'s email with students, so message them here.'}</p></div>`;
+      html += `<div class="ct-sec"><h3>Contact</h3><div class="ct-grp">${p.email ? li('', `<small>School email</small><b>${esc(p.email)}</b>`, `<button class="ct-copy" data-ctcopy="${esc(p.email)}">${ico('copy')}Copy</button>`) : li('', `<small>Message</small><b>Through Schoology</b>`)}<span id="ctSchool" style="display:contents">${schoolRow(p)}</span></div><p class="ct-fine">From Schoology. ${p.email ? '' : 'Schoology doesn\'t share this teacher\'s email with students, so message them here.'}</p></div>`;
     } else if (p.kind) {
       const can = canOf(p.id), first = esc(callName(p.name));
       if (can === undefined) canCheck([p.id]);
-      html += `<div class="ct-sec"><h3>Contact</h3><div class="ct-grp">${p.email ? li('', `<small>School email</small><b>${esc(p.email)}</b>`, `<button class="ct-copy" data-ctcopy="${esc(p.email)}">${ico('copy')}Copy</button>`) : ''}${li('', `<small>Message</small><b>${can === false ? 'Not available' : can === true ? 'Through Schoology' : 'Checking…'}</b>`)}${li('', `<small>School</small><b>${esc(p.school)}</b>`)}</div><p class="ct-fine">${can === false ? `Schoology doesn't let you message ${first}. Students usually can't message other students.` : can === true ? `You can message ${first} on Schoology.` : 'On Schoology.'}</p></div>`;
+      html += `<div class="ct-sec"><h3>Contact</h3><div class="ct-grp">${p.email ? li('', `<small>School email</small><b>${esc(p.email)}</b>`, `<button class="ct-copy" data-ctcopy="${esc(p.email)}">${ico('copy')}Copy</button>`) : ''}${li('', `<small>Message</small><b>${can === false ? 'Not available' : can === true ? 'Through Schoology' : 'Checking…'}</b>`)}<span id="ctSchool" style="display:contents">${schoolRow(p)}</span></div><p class="ct-fine">${can === false ? `Schoology doesn't let you message ${first}. Students usually can't message other students.` : can === true ? `You can message ${first} on Schoology.` : 'On Schoology.'}</p></div>`;
     } else {
       html += `<div class="ct-sec"><h3>Classes together</h3><div class="ct-grp">${p.cls.map(id => { const k = C[id]; return li(tileOf(k), `<b>${esc(k.name)}</b><span>${esc([k.hasPeriod ? 'Period ' + k.period : '', k.teacher].filter(Boolean).join(' · '))}</span>`, `<svg class="i chev"><use href="#i-chev-r"/></svg>`, 'button', ` data-go="${FSX.hubUrl(k.id)}"`); }).join('')}</div><p class="ct-fine">Schoology doesn't share students' emails, so you can message classmates here but not email them.</p></div>`;
     }
+    html += `<div id="ctAbout">${aboutHTML(p)}</div>`;
+    FSX.who(p.id, true).then(() => { const el = $('ctAbout'); if (!el || CT.open !== p.id) return; el.innerHTML = aboutHTML(p); if ($('ctSchool')) $('ctSchool').innerHTML = schoolRow(p); });
     html += `<div class="ct-sec"><h3>Conversations${convs.length ? ` <small>${convs.length}</small>` : ''}</h3>${convs.length ? `<div class="ct-grp">${convs.map(x => li(`<span class="tile" aria-hidden="true">${ico('msg')}</span>`, `<b>${esc(x.subject)}</b><span>${x.from === 'me' ? 'You: ' : x.with.length > 1 ? esc(P(x.from).role === 'Teacher' ? P(x.from).name : P(x.from).name.split(' ')[0]) + ': ' : ''}${esc(x.t)}</span>`, `<time>${ago(x.when)}</time>`, 'button', ` data-toast="your conversation about ${esc(x.subject)} on the Messages page"`)).join('')}</div>` : `<p class="ct-fine">No messages with ${esc(T ? p.name : callName(p.name))} yet.</p>`}</div>`;
     html += `<div class="ct-sec"><h3>Notes <small id="ctSaved"></small></h3><textarea class="ct-note" id="ctNote" placeholder="Anything to remember, like when ${T ? 'they have office hours' : 'you have a project together'}. Only you can see this." aria-label="Notes about ${esc(p.name)}">${esc(CT.notes[p.id] || '')}</textarea></div>`;
     if (p.kind) html += `<div class="ct-sec"><div class="ct-grp"><button class="ct-li ct-rm" data-ctremove="${p.id}"><span class="tx"><b>Remove from contacts</b></span></button></div></div>`;
@@ -4199,7 +4207,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return [...DIR, ...ALL].map(p => [score(p), p]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).map(x => (x[1]._s = x[0], x[1]));
   }
   const have = id => !!PEOPLE[id] || CT.added.includes(id);
-  const acSub = p => p.kind ? `${p.title} · ${p.school}` : p.role === 'Teacher' ? ((p.cls || []).length > 1 ? `Teacher · ${p.cls.length} Courses` : `${C[p.c].name} teacher`) : `Classmate · ${p.cls.map(id => C[id].name).join(', ')}`;
+  const acSub = p => p.kind ? [p.title, p.school].filter(Boolean).join(' · ') : p.role === 'Teacher' ? ((p.cls || []).length > 1 ? `Teacher · ${p.cls.length} Courses` : `${C[p.c].name} teacher`) : `Classmate · ${p.cls.map(id => C[id].name).join(', ')}`;
   function acChips() {
     const box = $('acField');
     box.querySelectorAll('.ms-chip').forEach(c => c.remove());

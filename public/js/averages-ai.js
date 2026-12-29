@@ -731,7 +731,7 @@
         M = extra.CONVERSATIONS.filter(function (x) { return x && x.id; }).map(function (x) {
           var ids = (x.participants || []).map(String).filter(function (id) { return id && id !== me; }); if (!ids.length && x.personId) ids = [String(x.personId)];
           var names = ids.map(function (id) { return (PPL[id] || {}).name || ''; }).filter(Boolean);
-          return { id: String(x.id), from: names.join(', ') || 'Someone in Schoology', subject: x.subject || '', preview: x.preview || '', unread: !!x.unread, time: x.at ? dShort(x.at) : '', at: x.at || 0 };
+          return { id: String(x.id), from: names.join(', ') || 'Unknown', subject: x.subject || '', preview: x.preview || '', unread: !!x.unread, time: x.at ? dShort(x.at) : '', at: x.at || 0 };
         });
       } else M = D.messages || [];
       // class: from that class's teacher. from: teachers or classmates (a teacher is anyone teaching one of the classes)

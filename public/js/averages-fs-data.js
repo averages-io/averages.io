@@ -1410,6 +1410,8 @@
   }
   // When each piece of graded work was turned in, and whether Schoology called it late: { 'course:assignment': { at, late } },
   // or { none: true } when nothing was turned in. It can't change once it's graded, so it's kept for this tab; asked 20 at a time.
+  var WHO_KEY = 'averages_who', whoMem = null, whoWait = {};
+  function whoLoad() { if (!whoMem) { try { whoMem = JSON.parse(sget(WHO_KEY) || 'null') || {}; } catch (e) { whoMem = {}; } } }
   var TI_KEY = 'averages_turnin_times', tiMem = null;
   function tiLoad() { if (!tiMem) { try { tiMem = JSON.parse(sget(TI_KEY) || 'null') || {}; } catch (e) { tiMem = {}; } } return tiMem; }
   function turninTimes(keys) {
@@ -1897,6 +1899,29 @@
       return p ? FSX.facultyPhoto(p.photo) : '';
     },
     /** A small picture of a person for lists: square for teachers, round for students. */
+    /**
+     * Someone's Schoology profile (GET /messages/who): { position, role }, and with `about` everything else they wrote
+     * there. Asked for when their conversation or card opens, kept for this tab. {} when Schoology won't say.
+     */
+    whoKept: function (id) { whoLoad(); return whoMem[id] || null; },
+    who: function (id, about) {
+      whoLoad(); id = String(id); var had = whoMem[id], key = id + (about ? '+' : '');
+      if (!/^\d{1,20}$/.test(id)) return Promise.resolve({});
+      if (had && (!about || had.all)) return Promise.resolve(had);
+      if (!whoWait[key]) whoWait[key] = getJSON('/messages/who?ids=' + id + (about ? '&about=1' : '')).then(function (j) {
+        whoMem[id] = Object.assign({}, whoMem[id], (j && j.who && j.who[id]) || {}, about ? { all: true } : {});
+        sset(WHO_KEY, JSON.stringify(whoMem)); return whoMem[id];
+      }, function () { return whoMem[id] || {}; });
+      return whoWait[key];
+    },
+    /** Their profile as rows for a card: [{ k (the key), label, text, href }], what's filled in only. */
+    aboutRows: function (w) {
+      return [['position', 'Position'], ['role', 'Role'], ['department', 'Department'], ['subjects', 'Subjects taught'], ['grades', 'Levels taught'], ['bio', 'Bio'], ['interests', 'Interests'], ['activities', 'Activities'],
+        ['phone', 'Phone'], ['website', 'Website'], ['school', 'School']].filter(function (x) { return w && w[x[0]] && !(x[0] === 'role' && w.position); }).map(function (x) {
+        var t = String(w[x[0]]), href = x[0] === 'website' && /^https?:\/\//i.test(t) ? t : x[0] === 'phone' && t.replace(/\D/g, '').length >= 7 ? 'tel:' + t.replace(/[^\d+]/g, '') : '';
+        return { k: x[0], label: x[1], text: x[0] === 'website' ? t.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') : t, href: href };
+      });
+    },
     personAv: function (p) {
       var A = window.AveragesAvatar, st = p.photo ? 'background-image:url(&quot;' + String(p.photo).replace(/["<>&]/g, '') + '&quot;);background-size:cover;background-position:center' : A ? 'background:' + A.background(p.name) : '';
       var ini = p.photo ? '' : (A ? A.initials(p.name) : String(p.name || '?').charAt(0)) || '?';
