@@ -4525,10 +4525,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const LINKS = {};   // link cards name the page from its address
   // a file: a picture, or a PDF's own pages fanning out when you point at it (the page fan from the course hub). Anything
   // else can't be shown here, so its card is only its icon, name and size: no drawn pages, and no page count
+  // (the icon is 40: at 34 or more, pointing at the card lifts its drawing and shows its letters)
   const IMG_RE = /\.(png|jpe?g|gif|webp|heic|svg)$/i, WIDE_RE = /\.(pptx?|key|xlsx?|csv|numbers)$/i;
   function fileCard(a, mid) {
     const img = IMG_RE.test(a.name), pdf = FSX.prev.kind(a.name) === 'pdf', c = window.AveragesFileIcons ? AveragesFileIcons.color(a.name) : '#3b6fd1';
-    const foot = kind => `<span class="ft">${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 28 }) : ico('doc')}<span class="tx"><b>${markQ(a.name)}</b><small>${esc([a.size, kind].filter(Boolean).join(' · '))}</small></span></span>`;
+    const foot = kind => `<span class="ft">${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 40 }) : ico('doc')}<span class="tx"><b>${markQ(a.name)}</b><small>${esc([a.size, kind].filter(Boolean).join(' · '))}</small></span></span>`;
     if (a.noPic || !(img || pdf)) { const ext = (/\.([a-z0-9]{1,5})$/i.exec(a.name) || [])[1], kind = ext ? ext.toUpperCase() : ''; return `<button class="ms-fc nopv avfi-host" style="--c:${c}" data-msfile="${mid || ''}" aria-haspopup="dialog" aria-label="Open ${esc([a.name, kind, a.size].filter(Boolean).join(', '))}">${foot(kind)}</button>`; }
     const shape = img ? 'square' : 'portrait', total = img ? 1 : a.pages || 1, shown = Math.min(total, 5);
     let pages = '';
@@ -4744,11 +4745,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const left = mine ? '' : '<span class="gap" aria-hidden="true"></span>';
       const who = !mine && first && isGroup ? `<span class="ms-who">${esc(p.name)}</span>` : '';
       // a link always gets its own preview card under the words, whoever sent it
-      const urls = (m.t.match(URL_RE) || []).map(cleanUrl), words = urls.reduce((x, u) => x.split(u).join(' '), m.t).replace(/\s+/g, ' ').trim();
+      const urls = (m.t.match(URL_RE) || []).map(cleanUrl), words = urls.reduce((x, u) => x.split(u).join(' '), m.t).replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();   // their line breaks stay
       const bub = words ? `<div class="ms-bub">${rich(words)}</div>` : '';
       const links = urls.map(linkCard).join('');
       const att = m.att ? fileCard(m.att, m.id) : '';
-      const blank = !words && !urls.length && !att;   // Schoology took everything out of it (it can't keep emoji)
+      const inT = TH.find(t => t.id === String(m.id).replace(/\.\d+$/, '')), blank = !words && !urls.length && !att && !(inT && !inT.loaded);   // Schoology took everything out of it (it can't keep emoji). Not while it's still being read
       const meta = lastOf ? `<span class="ms-meta${m.state === 'sending' ? ' sending' : ''}">${m.state === 'sending' ? 'Sending…' : (mine && m.state === 'sent' ? 'Sent · ' : '') + fmtTime(m.when)}</span>` : '';
       html += `<div class="ms-msg${mine ? ' me' : ''}${first ? ' first' : ''}${m.fresh && !calm() ? ' fresh' : ''}" data-mi="${i}" data-mid="${m.id}">${left}<div class="ms-col">${who}${(() => { const parts = [blank ? '<div class="ms-bub ms-blank">Blank message</div>' : bub, ...urls.map(linkCard), att].filter(Boolean); if (parts.length && !blank && canReact(m)) parts[0] = `<div class="ms-rxw">${parts[0]}${rxBadge(m)}<button class="ms-tb" data-mstb="${m.id}" aria-label="React to this message" title="React">${ico('dots')}</button></div>`; if (mine || !lastOf || !parts.length) return parts.join(''); const lp = parts.pop(); return parts.join('') + `<div class="ms-aw">${av(p)}${lp}</div>`; })()}${meta}</div></div>`;
       m.fresh = false; prev = m;

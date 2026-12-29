@@ -659,10 +659,11 @@
     if (it.k === 'msg') FSX.go('messages', { thread: it.thread }); else if (it.k === 'new') FSX.newGo(it); else if (it.k === 'graded') FSX.hub(it.c, 'grades', { a: it.aid }); else FSX.hub(it.c, 'updates', { update: it.raw });
   }
   // A clicked browser notification: the new message, or the one new grade, assignment or update, opens. More than one,
-  // and the bell opens with the list. Schoology's answer can be up to 30 seconds old (the API shares reads), so when
-  // it isn't in yet, it's asked for again a few times, until the student does something else.
+  // and the bell opens with the list. When Schoology doesn't have it yet, it's asked
+  // for again a few times, until the student does something else.
   function alertOpen() {
-    if (!FSX.alert || FSX.alert === 'due') return;
+    if (!FSX.alert) return;
+    if (FSX.alert === 'due') { FSX.alert = ''; return; }
     var timers = [], stop = function () { FSX.alert = ''; timers.forEach(clearTimeout); ['pointerdown', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, stop, true); }); window.removeEventListener('fs:notis', look); };
     var look = function () {
       if (!FSX.alert) { stop(); return true; }
@@ -677,7 +678,7 @@
     if (!late && look()) return;
     ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, stop, true); });
     if (!late) window.addEventListener('fs:notis', look);
-    timers = [3, 11, 21, 32].map(function (s) { return setTimeout(notisCheck, s * 1000); }).concat(setTimeout(stop, 45000));
+    timers = [2, 6, 12, 22, 34].map(function (s) { return setTimeout(notisCheck, s * 1000); }).concat(setTimeout(stop, 45000));
   }
   window.addEventListener('fs:ready', function () { setTimeout(alertOpen, 900); });
   function notePop(items) {
@@ -1031,7 +1032,7 @@
   var FP = {};
   function getFresh(key, path) {
     var q = FP[key] ? (path.indexOf('?') < 0 ? '?' : '&') + 'since=' + FP[key] : '';
-    return fetch(API + path + q, { credentials: 'include', cache: 'no-store' }).then(function (r) {
+    return fetch(API + newest(path + q), { credentials: 'include', cache: 'no-store' }).then(function (r) {
       if (r.status === 401) { sdel('averages_session_state'); throw { signedOut: true }; }
       if (!r.ok) throw { status: r.status };
       var fp = r.headers.get('X-Averages-Fp');
@@ -1041,8 +1042,10 @@
       });
     });
   }
+  // Opened from a notification: past the API's own copies too (it shares its reads for 30 seconds), until what's new is in
+  function newest(path) { return (window.FSX && window.FSX.alert !== undefined ? window.FSX.alert : ALERT) ? path + (path.indexOf('?') < 0 ? '?' : '&') + 'fresh=1' : path; }
   function getJSON(path) {
-    return fetch(API + path, { credentials: 'include', cache: 'no-store' }).then(function (r) {
+    return fetch(API + newest(path), { credentials: 'include', cache: 'no-store' }).then(function (r) {
       if (r.status === 401) { sdel('averages_session_state'); throw { signedOut: true }; }
       if (!r.ok) throw { status: r.status };
       return r.json();
