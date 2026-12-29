@@ -1127,6 +1127,7 @@
     .fs #fsApps .ob-row > :is(.btn, .ob-st), .fs #fsExtras .ob-row > .btn { margin-left: 44px; }
     .fs .ob-form { grid-template-columns: minmax(0, 1fr); }
     .fs .ob-me { flex-wrap: wrap; }
+    .fs .ob-me .tx { flex-basis: 140px; } /* the buttons go under it when a longer language doesn't fit */
     .fs .ob-nav .hint:not(.bad) { display: none; }
     .fs .ob-nav .pp-btn { flex: 1; min-width: 0; }
   }
@@ -1134,7 +1135,7 @@
 </style>
 </head>
 <body>
-  <div class="page">
+  <div class="page" data-no-t>
     <header class="top">
       <h1 class="title">Onboarding</h1>
       <div class="subtitle">Customize your Averages experience</div>
@@ -1994,6 +1995,7 @@
           flash.hidden = true;
           canva.going = true;
           render();
+          window.__averagesLeaving = true;
           window.location.assign(apiBase() + '/canva/connect?return_to=' + encodeURIComponent(location.pathname));
           return;
         }
@@ -2499,16 +2501,18 @@
       const FS_SKINS = [['is', 'IS', 'Industry Standard']];
       let fsSkin = 'is';
       // Language: the same choice as Settings > Language, kept with the other settings so it syncs
-      // (averages_settings_options.language). The app's pages read it through /js/averages-i18n.js.
+      // (averages_settings_options.language). This page and the app's read it through /js/averages-i18n.js, which also
+      // switches this page to it on the spot.
       const OB_LANGS = [['auto', 'Same as this device'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['pt', 'Português'], ['de', 'Deutsch'], ['zh', '中文']];
       function obLang() { try { const o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; return typeof o.language === 'string' ? o.language : (localStorage.getItem('averages_lang') || 'auto'); } catch (e) { return 'auto'; } }
       function obDeviceLang() { const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']; for (const l of list) { const b = String(l || '').toLowerCase().split('-')[0]; if (OB_LANGS.some(x => x[0] === b && b !== 'auto')) return b; } return 'en'; }
       function obSetLang(v) {
         try { const o = JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}; o.language = v; localStorage.setItem('averages_settings_options', JSON.stringify(o)); localStorage.setItem('averages_lang', v); } catch (e) {}
+        if (window.AvI18n && window.AvI18n.live) window.AvI18n.live(v);
       }
       function lookDraw() {
         const cur = obLang(), devName = (OB_LANGS.find(x => x[0] === obDeviceLang()) || OB_LANGS[1])[1];
-        $('fsLangs').innerHTML = OB_LANGS.map(([v, t]) => `<button class="ob-mode" type="button" data-fs-lang="${v}" aria-pressed="${cur === v}"${v === 'auto' ? ` title="${devName}"` : ''}>${v === 'auto' ? `${t} (${devName})` : t}</button>`).join('');
+        $('fsLangs').innerHTML = OB_LANGS.map(([v, t]) => `<button class="ob-mode" type="button" data-fs-lang="${v}" aria-pressed="${cur === v}"${v === 'auto' ? '' : ` lang="${v}" data-no-t`}>${v === 'auto' ? `${t} (${devName})` : t}</button>`).join('');
         $('fsSkins').innerHTML = FS_SKINS.map(([v, t, full]) =>
           `<button class="ob-thm ob-skin" type="button" data-fs-skin="${v}" aria-pressed="${fsSkin === v}"><span class="ob-pv ob-is" aria-hidden="true"><i class="isp-lg"></i><i class="isp-nm"></i><i class="isp-av"></i><i class="isp-rl"></i><i class="isp-sh"></i><i class="isp-h"></i><i class="isp-c1"></i><i class="isp-c2"></i><i class="isp-l1"></i><i class="isp-l2"></i><i class="isp-l3"></i></span><span class="lb">${t}<small>${full}</small></span></button>`).join('');
         const th = currentTheme();
@@ -2544,7 +2548,7 @@
           if (/^Connected/.test(stText)) {
             const who = stText.replace(/^Connected( as )?/, '');
             action = `<span class="ob-st on">${ico('ok')}Connected</span>`;
-            if (who) note = `<small class="who" title="${esc(who)}">As ${esc(who)}</small>`;
+            if (who) note = `<small class="who" data-no-t>${esc(who)}</small>`;
           } else if (/Incognito/.test(stText)) { action = '<span class="ob-st">Off in Incognito</span>'; off = true; }
           else if (soon) { action = '<span class="ob-st">Coming soon</span>'; off = true; }
           else {
@@ -2758,6 +2762,14 @@
       mo.observe(document.getElementById('modeOptions'), { subtree: true, attributes: true, childList: true, characterData: true });
       const integ = document.getElementById('integrationsCategory');
       if (integ) mo.observe(integ, { subtree: true, attributes: true, childList: true, characterData: true });
+      // Closing or leaving before it's finished: the browser asks first, in its own words (a page can't pick them), and only
+      // once something here was clicked or typed. Not when setup itself moves on: Home, checkout, or connecting an app.
+      let touched = false; ['pointerdown', 'keydown'].forEach(t => view.addEventListener(t, () => { touched = true; }, { capture: true, passive: true }));
+      window.addEventListener('beforeunload', e => {
+        if (!touched || !on || finishing || step === 'done' || window.__averagesLeaving) return;
+        e.preventDefault(); e.returnValue = '';
+      });
+      window.addEventListener('pageshow', e => { if (e.persisted) window.__averagesLeaving = false; });
       // Left for Google or Microsoft sign-in and came back: same view, same step.
       window.addEventListener('pagehide', () => {
         if (finishing) return;

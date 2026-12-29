@@ -299,6 +299,7 @@
     // Disconnected by Google / Microsoft: their account chooser starts on the same account.
     const acct = accounts()[app] || lost(app);
     const hint = acct && (acct.email || acct.username) ? `&login_hint=${encodeURIComponent(acct.email || acct.username)}` : '';
+    window.__averagesLeaving = true;   // on purpose: setup doesn't ask "Leave site?"
     window.location.assign(`${API}/cloud/${app}/connect?return_to=${encodeURIComponent(returnPath())}${need === 'write' ? '&write=1' : need === 'read' ? '&read=1' : ''}${hint}`);
     // The page is leaving: nothing to show (callers stay quiet on popup_closed).
     return Promise.reject(fail('popup_closed'));

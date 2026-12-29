@@ -44,6 +44,7 @@
 
   // ---------- 1. the app's own words ----------
   var DICT = null, done = new WeakMap();   // text node -> the text we put there (so our own change isn't redone)
+  var was = new WeakMap();   // text node -> its English, for a switch in place (live, below)
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-tip'];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, svg: 1 };
   var collect = ls.get('averages_i18n_collect') === '1', missing = collect ? new Map() : null;
@@ -103,7 +104,7 @@
       parts = parts.map(function (p) { var r = (TR_ON ? item(p, null) : null); if (r == null) r = look(p); if (r != null) { hit = true; return r; } return p; });
       if (hit) t = parts.join(' · ');
     }
-    if (t != null && t !== v) { done.set(n, t); n.nodeValue = t; }
+    if (t != null && t !== v) { was.set(n, v); done.set(n, t); n.nodeValue = t; }
   }
   function doAttrs(el) {
     if (!el.getAttribute || optedOut(el)) return;
@@ -111,7 +112,7 @@
       var a = ATTRS[i], v = el.getAttribute(a);
       if (!v || el['__t_' + a] === v) continue;
       var t = look(v);
-      if (t != null && t !== v) { el['__t_' + a] = t; el.setAttribute(a, t); }
+      if (t != null && t !== v) { el['__o_' + a] = v; el['__t_' + a] = t; el.setAttribute(a, t); }
     }
   }
   function walk(root) {
@@ -132,6 +133,14 @@
       else if (m.type === 'attributes' && DICT) doAttrs(m.target);
     }
   });
+  /** Puts the page's English back (only where the text is still the one we put there). */
+  function undo() {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (var n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.nodeType === 3) { if (was.has(n) && done.get(n) === n.nodeValue) { n.nodeValue = was.get(n); done.delete(n); } continue; }
+      for (var i = 0; i < ATTRS.length; i++) { var a = ATTRS[i]; if (n['__o_' + a] != null && n.getAttribute(a) === n['__t_' + a]) { n.setAttribute(a, n['__o_' + a]); n['__t_' + a] = null; } }
+    }
+  }
   function start() {
     if (lang === 'en' && !TR_ON) return;   // English is the app's own words: nothing to do
     if (document.body.__avObs) return;
@@ -148,11 +157,12 @@
   function addCss() { if (document.getElementById('avTrCss')) return; var st = document.createElement('style'); st.id = 'avTrCss'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
   function whenBody(f) { if (document.body) f(); else document.addEventListener('DOMContentLoaded', f); }
 
+  var READY = Promise.resolve();   // once this page's words are here (or can't be)
   if (lang !== 'en') {
     var key = 'averages_i18n_' + lang, ver = (window.AVG_I18NV && window.AVG_I18NV[lang]) || '';
     try { var kept = JSON.parse(ls.get(key) || 'null'); if (kept && kept.t) DICT = kept.t; } catch (e) { /* none kept */ }
     if (!DICT || !kept || kept.v !== ver || !ver) {
-      fetch('/i18n/' + lang + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' })
+      var asked = fetch('/i18n/' + lang + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j || !j.t) return;
@@ -160,6 +170,7 @@
           whenBody(function () { walk(document.body); });
         })
         .catch(function () { /* stays English */ });
+      if (!DICT) READY = asked;
     }
   }
 
@@ -412,6 +423,25 @@
       ls.set('averages_lang', code);
       try { var o = JSON.parse(ls.get('averages_settings_options') || '{}') || {}; o.language = code; ls.set('averages_settings_options', JSON.stringify(o)); } catch (e) { /* storage off */ }
       if (window.FSX && typeof window.FSX.syncPush === 'function') window.FSX.syncPush();   // to your other devices
+    },
+    /** Resolves when the page's words are in (or right away in English). */
+    ready: READY,
+    /** Switches the page to another language where it is, no reload (setup, which has nothing dated on it). */
+    live: function (code) {
+      var api = this; api.set(code);
+      var pick = LANGS[code] ? code : 'auto', next = pick === 'auto' ? deviceLang : pick, turn = api._turn = (api._turn || 0) + 1;
+      var ver = (window.AVG_I18NV && window.AVG_I18NV[next]) || '', kept = null;
+      try { kept = JSON.parse(ls.get('averages_i18n_' + next) || 'null'); } catch (e) { /* none kept */ }
+      var get = next === 'en' ? Promise.resolve(null) : kept && kept.t && ver && kept.v === ver ? Promise.resolve(kept.t)
+        : fetch('/i18n/' + next + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) { if (!j || !j.t) return null; ls.set('averages_i18n_' + next, JSON.stringify({ v: ver, t: j.t })); return j.t; }).catch(function () { return null; });
+      return get.then(function (t) {
+        if (turn !== api._turn) return;   // another language was picked meanwhile
+        undo(); DICT = t; lang = next; choice = pick; NAMES = null;
+        api.lang = lang; api.choice = choice; api.locale = LOCALE[lang];
+        document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+        if (document.body.__avObs) walk(document.body); else start();
+      });
     },
     switchTo: function (code) {
       var api = this, next = code === 'auto' ? deviceLang : code;

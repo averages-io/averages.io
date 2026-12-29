@@ -195,6 +195,7 @@
   var savedMeta = document.querySelector('meta[name="averages-saved"]');
   if (savedMeta && !installed()) {
     try { window.stop(); } catch (e) {}
+    window.__averagesLeaving = true;
     location.replace('/offline?back=' + encodeURIComponent(location.pathname + location.search));
     return;
   }
@@ -379,6 +380,7 @@
     }).catch(function () { /* offline: next time */ });
   }
   function updGo() {
+    window.__averagesLeaving = true;   // on purpose: setup doesn't ask "Leave site?"
     if (!UPD.restart) { location.reload(); return; }
     try { window.close(); } catch (e) { /* not this window's to close */ }
     // still here: the student closes it
@@ -575,6 +577,7 @@
     var a = document.activeElement;
     // never in the middle of typing: once the field is left
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { a.addEventListener('blur', function () { setTimeout(reloadWhenFree, 300); }, { once: true }); return; }
+    window.__averagesLeaving = true;
     location.reload();
   }
   function backOnline() {
