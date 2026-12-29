@@ -3165,6 +3165,7 @@
   .cim-d { width: 52px; flex: none; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 10px; background: var(--panel); }
   .cim-d small { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
   .cim-d b { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .cim-row.cim-sgy { margin-top: 12px; background: var(--panel); }
   .cim-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .cim-row .tx b { font-size: 14px; font-weight: 800; }
   .cim-row .tx small { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -4178,8 +4179,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   FSD.ASG.filter(a => a.dueAt && C[a.c]).forEach(a => E('a' + a.id, a.c, a.t, a.kind === 'test' ? 'test' : 'assignment', key(new Date(a.dueAt)), a.time, 'schoology',
     { aid: a.id, pts: a.pts, st: a.st, desc: '', got: a.got, turned: a.turned, paper: !FSD.canTurnIn(a), disc: a.disc, outside: a.outside }));
   const EVS = (FSD.raw.events && Array.isArray(FSD.raw.events.EVENTS)) ? FSD.raw.events.EVENTS : [];
+  // dates you added from your school's calendar: on every device with Sync Across Devices, and in the calendar link. Kept under one name (sign-out, or another student
+  // signing in, clears this browser); the old per-account name moves over once. They're on your Schoology calendar too (sid),
+  // but ours is the copy that shows: Schoology has no days off, only events.
+  const IMP_KEY = 'averages_calendar_dates';
+  { const OLD = 'fscal_imported_' + FSD.me.uid, old = store.get(OLD); if (Array.isArray(old) && !Array.isArray(store.get(IMP_KEY))) store.set(IMP_KEY, old); try { localStorage.removeItem(OLD); } catch (e) { /* fine */ } }
+  const datesChanged = () => { if (window.FSX && FSX.syncPush) FSX.syncPush(); };
+  const IMPORTED = store.get(IMP_KEY) || [];
+  const impHas = x => x.mine && IMPORTED.some(d => d && ((d.sid && 's-' + d.sid === x.id) || (d.t === x.title && d.date === x.date)));
   EVS.forEach(x => {
-    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return;
+    if (!x || impHas(x) || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))) return;
     const school = !C[x.source], time = x.allDay ? '' : FSX.clk(String(x.time || ''));
     if (x.assignmentId && C[x.source]) {
       if (EV.some(e => e.aid === String(x.assignmentId))) return;   // already here from your assignments
@@ -4189,15 +4198,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         { aid: String(x.assignmentId), pts: x.points || (g && g.points) || null, st: graded ? 'graded' : g && g.missing ? 'missing' : future ? 'due' : 'done', got: graded ? g.score : undefined, desc: x.desc || '', paper: x.type !== 'assignment', disc: x.type === 'discussion' });
       return;
     }
-    if (school) { E('s' + x.id, 'school', x.title || 'School event', OFF_RE.test((x.title || '') + ' ' + (x.desc || '')) ? 'off' : 'event', x.date, time, 'school', { desc: x.desc || '' }); return; }
+    if (school) { E('s' + x.id, 'school', x.title || 'School event', OFF_RE.test((x.title || '') + ' ' + (x.desc || '')) ? 'off' : 'event', x.date, time, 'school', { desc: x.desc || '', mine: !!x.mine }); return; }
     E('t' + x.id, x.source, x.title || 'Class event', 'event', x.date, time, 'teacher', { desc: x.desc || '' });
   });
-  // dates you added from your school's calendar: on every device with Sync Across Devices, and in the calendar link. Kept under one name (sign-out, or another student
-  // signing in, clears this browser); the old per-account name moves over once.
-  const IMP_KEY = 'averages_calendar_dates';
-  { const OLD = 'fscal_imported_' + FSD.me.uid, old = store.get(OLD); if (Array.isArray(old) && !Array.isArray(store.get(IMP_KEY))) store.set(IMP_KEY, old); try { localStorage.removeItem(OLD); } catch (e) { /* fine */ } }
-  const datesChanged = () => { if (window.FSX && FSX.syncPush) FSX.syncPush(); };
-  const IMPORTED = store.get(IMP_KEY) || [];
   IMPORTED.forEach(x => { if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)) E(x.id, 'school', x.t, x.kind === 'off' ? 'off' : 'event', x.date, '', 'upload', { desc: x.desc || (x.kind === 'off' ? 'No school.' : ''), file: x.file || '' }); });
 
   const cls = e => e.c === 'school' ? SCHOOL : C[e.c];
@@ -4209,8 +4212,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const isTodo = e => isDue(e) && (e.st === 'due' || e.st === 'missing');
   const isDone = e => isDue(e) && (e.st === 'turned' || e.st === 'graded' || e.st === 'done');
   const offOn = k => EV.some(e => e.kind === 'off' && e.date === k);
-  const byWho = e => e.by === 'school' ? SCHOOL.name : e.by === 'upload' ? 'Calendar Import' : e.by === 'teacher' ? (C[e.c] && C[e.c].teacher) || 'Your teacher' : 'Schoology';
-  const KINDN = { assignment: 'Assignment', test: 'Test', event: 'Event', off: 'No school' };
+  const byWho = e => e.mine ? 'You' : e.by === 'school' ? SCHOOL.name : e.by === 'upload' ? 'Calendar Import' : e.by === 'teacher' ? (C[e.c] && C[e.c].teacher) || 'Your teacher' : 'Schoology';
+  const KINDN = { assignment: 'Assignment', test: 'Test', event: 'Event', off: 'Break' };
 
   // ---------- what's shown ----------
   const CAL = { view: ['month', 'week', 'year'].includes(store.get('fscal_view')) ? store.get('fscal_view') : 'month', at: TODAY_D, c: '', type: 'all', q: '', sel: null };
@@ -4224,7 +4227,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // what's due shows its time; an event shows its time only in a day's full list (from "N more" or a tap)
   const STAR = '<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true"><path transform="translate(0 .65)" d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z"/></svg>';
-  // No school: a bell (the school bell) with a line through it
+  // yours: an event on your own Schoology calendar
+  const PERSON = '<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.6" r="4.1"/><path d="M12 13.4c4.5 0 7.6 2.6 7.6 5.6 0 1-.8 1.7-1.8 1.7H6.2c-1 0-1.8-.7-1.8-1.7 0-3 3.1-5.6 7.6-5.6z"/></svg>';
   // no school: a filled airplane, flying up and to the right (a day off, like a trip). Solid, not outlined, so it reads at
   // small sizes; it fits the same 24 grid as the other icons and stays inside a 20px circle so it sits centered.
   const PLANE = '<path fill="currentColor" stroke="none" transform="translate(1.35 -1.25) rotate(45 12 12)" d="M12 2.2c1 0 1.55.95 1.55 2.05V9.3l7.95 4.15v2.15l-7.95-2.45v5.15l2.6 1.95v1.65L12 20.85l-4.15 1.05v-1.65l2.6-1.95v-5.15L2.5 15.6v-2.15l7.95-4.15V4.25c0-1.1.55-2.05 1.55-2.05Z"/>';
@@ -4232,7 +4236,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const SUN_FILL = SUN;
   // due soon: an alarm clock, outlined like the rest (1.75 stroke, butt ends, sharp corners)
   const ALARM = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.25"/><path d="M12 9v4H9M3.75 7.75a4.5 4.5 0 0 1 4-4M16.25 3.75a4.5 4.5 0 0 1 4 4M6.9 18.1 5.25 19.75M17.1 18.1l1.65 1.65"/></svg>`;
-  const pillIco = e => e.kind === 'off' ? SUN_FILL : e.c === 'school' ? STAR : ico('cal');
+  const pillIco = e => e.kind === 'off' ? SUN_FILL : e.mine ? PERSON : e.c === 'school' ? STAR : ico('cal');
   function chip(e, extra = '', always = false) {
     const c = cls(e), miss = e.st === 'missing', done = isDone(e);
     const label = `${e.t}, ${c.name}, ${e.time || 'all day'}${miss ? ', missing' : done ? (e.st === 'graded' ? ', graded' : ', turned in') : ''}`;
@@ -4242,7 +4246,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   function evMark(e, size) {
     if (e.c !== 'school') return badge(C[e.c]);
-    return `<span class="ev-mk school" aria-hidden="true">${(e.kind === 'off' ? SUN : ico('cal'))}</span>`;
+    return `<span class="ev-mk school" aria-hidden="true">${(e.kind === 'off' ? SUN : e.mine ? PERSON : ico('cal'))}</span>`;
   }
 
   // month: six rows at most; each day shows three things, the rest are a tap away
@@ -4274,7 +4278,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     return `<div class="cw">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addD(s, i), k = key(d), evs = onDay(k, list), off = EV.find(e => e.kind === 'off' && e.date === k);
       return `<div class="cw-col${d.getDay() % 6 === 0 ? ' we' : ''}${off ? ' off' : ''}${k === TODAY_K ? ' today' : ''}" data-day="${k}"><div class="cw-h"><small>${WD[d.getDay()]}</small><b>${d.getDate()}</b></div>
         ${evs.map(e => { const c = cls(e), miss = e.st === 'missing', done = isDone(e);
-          if (!isDue(e)) return `<button class="cw-ev cpill" data-ev="${e.id}" title="${esc(e.t)}" aria-pressed="${CAL.sel === e.id}" style="--c:${c.color}"><span class="cw-top"><span class="ce-ic" aria-hidden="true">${pillIco(e)}</span>${e.kind === 'off' ? 'No school' : e.time ? esc(shortT(e.time)) : 'All day'}</span><span class="tx"><b>${esc(e.t)}</b>${e.c !== 'school' ? `<small>${esc(c.name)}</small>` : ''}</span></button>`;
+          if (!isDue(e)) return `<button class="cw-ev cpill" data-ev="${e.id}" title="${esc(e.t)}" aria-pressed="${CAL.sel === e.id}" style="--c:${c.color}"><span class="cw-top"><span class="ce-ic" aria-hidden="true">${pillIco(e)}</span>${e.kind === 'off' ? 'Break' : e.time ? esc(shortT(e.time)) : 'All day'}</span><span class="tx"><b>${esc(e.t)}</b>${e.c !== 'school' ? `<small>${esc(c.name)}</small>` : ''}</span></button>`;
           return `<button class="cw-ev cdue${miss ? ' miss' : ''}${done ? ' done' : ''}" data-ev="${e.id}" title="${esc(e.t)}" aria-pressed="${CAL.sel === e.id}" style="--c:${c.color}"><i aria-hidden="true"></i><span class="tx"><b>${esc(e.t)}</b><small>${miss ? 'Missing' : done ? (e.st === 'graded' ? 'Graded' : 'Turned in') : esc(shortT(e.time))} · ${esc(c.name)}</small></span></button>`; }).join('') || '<span class="cw-none">Nothing</span>'}</div>`; }).join('')}</div>`;
   }
   // year: the whole year, with a dot per class on each day that has something
@@ -4295,7 +4299,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function rowHTML(e, cl = 'cs-row') {
     const c = cls(e), miss = e.st === 'missing', done = isDone(e);
     const teach = e.c !== 'school' ? C[e.c].teacher : '', why = cl === 'cs-row' && CAL.q && teach.toLowerCase().includes(CAL.q) && !(e.t + c.name).toLowerCase().includes(CAL.q) ? teach : '';
-    const sub = [c.name, why, e.kind === 'off' ? 'No school' : e.disc ? 'Discussion' : KINDN[e.kind], e.place].filter(Boolean).join(' · ');
+    const sub = [e.c === 'school' ? '' : c.name, why, e.disc ? 'Discussion' : KINDN[e.kind], e.place].filter(Boolean).join(' · ');
     const when = miss ? 'Missing' : e.st === 'graded' ? 'Graded' : e.st === 'turned' ? 'Turned in' : shortT(e.time);
     return `<button class="${cl}" data-ev="${e.id}" aria-pressed="${CAL.sel === e.id}" style="--c:${c.color}">${evMark(e)}<span class="tx"><b>${cl === 'cs-row' ? markQ(e.t) : esc(e.t)}</b><small>${cl === 'cs-row' ? markQ(sub) : esc(sub)}</small></span><span class="when${miss ? ' bad' : ''}">${esc(when)}</span></button>`;
   }
@@ -4433,7 +4437,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const acts = isDue(e)
       ? (isTodo(e) && e.kind === 'assignment' && !e.paper ? `<button class="btn${miss || e.date === TODAY_K ? ' primary' : ''}" data-go="${FSX.hubUrl(e.c, 'materials/' + e.aid, { turnin: 1, a: e.aid })}">${ico('upload')}Turn in</button>` : '') + `<button class="btn" data-go="${FSX.hubUrl(e.c, 'materials/' + e.aid)}">${ico('doc')}Open ${e.disc ? 'discussion' : e.kind === 'test' ? 'test' : 'assignment'}</button>`
       : e.c !== 'school' ? `<button class="btn" data-go="${FSX.hubUrl(e.c)}">${ico('binder')}Open ${esc(c.name)}</button>` : e.by === 'upload' ? `<button class="btn" data-cimrm="${esc(e.id)}">${ico('x')}Remove this date</button>` : '';
-    return `<div class="cd" style="--c:${c.color}"><div class="cd-top">${evMark(e)}<span class="tx"><b class="cd-t" id="cdT">${esc(e.t)}</b><small>${esc(c.name)} · ${e.disc ? 'Discussion' : KINDN[e.kind]}</small></span><button class="ibtn" data-popx aria-label="Close" style="width:32px;height:32px">${ico('x')}</button></div>
+    return `<div class="cd" style="--c:${c.color}"><div class="cd-top">${evMark(e)}<span class="tx"><b class="cd-t" id="cdT">${esc(e.t)}</b><small>${e.c === 'school' ? '' : esc(c.name) + ' · '}${e.disc ? 'Discussion' : KINDN[e.kind]}</small></span><button class="ibtn" data-popx aria-label="Close" style="width:32px;height:32px">${ico('x')}</button></div>
       <div class="cd-facts">${fact(e.kind === 'off' ? 'Day' : isDue(e) ? 'Due' : 'When', `${longDate(e)}${e.time ? ', ' + esc(e.time) : ''}`, miss ? ' bad' : '')}${e.pts ? fact('Points', e.pts) : ''}${st}${e.place ? fact('Where', esc(e.place)) : ''}${fact('Added by', esc(byWho(e)))}</div>
       ${e.desc && !(e.kind === 'off' && e.desc === 'No school.') ? `<p class="cd-desc">${esc(e.desc)}</p>` : ''}${acts ? `<div class="cd-acts">${acts}</div>` : ''}</div>`;
   }
@@ -4442,14 +4446,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const ev = EV.find(x => x.id === rm.dataset.cimrm); if (!ev) return;
     const same = EV.filter(x => x.by === 'upload' && x.t === ev.t);
     same.forEach(x => EV.splice(EV.indexOf(x), 1));
-    store.set(IMP_KEY, (store.get(IMP_KEY) || []).filter(x => !same.some(y => y.id === x.id))); datesChanged();
+    const kept = store.get(IMP_KEY) || [], left = kept.filter(x => !same.some(y => y.id === x.id)), sids = [...new Set(kept.filter(x => x.sid && !left.some(y => y.sid === x.sid)).map(x => x.sid))];
+    store.set(IMP_KEY, left); datesChanged();
+    if (sids.length) FSX.api('/data/events/mine/remove', { method: 'POST', json: { ids: sids.slice(0, 30) } }).catch(() => {});   // off your Schoology calendar too
     popClose(); calBody('items'); calUp(); calOff(); calMeta(); calCls(); toast(`Removed ${ev.t}.`);
   });
   function calUp() {
     const list = EV.filter(e => ofCls(e) && e.kind !== 'off' && !isDone(e)).sort(sortE);
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => key(addD(TODAY_D, i)));
     $('calUp').innerHTML = days.map((k, i) => { const l = list.filter(e => e.date === k && e.st !== 'missing'), off = EV.find(e => e.kind === 'off' && e.date === k), d = dOf(k); if (!l.length && !off) return '';
-        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : FSX.countdown() ? `In ${i} days` : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}</small>${off ? `<p class="cu-none">${esc(off.t)}: no school</p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
+        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : FSX.countdown() ? `In ${i} days` : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}</small>${off ? `<p class="cu-none">${esc(off.t)} · <span>Break</span></p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
       || '<p class="cu-none">Nothing in the next week.</p>';
     if (typeof marquee === 'function') marquee(false);
   }
@@ -4678,7 +4684,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       let t = tidy(cut(line, ds));
       if (t.length < 3 || t.length > 110) return;
       const off = OFF_RE.test(t) && !/\bresumes?\b|\breopens?\b|minimum day|early (release|dismissal)|half[- ]day/i.test(t), big = BIG_RE.test(t); if (!off && !big) return;
-      // "NO SCHOOL - Labor Day" says the same as its "No school" tag: just "Labor Day" (when there's more to it)
+      // "NO SCHOOL - Labor Day" says the same as its "Break" tag: just "Labor Day" (when there's more to it)
       const bare = t.replace(/^(no school|schools? closed)\b\s*/i, '').replace(/\s*\b(no school|schools? closed)$/i, '').trim();
       if (off && bare.length >= 3) t = bare;
       ds.forEach(([a, b]) => {
@@ -4761,11 +4767,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     let mon = '';
     const rows = list.map(f => { const i = FOUND.indexOf(f), d = dOf(f.days[0]), got = had(f), on = !got && cim.sel.has(i), m = `${MON[d.getMonth()]} ${d.getFullYear()}`;
       const head = m !== mon ? `<div class="cim-mon">${mon = m}</div>` : '';
-      return head + `<button class="cim-row" role="checkbox" aria-checked="${on}" data-cimi="${i}"${got ? ' disabled' : ''}><span class="cim-ck" aria-hidden="true">${ico('ok')}</span><span class="cim-d" aria-hidden="true"><small>${MON3[d.getMonth()]}</small><b>${d.getDate()}</b></span><span class="tx"><b>${esc(f.t)}</b><small>${got ? 'Already on your calendar' : esc(spanOf(f) + (f.note ? ' · ' + f.note : ''))}</small></span><span class="cim-tag${f.kind === 'off' ? ' off' : ''}">${f.kind === 'off' ? SUN + 'No school' : 'Event'}</span></button>`; }).join('');
+      return head + `<button class="cim-row" role="checkbox" aria-checked="${on}" data-cimi="${i}"${got ? ' disabled' : ''}><span class="cim-ck" aria-hidden="true">${ico('ok')}</span><span class="cim-d" aria-hidden="true"><small>${MON3[d.getMonth()]}</small><b>${d.getDate()}</b></span><span class="tx"><b>${esc(f.t)}</b><small>${got ? 'Already on your calendar' : esc(spanOf(f) + (f.note ? ' · ' + f.note : ''))}</small></span><span class="cim-tag${f.kind === 'off' ? ' off' : ''}">${f.kind === 'off' ? SUN + 'Break' : 'Event'}</span></button>`; }).join('');
     p.innerHTML = cimTop() + `<div class="cim-body">${file}
       <div class="cim-sum"><b>${FOUND.length ? `Found ${FOUND.length} ${FOUND.length === 1 ? 'date' : 'dates'}` : 'No days off found'}</b><small>${FOUND.length ? `${fresh.length} new · ${list.length - fresh.length} already on your calendar` : 'We look for days off, breaks and big dates like the last day of school. Try another file.'}</small></div>
       <div class="cim-grade"><span>Show the dates for</span><div class="mp-types" id="cimGrade" role="group" aria-label="Show the dates for"><span class="mp-pill" aria-hidden="true"></span><button data-cimg="hs" aria-pressed="${cim.grade === 'hs'}">High school</button><button data-cimg="all" aria-pressed="${cim.grade === 'all'}">Every grade</button></div></div>
-      <div class="cim-list" role="group" aria-label="Dates found">${rows}</div>${skipped.length ? `<p class="cim-skip">Left out ${skipped.length} ${skipped.length === 1 ? 'date' : 'dates'} just for elementary schools.</p>` : ''}</div>
+      <div class="cim-list" role="group" aria-label="Dates found">${rows}</div>${skipped.length ? `<p class="cim-skip">Left out ${skipped.length} ${skipped.length === 1 ? 'date' : 'dates'} just for elementary schools.</p>` : ''}${n ? `<button class="cim-row cim-sgy" role="checkbox" aria-checked="${!!cim.sgy}" data-cimsgy><span class="cim-ck" aria-hidden="true">${ico('ok')}</span><span class="tx"><b>Add them to Schoology too</b><small>They go on your own calendar there, as events</small></span></button>` : ''}</div>
       <div class="cim-foot"><span class="note">${n ? `${n} school ${n === 1 ? 'day' : 'days'} picked` : 'Pick the dates to add'}</span><button class="btn" data-cimx>Cancel</button><button class="btn primary" data-cimadd${n ? '' : ' disabled'}>${ico('plus')}Add ${n ? `${cim.sel.size} ${cim.sel.size === 1 ? 'date' : 'dates'}` : 'dates'}</button></div>`;
     if (!keepPill) requestAnimationFrame(() => mpPill(p.querySelector('#cimGrade'), false));
   }
@@ -4800,24 +4806,44 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function cimOpen() {
     if (cim) return; popClose();
     document.body.insertAdjacentHTML('beforeend', `<div class="nt-scrim cim-scrim"><div class="nt-pop cim-pop" role="dialog" aria-modal="true" aria-labelledby="cimT"></div></div>`);
-    cim = { el: document.body.lastElementChild, step: 'pick', grade: 'hs', sel: new Set(), from: document.activeElement }; cimDraw();
+    cim = { el: document.body.lastElementChild, step: 'pick', grade: 'hs', sel: new Set(), sgy: true, from: document.activeElement }; cimDraw();
     cim.el.querySelector('[data-cimpick]').focus({ preventScroll: true });
     cim.el.addEventListener('click', e => {
       if (e.target === cim.el || e.target.closest('[data-cimx]')) { cimClose(); return; }
       if (e.target.closest('[data-cimpick]')) { cim.el.querySelector('#cimInput').click(); return; }
       if (e.target.closest('[data-cimagain]')) { clearTimeout(cim.t); cim.step = 'pick'; cimDraw(); cim.el.querySelector('[data-cimpick]').focus({ preventScroll: true }); return; }
       const g = e.target.closest('[data-cimg]'); if (g && g.dataset.cimg !== cim.grade) { const old = cimPillAt(); cim.grade = g.dataset.cimg; FOUND.forEach((f, i) => { if (f.g === 'elem') { if (cim.grade === 'all' && !had(f)) cim.sel.add(i); else cim.sel.delete(i); } }); const top = cim.el.querySelector('.cim-body').scrollTop; cimDraw(true); cim.el.querySelector('.cim-body').scrollTop = top; cimPillSlide(old); const nb = cim.el.querySelector(`[data-cimg="${cim.grade}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
+      if (e.target.closest('[data-cimsgy]')) { cim.sgy = !cim.sgy; const top = cim.el.querySelector('.cim-body').scrollTop; cimDraw(true); cim.el.querySelector('.cim-body').scrollTop = top; cim.el.querySelector('[data-cimsgy]').focus({ preventScroll: true }); return; }
       const r = e.target.closest('[data-cimi]'); if (r && !r.disabled) { const i = +r.dataset.cimi; cim.sel.has(i) ? cim.sel.delete(i) : cim.sel.add(i); const top = cim.el.querySelector('.cim-body').scrollTop; cimDraw(); cim.el.querySelector('.cim-body').scrollTop = top; cim.el.querySelector(`[data-cimi="${i}"]`).focus({ preventScroll: true }); return; }
       if (e.target.closest('[data-cimadd]')) {
         let n = 0, k = 0; const picked = [...cim.sel].map(i => FOUND[i]).filter(f => !had(f));
         const keep = store.get(IMP_KEY) || [];
         picked.forEach(f => f.days.forEach(d => { k++; const id = 'up' + Date.now().toString(36) + k; E(id, 'school', f.t, f.kind, d, '', 'upload', { desc: f.note || (f.kind === 'off' ? 'No school.' : ''), file: cim.name }); keep.push({ id, t: f.t, kind: f.kind, date: d, desc: f.note || '', file: cim.name }); })); n = picked.length;
         store.set(IMP_KEY, keep.slice(-600)); datesChanged();
+        if (cim.sgy) sgyAdd(picked);
         const name = cim.name; cimClose();
         calBody('items'); calUp(); calOff(); calMeta(); calCls();
         toast(`Added ${n} ${n === 1 ? 'date' : 'dates'} from ${name}. The file isn't kept.`);
       }
     });
+  }
+  // The same dates on the student's own Schoology calendar, a break as one event from its first day to its last. Each
+  // day here remembers its event there (sid), so removing it here removes it there, and it never shows twice.
+  function sgyAdd(picked) {
+    const gap = (a, b) => { const n = Math.round((dOf(b) - dOf(a)) / 864e5); if (n === 1) return false; for (let i = 1; i < n; i++) { const d = addD(dOf(a), i).getDay(); if (d && d !== 6) return true; } return false; };
+    const runs = []; picked.forEach(f => { let run = null; f.days.slice().sort().forEach(d => { if (!run || gap(run.days[run.days.length - 1], d)) runs.push(run = { t: f.t, desc: f.note || '', days: [] }); run.days.push(d); }); });
+    let put = 0, no = false;
+    const next = () => {
+      const part = runs.splice(0, 30); if (!part.length || no) return Promise.resolve();
+      return FSX.api('/data/events/mine', { method: 'POST', json: { events: part.map(r => ({ title: r.t, desc: r.desc, start: r.days[0], end: r.days[r.days.length - 1] })) } }).then(j => {
+        const list = store.get(IMP_KEY) || [];
+        part.forEach((r, i) => { const sid = (j.ids || [])[i]; if (!sid) return; put++; list.forEach(x => { if (x.t === r.t && r.days.includes(x.date)) x.sid = sid; }); });
+        store.set(IMP_KEY, list); datesChanged(); return next();
+      });
+    };
+    const more = runs.length;
+    next().then(() => { if (put < more) toast(put ? `Schoology took ${put} of ${more} of them. They're all on your calendar here.` : 'Your dates are here, but Schoology didn\'t take them.'); },
+      e => toast(e && e.body && e.body.error === 'not_allowed' ? 'Your dates are here. Your school doesn\'t let students add events in Schoology.' : 'Your dates are here, but Schoology didn\'t take them.'));
   }
   function cimClose() { if (!cim) return; const { el, from, t } = cim; clearTimeout(t); cim = null; el.remove(); if (from && from.focus) from.focus({ preventScroll: true }); }
   $('cimOpen').addEventListener('click', cimOpen);

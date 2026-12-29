@@ -52,6 +52,9 @@ The emoji icons in the app (for example on course pages, Materials, Messages
 in Ask A.I.'s answers and on class leaderboards) are Twemoji graphics, embedded as inline SVG in
 `pages-src/`, `fs-src/` and `public/js/` (`averages-ask.js`, `averages-note.js`,
 `averages-leaderboard-art.js`).
+In messages, and in the emoji picker, they are a font made from the same graphics (Twemoji 17.0.3):
+`public/vendor/twemoji-17/averages-twemoji.woff2`. The emoji names and search words beside it are from
+emojibase-data 18 (Copyright 2017-2019 Miles Johnson, MIT; `LICENSE-emojibase-data.txt` in that folder).
 
 Copyright 2019 Twitter, Inc and other contributors.
 Copyright 2024 Twemoji contributors (https://github.com/jdecked/twemoji).

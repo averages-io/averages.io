@@ -18,6 +18,17 @@
   function zone() { try { return (window.averagesTimeZone && window.averagesTimeZone()) || Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  // Opened from a browser notification (?alert=<type>, the API's src/notify.ts): this tab's copies are dropped, so the
+  // page asks for everything again, and what's new opens (alertOpen). Off the address, so a reload doesn't repeat it.
+  var ALERT = { grades: 'graded', assignments: 'new', messages: 'msg', announcements: 'ann', updates: 'any', due: 'due' }[Q.get('alert')] || '';
+  if (ALERT) {
+    dropCopies(); Q.delete('alert');
+    try { history.replaceState(history.state, '', location.pathname + (String(Q) ? '?' + Q : '') + location.hash); } catch (e) { /* stays */ }
+  }
+  function dropCopies() {
+    sdel('averages_bundle_cache');
+    try { for (var i = SS.length - 1; i >= 0; i--) { var k = SS.key(i); if (k && k.indexOf('averages_extras_') === 0) SS.removeItem(k); } } catch (e) { /* off */ }
+  }
   var ID = /^[A-Za-z0-9_-]{1,64}$/;
   var courseQ = ID.test(Q.get('course') || '') ? Q.get('course') : '';
 
@@ -643,6 +654,32 @@
     });
   }
 
+  function newsOpen(it) {
+    FSX.seen.mark(it.kind, it.raw);
+    if (it.k === 'msg') FSX.go('messages', { thread: it.thread }); else if (it.k === 'new') FSX.newGo(it); else if (it.k === 'graded') FSX.hub(it.c, 'grades', { a: it.aid }); else FSX.hub(it.c, 'updates', { update: it.raw });
+  }
+  // A clicked browser notification: the new message, or the one new grade, assignment or update, opens. More than one,
+  // and the bell opens with the list. Schoology's answer can be up to 30 seconds old (the API shares reads), so when
+  // it isn't in yet, it's asked for again a few times, until the student does something else.
+  function alertOpen() {
+    if (!FSX.alert || FSX.alert === 'due') return;
+    var timers = [], stop = function () { FSX.alert = ''; timers.forEach(clearTimeout); ['pointerdown', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, stop, true); }); window.removeEventListener('fs:notis', look); };
+    var look = function () {
+      if (!FSX.alert) { stop(); return true; }
+      var l = ((window.FSD && window.FSD.NT) || []).filter(function (it) { return it.unread && !FSX.seen.has(it.kind, it.raw) && (FSX.alert === 'any' || (it.k === FSX.alert && (it.k !== 'new' || it.kind === 'a'))); })
+        .sort(function (a, b) { return a.ago - b.ago; });
+      if (!l.length) return false;
+      var bell = document.getElementById('ntBtn'), one = FSX.alert === 'msg' || l.length === 1; stop();
+      if (one) newsOpen(l[0]); else if (bell) bell.click();
+      return true;
+    };
+    var late = FSX.alert === 'late';   // Messages opened an older unread one: it opens the new one itself when it comes in
+    if (!late && look()) return;
+    ['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, stop, true); });
+    if (!late) window.addEventListener('fs:notis', look);
+    timers = [3, 11, 21, 32].map(function (s) { return setTimeout(notisCheck, s * 1000); }).concat(setTimeout(stop, 45000));
+  }
+  window.addEventListener('fs:ready', function () { setTimeout(alertOpen, 900); });
   function notePop(items) {
     var N = window.AveragesNote, D = window.FSD; if (!N || !D || !window.FSX) return;
     var cname = function (id) { var c = D.C && D.C[id]; return c ? c.name : ''; };
@@ -656,8 +693,7 @@
         title: it.k === 'new' ? (it.kind === 'a' ? 'New assignment' : 'New file') + (cls ? ' in ' + cls : '') : it.k === 'graded' ? (it.changed ? 'Grade changed' : 'New grade') + (cls ? ' in ' + cls : '') : it.k === 'msg' ? 'Message from ' + (msg.length > 1 ? msg[0] : 'your teacher') : (from || 'Your teacher') + (cls ? ' posted in ' + cls : ' posted an update'),
         body: it.k === 'new' ? it.t : it.k === 'graded' ? (it.t || 'Assignment') + (it.got != null && it.of ? ': ' + it.got + ' / ' + it.of : '') : it.k === 'msg' ? (msg.length > 1 ? msg.slice(1).join(': ') : it.t) : it.t,
         onClick: function () {
-          FSX.seen.mark(it.kind, it.raw);
-          if (it.k === 'msg') FSX.go('messages', { thread: it.thread }); else if (it.k === 'new') FSX.newGo(it); else if (it.k === 'graded') FSX.hub(it.c, 'grades', { a: it.aid }); else FSX.hub(it.c, 'updates', { update: it.raw });
+          newsOpen(it);
         },
       };
     }), { openAll: function () { var b = document.getElementById('ntBtn'); if (b) b.click(); } });
@@ -2215,10 +2251,9 @@
       });
     },
     /** Drops the cached answers so the next load asks Schoology again (Refresh buttons). */
-    refresh: function () {
-      sdel('averages_bundle_cache');
-      try { for (var i = SS.length - 1; i >= 0; i--) { var k = SS.key(i); if (k && k.indexOf('averages_extras_') === 0) SS.removeItem(k); } } catch (e) { /* off */ }
-    },
+    refresh: dropCopies,
+    /** The kind of news a clicked browser notification was about ('msg'), until it's been opened. */
+    alert: ALERT,
     reload: function () { FSX.refresh(); window.location.reload(); },
     sync: function (first) {
       var S = { first: !!first, changed: false, failed: false };
@@ -2884,7 +2919,8 @@
     var name = (typeof prof.name === 'string' && prof.name.trim()) || (me.name || '').trim() || 'You';
     var photo = typeof prof.photo === 'string' && /^data:image\//.test(prof.photo) ? prof.photo : '';
     var schoolSaved = ((window.FSX.lget('averages_login_school') || {}).schoology) || {};
-    var school = typeof schoolSaved.name === 'string' && schoolSaved.name.trim() && schoolSaved.name !== 'Your school' ? schoolSaved.name.trim().slice(0, 120) : '';
+    // "Schoology (app.schoology.com)" is a site, not a school: pages show none
+    var school = typeof schoolSaved.name === 'string' && schoolSaved.name.trim() && schoolSaved.name !== 'Your school' && !/\(app\.schoology\.com\)/i.test(schoolSaved.name) ? schoolSaved.name.trim().slice(0, 120) : '';
 
     // ---------- classes ----------
     var CLASSES = courses.map(function (c, i) {
