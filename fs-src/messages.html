@@ -5193,6 +5193,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!MS.compose) MS.compose = { to: to ? [to] : [], subject: '', q: '', text: '' };
     openThread('new', false); const f = MS.compose.to.length ? $('msSubIn') : $('msToIn'); if (f) f.focus({ preventScroll: true });
   }
+  // The new message is sent or thrown away: its words, files and links go with it. openThread keeps what's in the
+  // box as a draft, so the box is emptied first (what was sent used to come back in it).
+  function composeOver() {
+    if (MS.open === 'new') { const ta = $('msText'); if (ta) ta.value = ''; }
+    MS.compose = null; delete MS.drafts.new; delete MS.pend.new; delete MS.links.new;
+  }
   function composeSend() {
     const c = MS.compose, text = [$('msText').value.trim(), ...linksOf()].filter(Boolean).join('\n'); c.text = $('msText').value;
     if (!c.to.length) { c.bad = 'to'; composeHTML(); $('msToIn').focus(); return; }
@@ -5202,12 +5208,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const files = pendOf().slice();
     if (!text && !files.length) { const ta = $('msText'); if (ta) ta.focus(); return; }
     if (files.some(a => a.state === 'failed')) { toast('A file didn\'t upload. Remove it or pick it again.'); return; }
-    if (same) { MS.compose = null; pendOf().splice(0); MS.open = same.id; sendIn(same, text, { files }); openThread(same.id); toast(`Added to your conversation about ${same.subject}.`); return; }
+    if (same) { composeOver(); openThread(same.id); sendIn(same, text, { files }); toast(`Added to your conversation about ${same.subject}.`); return; }
     const btn = $('msSend'); if (btn) btn.disabled = true;
     Promise.all(files.map(a => a.job)).then(ids => FSX.send(c.to.slice(), c.subject.trim(), text, ids)).then(r => {
-      pendOf().splice(0); linksOf().splice(0);
-      const t = { id: String(r.id || 'h' + Date.now().toString(36)), with: c.to.slice(), subject: c.subject.trim(), loaded: !r.id, msgs: [M('me', text, new Date(), { state: 'sent', fresh: true })] };
-      t.msgs[0].id = t.id + '.0'; TH.unshift(t); MS.compose = null; MS.open = t.id; openThread(t.id); toast('Sent. It\'s in Schoology too.'); try { localStorage.removeItem('averages_msg_new_blocked'); } catch (_) {}
+      const here = MS.open === 'new' && MS.compose === c;   // else they've gone to another conversation meanwhile: they stay there
+      if (MS.compose === c) composeOver();
+      const t = { id: String(r.id || 'h' + Date.now().toString(36)), with: c.to.slice(), subject: c.subject.trim(), loaded: !r.id, msgs: [M('me', text, new Date(), Object.assign({ state: 'sent', fresh: true }, files[0] ? { att: { name: files[0].name, size: files[0].size } } : {}))] };
+      t.msgs[0].id = t.id + '.0'; TH.unshift(t); if (here) openThread(t.id); else msRows(); msMeta(); toast('Sent. It\'s in Schoology too.'); try { localStorage.removeItem('averages_msg_new_blocked'); } catch (_) {}
     }, e => { if (btn) btn.disabled = false; if (e && e.message === 'school_blocks_new_messages') { FSX.lset('averages_msg_new_blocked', Date.now()); sgyOpen(true); return; } toast(FSX.msgError(e)); });
   }
 
@@ -5443,7 +5450,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (e.target.closest('[data-mswho]')) { infoOpen(); return; }
     const mo = e.target.closest('[data-msmore]'); if (mo) { if (menu && menu.from === mo) { menuClose(true); return; } const r = mo.getBoundingClientRect(); menuOpen(MS.open, r.right - 190, r.bottom + 4, mo); return; }
     if (e.target.closest('[data-mssgy]')) { sgyOpen(false); return; }
-    if (e.target.closest('[data-msdiscard]')) { MS.compose = null; MS.open = null; msRows(); msThread(); toast('Threw away the new message.'); return; }
+    if (e.target.closest('[data-msdiscard]')) { composeOver(); MS.open = null; msRows(); msThread(); toast('Threw away the new message.'); return; }
     const to = e.target.closest('[data-msto]'); if (to) { addTo(to.dataset.msto); return; }
     const un = e.target.closest('[data-msunto]'); if (un) { const c = MS.compose; c.to = c.to.filter(x => x !== un.dataset.msunto); const ta = $('msText'); if (ta) c.text = ta.value; composeHTML(); msRows(); $('msToIn').focus(); return; }
     const fc = e.target.closest('[data-msfile]'); if (fc && fc.dataset.msfile) { const [, fm] = msgById(fc.dataset.msfile); if (fm && fm.att && fm.att.url) { fileLbOpen(fc.dataset.msfile); return; } lbOpen(fc.dataset.msfile); return; } // a real file: the preview popup
