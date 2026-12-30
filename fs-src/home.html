@@ -355,6 +355,18 @@
   .grp { display: flex; align-items: center; gap: 8px; padding: 12px 8px 4px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .grp.bad { color: var(--bad); }
   .grp em { background: var(--bad); }
+  /* Assignments: Overdue and Upcoming fold up (asgToggle) */
+  button.grp { width: 100%; text-align: left; border-radius: 10px; }
+  #asgBox button.grp:not(.bad) em { background: var(--inner); color: var(--ink-2); }
+  button.grp > svg.i { width: 18px; height: 18px; margin-left: auto; color: var(--muted); transition: transform .42s cubic-bezier(.4, .2, 0, 1), color .15s ease; }
+  button.grp:hover > svg.i { color: var(--ink); }
+  button.grp[aria-expanded="false"] > svg.i { transform: rotate(-90deg); }
+  button.grp[aria-expanded="false"] { padding-bottom: 8px; }
+  .asg-b.moving, .asg-b.shut { overflow: hidden; }
+  .asg-b.shut { height: 0; visibility: hidden; }
+  .asg-in { display: flow-root; contain: layout style; }
+  /* names that slide to show their end hold still for that half second: they'd be redrawn on every frame too */
+  .folding .mq, .folding .mq-in, .folding .sum-timer { animation-play-state: paused !important; }
   .arow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px; border-radius: 12px; color: var(--ink); position: relative; cursor: pointer; }
   .arow:hover { background: var(--inner); }
   .arow .tx { flex: 1; min-width: 0; }
@@ -2935,13 +2947,35 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('gradesRows').querySelectorAll('[data-trend]').forEach(el => bindTrend(el, C[el.dataset.trend]));
   }
   // Assignments: next up, then overdue, then upcoming (the live Home's Assignments widget)
+  const asgShut = () => { const v = store.get('fshome_asg_shut'); return v && typeof v === 'object' ? v : {}; };
+  let asgStill = 0;
+  // Opens or closes one of the two. It can be clicked again halfway: it turns around from where it is.
+  function asgToggle(btn) {
+    const k = btn.dataset.asgrp, b = $('asg-' + k), inn = b.firstElementChild, open = btn.getAttribute('aria-expanded') !== 'true', shut = asgShut();
+    btn.setAttribute('aria-expanded', open); b.inert = !open;
+    if (open) delete shut[k]; else shut[k] = k === 'late' ? DUE.filter(d => d.k === 'late').map(d => String(d.id)).slice(0, 300) : 1;
+    store.set('fshome_asg_shut', shut);
+    const from = b.getBoundingClientRect().height, seen = b.classList.contains('shut') ? 0 : +getComputedStyle(inn).opacity;
+    b.getAnimations().concat(inn.getAnimations()).forEach(a => { a.onfinish = null; a.cancel(); });
+    b.classList.remove('shut');
+    if (document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) { b.classList.remove('moving'); b.classList.toggle('shut', !open); return; }
+    const full = inn.offsetHeight, to = open ? full : 0, ms = Math.round(Math.min(520, 340 + Math.abs(to - from) * .45)), easing = 'cubic-bezier(.4, .2, 0, 1)';
+    b.classList.add('moving'); document.body.classList.add('folding'); clearTimeout(asgStill); asgStill = setTimeout(() => document.body.classList.remove('folding'), ms + 60);
+    b.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: ms, easing, fill: 'forwards' }).onfinish = e => { b.classList.remove('moving'); b.classList.toggle('shut', !open); e.target.cancel(); };
+    inn.animate([{ opacity: seen, transform: `translateY(${((seen - 1) * 10).toFixed(1)}px)` }, { opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(-10px)' }], { duration: open ? ms : Math.round(ms * .7), easing, fill: 'forwards' }).onfinish = e => { if (open) e.target.cancel(); else setTimeout(() => e.target.cancel(), ms); };
+    // the first rows follow each other in
+    if (open && !seen) [...inn.children].slice(0, 9).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 30 + i * 26, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+  }
+  $('asgBox').addEventListener('click', e => { const g = e.target.closest('[data-asgrp]'); if (g) asgToggle(g); });
   function renderDue() {
     const late = DUE.filter(d => d.k === 'late'), up = sortedDue().filter(d => d.k !== 'late');
     let html = `<div class="sum-card" id="sumCard" role="region" aria-roledescription="carousel" aria-label="Summary"><div class="sum-view" aria-live="polite"></div><div class="sum-dots" role="group" aria-label="Choose an item"></div><button class="sum-pause" aria-pressed="false" aria-label="Pause the summary" title="Pause">${ico('pause')}</button></div>`;
-    if (late.length) html += `<div class="grp bad">Overdue <em>${late.length}</em></div>` + late.map(d => `<div class="arow" data-open="due:${d.id}" role="link" tabindex="0">${badge(C[d.c])}<span class="tx"><b>${esc(d.t)}</b><small>${esc(C[d.c].name)} · ${esc(dueLong(d))}</small></span>${d.canTurnIn ? `<button class="btn primary sm" data-open="turnin:${d.id}">Turn in</button>` : `<button class="btn sm" data-open="due:${d.id}">Open</button>`}</div>`).join('');
-    const ASG_SHOWN = 6, more = up.length - ASG_SHOWN;
-    if (up.length) html += `<div class="grp">Upcoming</div>` + up.slice(0, ASG_SHOWN).map(d => `<a class="arow" href="#" data-open="due:${d.id}">${badge(C[d.c])}<span class="tx"><b>${esc(d.t)}</b><small>${esc(C[d.c].name)}${d.pts ? ` · ${d.pts} points` : ''}</small></span>${dueTag(d)}</a>`).join('');
-    if (more > 0) html += `<a class="all" href="#" data-open="page:Assignments">${more} more due later</a>`;
+    // Each folds up under its heading, with its count still showing. Kept on this device. Overdue opens by itself when
+    // something in it wasn't there when it was closed, so a new missing assignment is never hidden.
+    const shut = asgShut(), ASG_SHOWN = 6, more = up.length - ASG_SHOWN;
+    const grp = (k, name, n, off, rows) => `<button type="button" class="grp${k === 'late' ? ' bad' : ''}" data-asgrp="${k}" aria-expanded="${!off}" aria-controls="asg-${k}">${name} <em>${n}</em><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="asg-b${off ? ' shut' : ''}" id="asg-${k}" data-anim-size${off ? ' inert' : ''}><div class="asg-in">${rows}</div></div>`;
+    if (late.length) html += grp('late', 'Overdue', late.length, Array.isArray(shut.late) && late.every(d => shut.late.includes(String(d.id))), late.map(d => `<div class="arow" data-open="due:${d.id}" role="link" tabindex="0">${badge(C[d.c])}<span class="tx"><b>${esc(d.t)}</b><small>${esc(C[d.c].name)} · ${esc(dueLong(d))}</small></span>${d.canTurnIn ? `<button class="btn primary sm" data-open="turnin:${d.id}">Turn in</button>` : `<button class="btn sm" data-open="due:${d.id}">Open</button>`}</div>`).join(''));
+    if (up.length) html += grp('up', 'Upcoming', up.length, !!shut.up, up.slice(0, ASG_SHOWN).map(d => `<a class="arow" href="#" data-open="due:${d.id}">${badge(C[d.c])}<span class="tx"><b>${esc(d.t)}</b><small>${esc(C[d.c].name)}${d.pts ? ` · ${d.pts} points` : ''}</small></span>${dueTag(d)}</a>`).join('') + (more > 0 ? `<a class="all" href="#" data-open="page:Assignments">${more} more due later</a>` : ''));
     $('asgBox').innerHTML = html + (DUE.length ? '' : `<div class="list-empty">Nothing due. You're all caught up.</div>`);
     sumMount();
     centerInk();
@@ -5766,7 +5800,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const g = !calm() && el.offsetParent ? ghost(part.id) : null;
     part.render();
     if (calm()) return;
-    [...el.children].forEach(rise);
+    [...el.children].flatMap(c => c.classList.contains('asg-b') ? [...c.firstElementChild.children] : [c]).forEach(rise);
     const h1 = box.offsetHeight;
     if (h0 && Math.abs(h1 - h0) > 2) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 520, easing: 'cubic-bezier(.16, 1, .3, 1)' }).onfinish = () => { box.style.overflow = ''; }; }
     if (g) setTimeout(() => g.remove(), 420);
