@@ -7,8 +7,8 @@ management system (LMS). It shows the courses, grades and assignments your schoo
 already gives you access to, in a layout that is faster, friendlier and yours to
 customize.
 
-> **Averages.io is in beta.** The beta works with one learning platform, with more
-> on the way. Star or watch this repo to follow along, and see
+> **Averages.io is in review.** The app is being reviewed by Schoology, with more
+> updates on the way. Star or watch this repo to follow along, and see
 > [averages.io](https://averages.io) for what's new.
 
 ## What you get
