@@ -3170,18 +3170,14 @@
 
   /* writing */
   .ms-comp { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 12px 12px; flex: none; }
-  /* attach (only to teachers): a paperclip beside send, and the picked files as chips above the box */
-  /* the paperclip's neighbors: Add a link and an emoji slide out when you point at it (or tab to them) */
+  /* a link, an emoji or a file: all three beside send in every conversation. The picked files and links are chips above the box */
   .ms-ctools { flex: none; align-self: flex-end; display: flex; align-items: center; margin: 8px 0; }
   .ms-ctools .ms-clip { margin: 0; }
-  .ms-tool { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--ink-2); overflow: hidden; transition: width .2s cubic-bezier(.2, .8, .2, 1), opacity .15s ease, background-color .15s ease; }
+  .ms-tool { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--ink-2); transition: background-color .15s ease; }
   .ms-tool:hover { background: var(--inner); color: var(--ink); }
   .ms-tool svg.i { width: 20px; height: 20px; }
   .ms-emo { font-size: 19px; line-height: 1; filter: grayscale(1); opacity: .8; transition: filter .15s ease, opacity .15s ease; }
   .ms-tool:hover .ms-emo, .ms-ctools.open .ms-emo { filter: none; opacity: 1; }
-  .ms-ctools > :not(:last-child) { width: 0; opacity: 0; }
-  .ms-ctools:hover > :not(:last-child), .ms-ctools:focus-within > :not(:last-child), .ms-ctools.open > :not(:last-child) { width: 36px; opacity: 1; }
-  @media (hover: none) { .ms-ctools > :not(:last-child) { width: 36px; opacity: 1; } }   /* no pointing on a phone: they're always out */
   .ms-comp { position: relative; }
   .ms-tpop { position: absolute; right: 12px; bottom: calc(100% - 4px); z-index: 6; border-radius: 16px; background: var(--field); box-shadow: var(--pop-shadow); padding: 8px; }
   .ms-linkpop { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; width: min(380px, calc(100vw - 48px)); padding: 12px; }
@@ -4762,14 +4758,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     });
     return html;
   }
-  const allTeachers = ids => ids.length > 0 && ids.every(id => P(id).role === 'Teacher');
   const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   MS.pend = {}; // files picked for the message you're writing, per conversation
   const pendOf = () => MS.pend[MS.open] || (MS.pend[MS.open] = []);
   const linksOf = () => MS.links[MS.open] || (MS.links[MS.open] = []);
   const linkChips = () => linksOf().map((u, i) => { const L = LP[u]; return `<span class="ms-achip ms-lchip">${L && L.icon ? `<img class="ms-lfav" src="${esc(lpImg(L.icon))}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ms-lfav ms-lfav0'}))">` : `<span class="ms-lfav ms-lfav0">${ico('link')}</span>`}<span class="tx"><b>${esc(L && L.title || hostOf(u))}</b><small>${esc(prettyUrl(u))}</small></span><button data-msunlink="${i}" aria-label="Remove the link to ${esc(hostOf(u))}">${ico('x')}</button></span>`; }).join('');
   const attsHTML = () => linkChips() + pendOf().map((a, i) => `<span class="ms-achip avfi-host${a.state === 'failed' ? ' failed' : ''}"${a.state === 'failed' ? ` data-msretry="${i}" role="button" tabindex="0" title="Try again"` : ''}>${window.AveragesFileIcons ? AveragesFileIcons.html(a.name, { size: 24 }) : ico('doc')}<span class="tx"><b>${esc(a.name)}</b><small>${esc(a.state === 'failed' ? (a.err || 'Couldn\'t upload') + ' Click to try again.' : a.state === 'up' ? 'Uploading… ' + Math.round((a.frac || 0) * 100) + '%' : a.size)}</small></span><button data-msunatt="${i}" aria-label="Remove ${esc(a.name)}">${ico('x')}</button></span>`).join('');
-  const composerHTML = (ph, note, clip) => `${note || ''}<div class="ms-comp"><div class="ms-atts" id="msAtts">${clip ? attsHTML() : linkChips()}</div><div class="box"><textarea id="msText" rows="1" placeholder="${esc(ph)}" aria-label="${esc(ph)}"></textarea><span class="ms-ctools"><button class="ms-tool" data-mstool="link" aria-label="Add a link" title="Add a link">${ico('link')}</button><button class="ms-tool" data-mstool="emoji" aria-label="Add an emoji" title="Add an emoji">${ico('smile')}</button>${clip ? `<button class="ms-clip" id="msClip" aria-label="Attach a file" title="Attach a file">${ico('clip')}</button>` : ''}</span>${clip ? `<input type="file" id="msFile" multiple hidden>` : ''}<button class="ms-send" id="msSend" aria-label="Send" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5.5M5.5 12 12 5.5 18.5 12"/></svg></button></div></div>`;
+  const composerHTML = (ph, note) => `${note || ''}<div class="ms-comp"><div class="ms-atts" id="msAtts">${attsHTML()}</div><div class="box"><textarea id="msText" rows="1" placeholder="${esc(ph)}" aria-label="${esc(ph)}"></textarea><span class="ms-ctools"><button class="ms-tool" data-mstool="link" aria-label="Add a link" title="Add a link">${ico('link')}</button><button class="ms-tool" data-mstool="emoji" aria-label="Add an emoji" title="Add an emoji">${ico('smile')}</button><button class="ms-clip" id="msClip" aria-label="Attach a file" title="Attach a file">${ico('clip')}</button></span><input type="file" id="msFile" multiple hidden><button class="ms-send" id="msSend" aria-label="Send" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5.5M5.5 12 12 5.5 18.5 12"/></svg></button></div></div>`;
   function topHTML(t, sub, extraBtns = '') {
     return `<div class="ms-top"><button class="ibtn ms-back" data-msback aria-label="Back to your messages">${ico('chev-l')}</button>${tav(t)}<span class="tx"><b>${esc(title(t))}</b><small>${sub}</small></span>${extraBtns}<button class="ibtn" data-mswho aria-label="Who's in this conversation" aria-haspopup="dialog">${ico('info')}</button><button class="ibtn" data-msmore="${MS.open}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ico('dots')}</button></div>`;
   }
@@ -4858,7 +4853,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const reply = ts && ts.length > 1 ? (MS.subjFor[MS.open] || t.id) : t.id;
     const ro = readOnly(t);
     box.innerHTML = topHTML(t, subOf(t)) + (showSubj ? `<div class="ms-subj">${ico('msg')}<span>All subjects <small>· ${ts.length}</small></span></div>` : `<div class="ms-subj">${ico('msg')}<span>${esc(t.subject)}</span></div>`)
-      + `<div class="ms-feed" id="msFeed" role="log" aria-label="Messages" aria-live="polite">${feedHTML(msgs, showSubj, isGroup)}</div>` + (ro ? `<div class="ms-ro"><p class="ms-note">${ico('info')}<span>Your school turned off messaging other students, so you can't reply here. You can still read this conversation.</span></p></div>` : composerHTML(isGroup ? 'Reply to everyone' : title(t) === 'Unknown' ? 'Message' : `Message ${title(t).replace(/^(Dr|Mr|Ms|Mrs)\.\s+/, '$1. ')}`, note + (t.loaded ? '' : `<p class="ms-note">${ico('clock')}<span>${t.failed ? 'Couldn\'t load the whole conversation. Refresh to try again.' : 'Loading the whole conversation…'}</span></p>`), allTeachers(t.with)));
+      + `<div class="ms-feed" id="msFeed" role="log" aria-label="Messages" aria-live="polite">${feedHTML(msgs, showSubj, isGroup)}</div>` + (ro ? `<div class="ms-ro"><p class="ms-note">${ico('info')}<span>Your school turned off messaging other students, so you can't reply here. You can still read this conversation.</span></p></div>` : composerHTML(isGroup ? 'Reply to everyone' : title(t) === 'Unknown' ? 'Message' : `Message ${title(t).replace(/^(Dr|Mr|Ms|Mrs)\.\s+/, '$1. ')}`, note + (t.loaded ? '' : `<p class="ms-note">${ico('clock')}<span>${t.failed ? 'Couldn\'t load the whole conversation. Refresh to try again.' : 'Loading the whole conversation…'}</span></p>`)));
     box.dataset.reply = reply;
     const feed = $('msFeed'); feed.scrollTop = feedTop != null ? feedTop : feed.scrollHeight;
     wireComposer();
@@ -5010,7 +5005,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         if (!ok) { tpop.el.querySelector('.ms-linkerr').hidden = false; inp.focus(); return; }
         const url = new URL(v).toString(), list = linksOf();
         toolClose(); if (!list.includes(url) && list.length < 5) list.push(url);
-        const redraw = () => { const box = $('msAtts'); if (box && linksOf() === list) box.innerHTML = $('msClip') ? attsHTML() : linkChips(); };
+        const redraw = () => { const box = $('msAtts'); if (box && linksOf() === list) box.innerHTML = attsHTML(); };
         redraw(); const ta = $('msText'); if (ta) { ta.dispatchEvent(new Event('input')); ta.focus({ preventScroll: true }); }
         lpGet(url).then(redraw, () => {});   // its title and icon, when the page answers
       };
@@ -5106,7 +5101,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function wireComposer() {
     const ta = $('msText'), send = $('msSend'); if (!ta) return;
-    const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim() && !($('msClip') && pendOf().length) && !linksOf().length; };
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; send.disabled = !ta.value.trim() && !pendOf().length && !linksOf().length; };
     const fi = $('msFile');
     if (fi) fi.addEventListener('change', () => {
       const list = pendOf();
@@ -5168,7 +5163,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       <div class="ms-to${c.bad === 'to' ? ' bad' : ''}" id="msTo"><small>To</small>${chips}<input id="msToIn" placeholder="${c.to.length ? 'Add someone' : 'Type a name'}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="msFindList" aria-label="Who it's to" value="${esc(c.q || '')}"></div>
       <label class="ms-subin${c.bad === 'subj' ? ' bad' : ''}"><small>Subject</small><input id="msSubIn" placeholder="What it's about" autocomplete="off" value="${esc(c.subject)}"></label>
       <div class="ms-feed"><div class="ms-empty"><span class="emo">${EMOJI_SVG['💬'] || ''}</span><b>${c.to.length ? `Write to ${esc(c.to.map(id => P(id).name.split(' ')[0] === P(id).name ? P(id).name : P(id).name).join(', '))}` : 'Who is it to?'}</b><span>${c.bad === 'subj' ? 'Add a subject. Schoology needs one for a new message.' : c.bad === 'to' ? 'Pick at least one person first.' : sgyBlocked() ? 'Your school only lets students start new conversations on Schoology.' : 'Schoology needs a subject for a new message.'}</span>${sgyBlocked() ? `<button class="btn sm primary ms-sgy2" data-mssgy>${ico('up')}Start it in Schoology</button>` : ''}</div></div>`
-      + composerHTML('Write your message', '', allTeachers(c.to));
+      + composerHTML('Write your message', '');
     wireComposer(); const ta = $('msText'); if (ta && c.text) { ta.value = c.text; ta.dispatchEvent(new Event('input')); }
     const ti = $('msToIn');
     ti.addEventListener('input', e => { c.q = e.target.value; findShow(); });
@@ -5204,7 +5199,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!c.subject.trim()) { c.bad = 'subj'; composeHTML(); $('msSubIn').focus(); return; }
     // the same person and subject: it goes in that conversation instead of a new one
     const same = TH.find(t => keyOf(t) === c.to.slice().sort().join('+') && t.subject.toLowerCase() === c.subject.trim().toLowerCase());
-    const files = $('msClip') ? pendOf().slice() : [];
+    const files = pendOf().slice();
     if (!text && !files.length) { const ta = $('msText'); if (ta) ta.focus(); return; }
     if (files.some(a => a.state === 'failed')) { toast('A file didn\'t upload. Remove it or pick it again.'); return; }
     if (same) { MS.compose = null; pendOf().splice(0); MS.open = same.id; sendIn(same, text, { files }); openThread(same.id); toast(`Added to your conversation about ${same.subject}.`); return; }
@@ -5456,19 +5451,19 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const tl = e.target.closest('[data-mstool]'); if (tl) { toolOpen(tl.dataset.mstool); return; }
     const tb = e.target.closest('[data-mstb]'); if (tb) { tbOpen(tb.dataset.mstb, tb); return; }
     const rt = !e.target.closest('[data-msunatt]') && e.target.closest('[data-msretry]'); if (rt) { const a = pendOf()[+rt.dataset.msretry]; if (a && a.file && a.state === 'failed') upStart(a); return; }
-    const ul = e.target.closest('[data-msunlink]'); if (ul) { linksOf().splice(+ul.dataset.msunlink, 1); $('msAtts').innerHTML = $('msClip') ? attsHTML() : linkChips(); $('msText').dispatchEvent(new Event('input')); $('msText').focus({ preventScroll: true }); return; }
+    const ul = e.target.closest('[data-msunlink]'); if (ul) { linksOf().splice(+ul.dataset.msunlink, 1); $('msAtts').innerHTML = attsHTML(); $('msText').dispatchEvent(new Event('input')); $('msText').focus({ preventScroll: true }); return; }
     const ua = e.target.closest('[data-msunatt]'); if (ua) { pendOf().splice(+ua.dataset.msunatt, 1); $('msAtts').innerHTML = attsHTML(); $('msText').dispatchEvent(new Event('input')); $('msText').focus({ preventScroll: true }); return; }
     if (e.target.closest('#msSend')) {
       if (MS.open === 'new') { composeSend(); return; }
-      if (!$('msText').value.trim() && !linksOf().length && !($('msClip') && pendOf().length)) return;
-      if ($('msClip') && pendOf().some(a => a.state === 'failed')) { toast('A file didn\'t upload. Remove it or pick it again.'); return; }
+      if (!$('msText').value.trim() && !linksOf().length && !pendOf().length) return;
+      if (pendOf().some(a => a.state === 'failed')) { toast('A file didn\'t upload. Remove it or pick it again.'); return; }
       // more than one subject with this person: first, which conversation it goes in
       if (tsOf(MS.open).length > 1) { rinOpen(); return; }
       replySend();
     }
   });
   function replySend() {
-    const ta = $('msText'), links = linksOf().splice(0), text = [ta.value.trim(), ...links].filter(Boolean).join('\n'), files = $('msClip') ? pendOf().splice(0) : []; if (!text && !files.length) return;
+    const ta = $('msText'), links = linksOf().splice(0), text = [ta.value.trim(), ...links].filter(Boolean).join('\n'), files = pendOf().splice(0); if (!text && !files.length) return;
     const t = TH.find(x => x.id === $('msThread').dataset.reply); if (!t) return;
     MS.drafts[MS.open] = ''; sendIn(t, text, { files });
     $('msAtts').innerHTML = '';
