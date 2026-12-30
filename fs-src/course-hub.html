@@ -6256,12 +6256,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // a part lands: its content draws in, then each piece rises in turn (each row, when a selector is given)
   function land(id, render, sel) {
     render();
-    if (calm()) return;
-    (sel ? [...$(id).querySelectorAll(sel)] : [...$(id).children]).forEach((el, i) => {
-      const d = 40 + Math.min(i * 35, sel ? 420 : 245);
-      el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${d}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${d}ms both`;
-      el.addEventListener('animationend', function end(e) { if (e.target === el && e.animationName === 'averagesRise') { el.style.animation = ''; el.removeEventListener('animationend', end); } });
-    });
+    FSX.cascade(sel ? $(id).querySelectorAll(sel) : $(id).children);
   }
   let loading = false, spin = null;
   $('syncLabel').textContent = FSX.synced(); $('refresh').setAttribute('aria-label', `Refresh ${ME.name}. ${FSX.synced()}.`); $('refresh').title = `Refresh ${ME.name}`;
@@ -7159,8 +7154,7 @@ window.AveragesHelp = {
     if (calm()) return;
     const empty = box.querySelector('.mp-none, .mp-empty');
     if (empty) { if (!wasEmpty) empty.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease' }); return; }
-    let i = 0;
-    box.querySelectorAll('.mp-row').forEach(r => { if (!had.has(r.dataset.mpopen)) r.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: Math.min(i++, 10) * 24, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }); });
+    FSX.cascade([...box.querySelectorAll('.mp-row')].filter(r => !had.has(r.dataset.mpopen)), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
   }
   const mpDetOn = () => MP.det && !MP.file && !smallScreen();
   // the Details panel: the same layout as the one on the Overview tab
@@ -7212,7 +7206,7 @@ window.AveragesHelp = {
     if (file && file.kind === 'assignment' && $('awTurn')) tiMount(file.id, $('awTurn')); if (file && file.kind === 'assignment') cmMount(file);
     mpPill($('mpTypes'), false); mpPill($('mpViews'), false); mpDetSync();
     if (anim && !calm()) {
-      [...$('mpBox').querySelectorAll('.mp-row, .mp-vh, .mp-stage .mp-paper, .mp-work:not(.aw) > *, .aw-facts, .aw-main > *, .aw-turn, .mp-linkcard, .mp-empty, .mp-dl')].slice(0, 14).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 24, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+      FSX.cascade($('mpBox').querySelectorAll('.mp-row, .mp-vh, .mp-stage .mp-paper, .mp-work:not(.aw) > *, .aw-facts, .aw-main > *, .aw-turn, .mp-linkcard, .mp-empty, .mp-dl'), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
     }
   }
   // where you are lives in the address (#materials/u3, #materials/m1), so back and forward work
@@ -7509,7 +7503,7 @@ window.AveragesHelp = {
     $('agTabs').innerHTML = agTabsHTML(); agInkMove(false);
     const had = new Set([...$('agBody').querySelectorAll('.ag-row')].map(r => r.dataset.agopen));
     $('agBody').innerHTML = agBodyHTML(); agCounts();
-    if (anim && !calm()) [...$('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none')].slice(0, 16).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 24, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+    if (anim) FSX.cascade($('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none'), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
   }
   function agSetTab(t, scroll) {
     if (AG.tab === t && !AG.q) return;
@@ -7518,7 +7512,7 @@ window.AveragesHelp = {
     agInkMove(true);
     const had = new Set([...$('agBody').querySelectorAll('.ag-row')].map(r => r.dataset.agopen));
     $('agBody').innerHTML = agBodyHTML();
-    if (!calm()) { let i = 0; $('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none').forEach(el => { if (el.dataset.agopen && had.has(el.dataset.agopen) && !el.closest('.ag-grp')) return; el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: Math.min(i++, 12) * 22, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }); }); }
+    FSX.cascade([...$('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none')].filter(el => !(el.dataset.agopen && had.has(el.dataset.agopen) && !el.closest('.ag-grp'))), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
     mpPush(agHash()); if (scroll) mpScroll('tabs');
   }
   // opening a row opens that assignment's own page (in Materials). Only the Turn in buttons open Turn in.
@@ -7695,7 +7689,7 @@ window.AveragesHelp = {
     $('upFeed').innerHTML = list.length ? groups.map(([d, l]) => `<div class="up-grp"><div class="up-gh"><h3>${d}</h3><span>${plural(l.length, 'update')}</span></div>${l.map(upPost).join('')}</div>`).join('')
       : `<div class="up-none"><b>${UP.type === 'new' ? "You're all caught up" : 'Nothing here yet'}</b>${UP.type === 'new' ? 'New updates show up here.' : UP.type === 'files' ? 'Updates with files show up here.' : 'What your teacher posts in Schoology shows up here.'}</div>`;
     upCounts();
-    if (anim && !calm()) [...$('upFeed').querySelectorAll('.up-gh, .up-post, .up-none')].slice(0, 10).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: i * 35, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+    if (anim) FSX.cascade($('upFeed').querySelectorAll('.up-gh, .up-post, .up-none'), { y: 8, rise: 320, step: 35, span: 350, start: 0 });
   }
   // while it syncs, the counts in the header and the filters wait too
   function upSkelTop() { $('upSum').innerHTML = bar('220px', 12); $('upTypes').querySelectorAll('[data-uptype] em').forEach(em => { em.innerHTML = bar('12px', 10, '5px'); }); }

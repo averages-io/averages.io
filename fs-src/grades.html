@@ -4110,7 +4110,7 @@
     const list = classesShown();
     $('grList').innerHTML = list.length ? list.map(classHTML).join('') : !GR.q ? '<div class="gc-none"><b>No classes yet</b>Your Schoology classes show up here.</div>' : `<div class="gc-none"><b>No classes or assignments match "${esc(GR.q)}"</b>Try a class, a teacher or an assignment name.</div>`;
     $('grAll').textContent = list.length && list.every(c => GR.open.has(c.id)) ? 'Close all' : 'Open all';
-    if (anim && !calm()) $('grList').querySelectorAll('.gcls').forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 8) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+    if (anim) FSX.cascade($('grList').querySelectorAll('.gcls'), { y: 8, rise: 320, step: 35, span: 350, start: 0 });
   }
   // opening a class shows its weights and graded work; its New stickers count as seen
   // Opening and closing grow or shrink the whole card smoothly, from wherever it is (so a quick second click just
@@ -4203,7 +4203,7 @@
   function land(id, render, sel) {
     render();
     if (calm()) return;
-    [...$(id).querySelectorAll(sel)].forEach((el, i) => { const d = 40 + Math.min(i * 45, 360); el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${d}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${d}ms both`; el.addEventListener('animationend', function end(ev) { if (ev.target === el && ev.animationName === 'averagesRise') { el.style.animation = ''; el.removeEventListener('animationend', end); } }); });
+    FSX.cascade($(id).querySelectorAll(sel), { step: 45 });
   }
   function metaLand() {
     grMeta(); if (calm()) return;

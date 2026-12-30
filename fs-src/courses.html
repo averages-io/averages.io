@@ -3780,7 +3780,7 @@
   });
   function crRender(anim) {
     $('crBody').innerHTML = crHTML(); crFoot();
-    if (anim && !calm()) [...$('crBody').querySelectorAll('.cr-row, .cc, .cr-empty')].forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 10) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+    if (anim) FSX.cascade($('crBody').querySelectorAll('.cr-row, .cc, .cr-empty'), { y: 8, rise: 320, step: 35, span: 350, start: 0 });
   }
   // the List/Cards switch: a pill slides under the one that's on
   function crPill(animate) {
@@ -3907,7 +3907,7 @@
     S.wait('bundle').then(crMetaLand); // the totals are their own request, so they land on their own
     S.wait(['bundle', 'people']).then(() => {
       lock(false); crRender(false);
-      if (!calm()) [...$('crBody').querySelectorAll('.cr-head, .cr-row, .cc')].forEach((el, i) => { const d = 40 + Math.min(i * 60, 420); el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${d}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${d}ms both`; el.addEventListener('animationend', function end(ev) { if (ev.target === el && ev.animationName === 'averagesRise') { el.style.animation = ''; el.removeEventListener('animationend', end); } }); });
+      FSX.cascade($('crBody').querySelectorAll('.cr-head, .cr-row, .cc'), { step: 60 });
       loading = false; b.classList.remove('loading'); b.removeAttribute('aria-busy');
       if (spin) { const a = ((spin.currentTime || 0) % 800) / 800 * 360; spin.cancel(); spin = null; if (!calm()) icon.animate([{ transform: `rotate(${a}deg)` }, { transform: 'rotate(360deg)' }], { duration: Math.max(160, (360 - a) / 360 * 800), easing: 'cubic-bezier(.25, .7, .35, 1)' }); }
       if (!first) { $('syncLabel').textContent = 'Synced just now'; b.setAttribute('aria-label', 'Refresh your courses. Synced just now.');

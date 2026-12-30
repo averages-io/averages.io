@@ -2964,7 +2964,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     b.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: ms, easing, fill: 'forwards' }).onfinish = e => { b.classList.remove('moving'); b.classList.toggle('shut', !open); e.target.cancel(); };
     inn.animate([{ opacity: seen, transform: `translateY(${((seen - 1) * 10).toFixed(1)}px)` }, { opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(-10px)' }], { duration: open ? ms : Math.round(ms * .7), easing, fill: 'forwards' }).onfinish = e => { if (open) e.target.cancel(); else setTimeout(() => e.target.cancel(), ms); };
     // the first rows follow each other in
-    if (open && !seen) [...inn.children].slice(0, 9).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 30 + i * 26, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+    if (open && !seen) FSX.cascade(inn.children, { y: -8, rise: 360, step: 26, span: 300, start: 30 });
   }
   $('asgBox').addEventListener('click', e => { const g = e.target.closest('[data-asgrp]'); if (g) asgToggle(g); });
   function renderDue() {
@@ -3324,6 +3324,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   window.addEventListener('fs:more', () => {
     CLASSES.forEach(c => { const x = FSD.C[c.id]; if (x) { c.teacher = x.teacher || 'Your teacher'; c.teacherIds = x.teacherIds; c.teachers = x.teachers || []; } });
     build_MSG(); build_KNOWN_N(); build_THREADS(); build_FILES(); build_FEED(); build_NOTIFS();
+    if (loading && !landed) return;   // still placeholders: each section lands with all of this in a moment
     renderAll();
   });
   let drawn = false;
@@ -3604,7 +3605,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const best = (list, want, hay, n = 3) => list.map(x => [x, fit(want, hay(x))]).filter(p => p[1]).sort((a, b) => b[1] - a[1]).slice(0, n).map(p => p[0]);
   const classHay = c => `${c.teacher} ${c.name} ${c.short} ${c.id}`;
   const dueHay = d => `${d.t} ${C[d.c].name} ${C[d.c].short}`;
-  const PAGES = () => SC.filter(x => x.g === 'pages').concat([{ label: 'Notifications', icon: 'bell', where: 'your notifications', kw: 'alerts', pop: 'notifs' }],
+  // every page, and the other words people look for it by
+  const PAGE_KW = { Courses: 'classes', Grades: 'scores report card gpa', Assignments: 'homework work', Calendar: 'schedule events', Files: 'materials documents', Messages: 'inbox chats' };
+  const PAGES = () => SC.filter(x => x.g === 'pages').map(x => Object.assign({}, x, { kw: `${x.kw || ''} ${PAGE_KW[x.label] || ''}` })).concat([
+    { label: 'Contacts', icon: 'users', where: 'Contacts', kw: 'people teachers classmates students directory' }, { label: 'Settings', icon: 'gear', where: 'Settings', kw: 'preferences account profile appearance theme' },
+    { label: 'Notifications', icon: 'bell', where: 'your notifications', kw: 'alerts', pop: 'notifs' }],
     scShown('blueprints') ? [{ label: 'Blueprints', icon: 'map', run: 'blueprints' }] : []);
   const CMD = [
     { k: 'email',   re: /^(email|e-mail|e mail|mail)\b/, alias: ['email'] },
@@ -3629,6 +3634,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       week:    { attrs: 'data-go="week"', icon: 'cal', t: 'This week', sub: 'Everything due this week' },
       edit:    { attrs: 'data-go="shortcuts"', icon: 'sliders', t: 'Edit shortcuts', sub: 'Pick what shows under search' },
     }[k];
+  }
+  // pages by the start of any word in their name, then by the other words (Gradebook is Grades, so not both)
+  function findPages(n) {
+    const L = PAGES(), by = f => L.filter(p => norm(f(p)).split(' ').some((w, i, l) => l.slice(i).join(' ').startsWith(n)));
+    const named = by(p => p.label), hits = named.concat(n.length < 3 ? [] : by(p => p.kw || '').filter(p => !named.includes(p)));
+    return hits.filter(p => p.label !== 'Gradebook' || !hits.some(x => x.label === 'Grades')).slice(0, 3);
   }
   const pageCmd = p => p.run ? { attrs: `data-run="${p.run}"`, icon: p.icon, t: `Open ${p.label}`, sub: 'Try a score before you get it back' } : p.pop ? { attrs: `data-go="${p.pop}"`, icon: p.icon, t: `Go to ${p.label}`, sub: `Opens ${p.where}` }
     : { attrs: `data-act="openpage" data-arg="page:${esc(p.label)}"`, icon: p.icon, t: `Go to ${p.label}`, sub: `Opens ${p.where}` };
@@ -3685,9 +3696,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     } else if (n.length >= 3) {
       // a command half typed ("mess", "turn i") or a page name ("calen")
       CMD.filter(c => c.alias.some(a => a.startsWith(n))).forEach(c => acts.push(genCmd(c.k)));
-      PAGES().filter(p => norm(p.label).startsWith(n)).forEach(p => acts.push(pageCmd(p)));
+      findPages(n).forEach(p => acts.push(pageCmd(p)));
       acts.splice(3);
-    }
+    } else findPages(n).forEach(p => acts.push(pageCmd(p)));
+    // "contact" or "mail" is a command and the start of a page's name: both
+    if (cmd && !target && n.length >= 3 && cmd.k !== 'open') findPages(n).filter(p => norm(p.label).startsWith(n)).forEach(p => acts.push(pageCmd(p)));
     return { acts, target };
   }
   // ---------- typo fixing ----------
@@ -3710,7 +3723,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   const CMD_WORDS = 'message msg email text contact write ask talk turn submit upload hand what takes does take need points needed whatif open goto show view missing overdue late work this week due soon edit shortcuts customize about regarding notifications alerts';
   const vocab = () => [...new Set([CMD_WORDS, ...CLASSES.flatMap(c => [c.name, c.teacher, c.room]), ...DUE.map(d => d.t), ...DONE.map(d => d.t), ...GRADED.map(g => g.t),
-    ...FILES.map(f => f.name.replace(/\.[a-z0-9]+$/i, '')), ...THREADS.map(t => t.subject), ...SC.filter(x => scShown(x.id)).map(x => `${x.label} ${x.kw || ''}`)]
+    ...FILES.map(f => f.name.replace(/\.[a-z0-9]+$/i, '')), ...THREADS.map(t => t.subject), ...SC.filter(x => scShown(x.id)).concat(PAGES()).map(x => `${x.label} ${x.kw || ''}`)]
     .flatMap(t => norm(t).split(' ')))].filter(w => w.length >= 2 && !/^\d+$/.test(w));
   // returns the query with its misspelled words fixed, or null when nothing needed fixing
   function autocorrect(raw) {
@@ -5786,21 +5799,15 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('feed').innerHTML = [0, 1, 2, 3].map(i => `<li data-skel>${sq}<span class="skel-tx">${bar(['90%', '80%', '86%', '74%'][i], 12)}${bar('52%', 9)}</span></li>`).join('');
     [['chartAvg', 'line'], ['chartTurn', 'bar'], ['chartGpa', 'line'], ['chartRate', 'line']].forEach(([id, k]) => chartSkel($(id), k));
   }
-  // Same timing as PageSkeleton.tsx revealContent: rows level with each other share one delay, 70ms per band, 320ms fade, capped at 560ms
-  // Reveal: each section's rows cascade in from its own top, 35ms apart, while a copy of the placeholders fades out on top of them.
+  // Reveal: each section's rows cascade in from its own top (FSX.cascade), while a copy of the placeholders fades out on top of them.
   // Nothing waits on rows elsewhere on the page, so no section sits empty.
-  const rise = (el, i) => {
-    const d = 40 + Math.min(i * 35, 245);
-    el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${d}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${d}ms both`;
-    el.addEventListener('animationend', function end(e) { if (e.target === el && e.animationName === 'averagesRise') { el.style.animation = ''; el.removeEventListener('animationend', end); } });
-  };
   // A section's data arrived: its placeholders fade on top while the real rows rise underneath, and the box eases to its new height
   function landRows(part) {
     const el = $(part.id), box = $(part.grow || part.id), h0 = box.offsetHeight;
     const g = !calm() && el.offsetParent ? ghost(part.id) : null;
     part.render();
     if (calm()) return;
-    [...el.children].flatMap(c => c.classList.contains('asg-b') ? [...c.firstElementChild.children] : [c]).forEach(rise);
+    FSX.cascade([...el.children].flatMap(c => c.classList.contains('asg-b') ? [...c.firstElementChild.children] : [c]));
     const h1 = box.offsetHeight;
     if (h0 && Math.abs(h1 - h0) > 2) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 520, easing: 'cubic-bezier(.16, 1, .3, 1)' }).onfinish = () => { box.style.overflow = ''; }; }
     if (g) setTimeout(() => g.remove(), 420);
@@ -5857,7 +5864,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       { transform: 'rotate(360deg)' }
     ], { duration: toOver + back });
   }
-  let loading = false;
+  let loading = false, landed = 0;
   $('syncLabel').textContent = FSX.synced(); $('refresh').setAttribute('aria-label', 'Refresh everything on Home. ' + FSX.synced() + '.');
   function syncRun(first) {
     if (loading) return;
@@ -5875,9 +5882,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       { id: 'asgBox', render: renderDue, needs: ['bundle', 'submissions'] }, { id: 'draftRows', render: renderDrafts, needs: 'submissions' },
       { id: 'msgBox', render: renderMessages, needs: 'messages' }, { id: 'feed', grow: 'feedWrap', render: renderFeed, needs: 'updates' }];
     const jobs = [...PARTS.map(part => [part.needs, () => landRows(part)]), ...CHART_IDS.map(id => ['bundle', () => landChart(id)])];
-    let left = jobs.length;
+    let left = jobs.length; landed = 0;
     jobs.forEach(([needs, job]) => S.wait(needs).then(() => {
-      job();
+      job(); landed++;
       if (--left) return;
       renderSide(); renderCounts(); renderPromo();
       loading = false;

@@ -4705,7 +4705,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (solo) { if (MS.view === 'people') { MS.open = null; openThread('p:' + keyOf(solo)); } else openThread(solo.id); } else { MS.compose = null; composeOpen(id); }
   }
   function msRows() {
-    if (searching() && !$('msRows').classList.contains('sync-wait')) { searchRows(); if (typeof marquee === 'function') marquee(false); return; }
+    if ($('msRows').classList.contains('sync-wait')) return;   // still placeholders: it's drawn when the messages land (syncRun)
+    if (searching()) { searchRows(); if (typeof marquee === 'function') marquee(false); return; }
     const list = TH.filter(t => (MS.view !== 'unread' || t.unread) && (!MS.q || textOf(t).includes(MS.q))).sort(sortT);
     let html = '';
     if (MS.compose) html += `<div class="ms-th" role="listitem button" tabindex="0" data-msopen="new" aria-current="${MS.open === 'new'}"><span class="ms-av" style="--h:210" aria-hidden="true">${ico('plus')}</span><span class="tx"><span class="row1"><b>New message</b><time>Draft</time></span><span class="pre">${MS.compose.to.length ? 'To ' + esc(MS.compose.to.map(id => P(id).name).join(', ')) : 'Pick who it\'s to'}</span></span></div>`;
@@ -5510,7 +5511,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     $('msView').querySelectorAll('[data-msview]').forEach(x => x.setAttribute('aria-pressed', x === b)); mpPill($('msView'), true);
     // switching to By person opens the person's row for what was open (and back)
     if (MS.open && MS.open !== 'new') { const ts = tsOf(MS.open); if (MS.view === 'people' && !MS.open.startsWith('p:') && ts.length) MS.open = 'p:' + keyOf(ts[0]); else if (MS.view !== 'people' && MS.open.startsWith('p:')) MS.open = ts.slice().sort((a, b) => last(b).when - last(a).when)[0].id; msThread(); }
-    msRows(); if (!calm()) $('msRows').querySelectorAll('.ms-th, .ms-lbl').forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.min(i * 15, 120), easing: 'ease-out', fill: 'backwards' })); });
+    msRows(); FSX.cascade($('msRows').querySelectorAll('.ms-th, .ms-lbl'), { y: 0, rise: 180, step: 15, span: 200, start: 0 }); });
   // the x shows the whole time you're searching: it clears what you typed, or with nothing typed, closes the search
   function msSearchSync() { $('msClear').hidden = !($('msFind').value || MS.sfocus); }
   $('msFind').addEventListener('focus', () => { if (!MS.sfocus) { MS.sfocus = true; msSearchMode(); } });
@@ -5549,7 +5550,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (!first) { $('syncLabel').textContent = 'Synced just now'; b.setAttribute('aria-label', 'Refresh your messages. Synced just now.'); toast(S.say('Your messages are up to date.')); }
     };
     S.wait('messages').then(() => { msMeta(); });
-    S.wait('messages').then(() => { $('msRows').classList.remove('sync-wait'); msRows(); if (!calm()) $('msRows').querySelectorAll('.ms-th').forEach((el, i) => { el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${40 + i * 30}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${40 + i * 30}ms both`; }); });
+    S.wait('messages').then(() => { $('msRows').classList.remove('sync-wait'); msRows(); FSX.cascade($('msRows').querySelectorAll('.ms-th, .ms-lbl'), { step: 30 }); });
     S.wait('messages').then(() => { if (MS.open !== 'new') msThread(); done(); });
   }
   $('refresh').addEventListener('click', () => syncRun(false));

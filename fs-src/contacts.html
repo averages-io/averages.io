@@ -4332,7 +4332,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   });
   $('ctView').addEventListener('click', e => { const b = e.target.closest('[data-ctview]'); if (!b || b.dataset.ctview === CT.view) return; CT.view = b.dataset.ctview;
     $('ctView').querySelectorAll('[data-ctview]').forEach(x => x.setAttribute('aria-pressed', x === b)); mpPill($('ctView'), true);
-    ctRows(); $('ctRows').scrollTop = 0; if (!calm()) $('ctRows').querySelectorAll('.ct-row, .ct-lbl').forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.min(i * 15, 120), easing: 'ease-out', fill: 'backwards' })); });
+    ctRows(); $('ctRows').scrollTop = 0; FSX.cascade($('ctRows').querySelectorAll('.ct-row, .ct-lbl'), { y: 0, rise: 180, step: 15, span: 200, start: 0 }); });
   function ctSearchSync() { $('ctClear').hidden = !$('ctFind').value; }
   $('ctFind').addEventListener('input', e => { CT.q = e.target.value.trim().toLowerCase(); ctSearchSync(); ctRows(); });
   $('ctClear').addEventListener('mousedown', e => e.preventDefault());
@@ -4358,7 +4358,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (!first) { $('syncLabel').textContent = 'Synced just now'; b.setAttribute('aria-label', 'Refresh your contacts. Synced just now.'); toast(S.say('Your contacts are up to date.')); }
     };
     S.wait('people').then(() => { ctMeta(); });
-    S.wait(['people', 'classmates']).then(() => { $('ctRows').classList.remove('sync-wait'); ctRows(); if (!calm()) $('ctRows').querySelectorAll('.ct-row').forEach((el, i) => { el.style.animation = `averagesRise 560ms cubic-bezier(.16, 1, .3, 1) ${40 + i * 30}ms both, averagesFadeIn 420ms cubic-bezier(.33, 1, .68, 1) ${40 + i * 30}ms both`; }); done(); });
+    S.wait(['people', 'classmates']).then(() => { $('ctRows').classList.remove('sync-wait'); ctRows(); FSX.cascade($('ctRows').querySelectorAll('.ct-row, .ct-lbl'), { step: 30 }); done(); });
   }
   $('refresh').addEventListener('click', () => syncRun(false));
   // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn

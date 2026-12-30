@@ -1239,11 +1239,17 @@
   // Asked for once the page is up, together. When they're in, FSD takes them in place (the page's own references keep
   // working), the bell gets what they add (quietly: it's not news, just late) and the page hears 'fs:more'.
   var HELD = {};
+  // The first reveal and this meet here. LATE: sections still showing placeholders wait for it, so they land once, with
+  // everything in (it used to redraw the page under them: the placeholders went all at once and the rows came in twice).
+  // It comes in at FIRST_AT at the earliest, and never while rows are still rising (WAVE_END).
+  var LATE_IN, LATE = new Promise(function (r) { LATE_IN = r; }), FIRST_AT = 0, WAVE_END = 0;
   function loadLater() {
     var keys = Object.keys(HELD), D = window.FSD;
-    if (!keys.length || !D || !D.me) return;
+    if (!keys.length || !D || !D.me) { LATE_IN(); return; }
     var who = D.me.uid;
     Promise.all(keys.map(function (k) { return settle(typeof HELD[k] === 'function' ? HELD[k]() : extra(k, HELD[k][0], HELD[k][1], who), 25000); })).then(function (got) {
+      return new Promise(function (r) { (function still() { var ms = Math.max(FIRST_AT, WAVE_END) - performance.now(); if (ms > 0) setTimeout(still, ms + 5); else r(got); })(); });
+    }).then(function (got) {
       var D2 = window.FSD; if (!D2 || !window.FSA) return;
       var raw = Object.assign({}, D2.raw), have = [];
       keys.forEach(function (k, i) { if (got[i] !== undefined && !(got[i] && got[i].__signedOut)) { raw[k] = got[i]; have.push(k); } });
@@ -1257,7 +1263,7 @@
         try { window.dispatchEvent(new CustomEvent('fs:fresh', { detail: { asg: [], work: [], classes: [], updates: [], regraded: [], msgs: [], term: true } })); } catch (e) { /* the page keeps what it showed */ }
         setTimeout(function () { root.classList.remove('fs-quiet'); }, 100);
       }
-    });
+    }).then(LATE_IN, LATE_IN);
   }
   /**
    * Home and Courses: once the page and its late lists are in, each class's hub data (materials, gradebook,
@@ -2258,11 +2264,42 @@
     /** The kind of news a clicked browser notification was about ('msg'), until it's been opened. */
     alert: ALERT,
     reload: function () { FSX.refresh(); window.location.reload(); },
+    /**
+     * Rows come in one after another, from the top to the last one on the screen, however long the list is: the more
+     * rows, the closer together, so it always takes about as long. What's further down is simply there.
+     * o: y (how far they rise), rise and fade (ms), step (the most between two rows), span (the most for all), start.
+     */
+    cascade: function (els, o) {
+      els = [].slice.call(els); o = o || {};
+      if (!els.length || !els[0].animate || document.body.classList.contains('potato-mode') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var top = 0, end = window.innerHeight;
+      for (var p = els[0].parentElement; p && p !== document.body; p = p.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(p).overflowY)) { var b = p.getBoundingClientRect(); top = Math.max(top, b.top); end = Math.min(end, b.bottom); }
+      }
+      // a bit past the edge too: rows from there can move up into view while the page settles
+      var seen = 0, on = els.filter(function (el) { var r = el.getBoundingClientRect(); if (!r.height || r.bottom <= top || r.top > end + 320) return false; if (r.top < end) seen++; return true; });
+      var rise = o.rise || 560, start = o.start == null ? 40 : o.start, step = Math.min(o.step || 35, (o.span || 560) / Math.max(1, seen - 1)), ease = o.rise ? 'cubic-bezier(.2, .8, .2, 1)' : 'cubic-bezier(.16, 1, .3, 1)';
+      on.forEach(function (el, i) {
+        var d = start + i * step;
+        el.animate([{ transform: 'translateY(' + (o.y == null ? 10 : o.y) + 'px)' }, { transform: 'none' }], { duration: rise, delay: d, easing: ease, fill: 'backwards' });
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: o.fade || Math.min(420, rise), delay: d, easing: 'cubic-bezier(.33, 1, .68, 1)', fill: 'backwards' });
+      });
+      WAVE_END = Math.max(WAVE_END, performance.now() + start + step * Math.max(0, seen - 1) + rise);
+    },
     sync: function (first) {
       var S = { first: !!first, changed: false, failed: false };
       if (first) {
-        var n = 0;
-        S.wait = function () { var d = 260 + Math.min(n++, 8) * 90; return new Promise(function (r) { setTimeout(r, d); }); };
+        // Everything's here but what comes later (HELD). A section that shows some of that waits for it, the others only
+        // for a moment, so they all land together when it's quick. Without it they land one right after the other.
+        var n = 0, late = REDRAWS[page] && Object.keys(HELD).length > 0;
+        FIRST_AT = performance.now() + 290;
+        S.wait = function (keys) {
+          var d = 260 + (late ? 0 : Math.min(n++, 8) * 35), shown = new Promise(function (r) { setTimeout(r, d); });
+          if (!late) return shown;
+          // grades and assignments show without it (a teacher's name goes in after); messages, updates and files can't
+          var ks = [].concat(keys || []), needs = ks.indexOf('bundle') < 0 && ks.some(function (k) { return HELD[k]; });
+          return Promise.all([shown, settle(LATE, needs ? 8000 : 700)]);
+        };
         S.say = function (t) { return t; };
         return S;
       }
