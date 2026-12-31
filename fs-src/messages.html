@@ -4984,6 +4984,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b); const at = a + txt.length;
     ta.focus({ preventScroll: true }); ta.setSelectionRange(at, at); ta.dispatchEvent(new Event('input'));
   }
+  // who the emoji picker is for: the class you have with them (its first row fits it), classmates, or a teacher you have several classes with
+  function emojiFor() {
+    const t = TH.find(x => x.id === $('msThread').dataset.reply), ps = (MS.open === 'new' ? (MS.compose && MS.compose.to) || [] : t ? t.with : []).map(P).filter(Boolean);
+    if (!ps.length || ps.some(p => p.role !== 'Teacher')) return { what: ps.length ? 'mates' : 'school' };
+    const cs = [...new Set(ps.flatMap(p => tCls(p)))], c = cs[0]; if (!c || cs.some(x => x.emoji !== c.emoji)) return { what: 'school' };
+    return { name: c.name, emoji: c.emoji, like: courseSubject(c.name)[1], color: c.color };
+  }
   function toolOpen(kind) {
     const was = tpop && tpop.kind; toolClose(); if (was === kind) return;
     const comp = document.querySelector('#msThread .ms-comp'); if (!comp) return;
@@ -4995,8 +5002,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     tpop = { kind, el: comp.lastElementChild };
     if (kind === 'emoji') {
       const el = tpop.el, room = comp.getBoundingClientRect().top - $('msThread').getBoundingClientRect().top - 8;
-      el.style.height = Math.max(220, Math.min(460, room)) + 'px';
-      emojiKit().then(k => { if (el.isConnected) k.picker(el, toolInsert); }, () => { if (el.isConnected) toolClose(); toast('Emoji couldn\'t load. Check your connection and try again.'); });
+      el.style.height = Math.max(260, Math.min(480, room)) + 'px';
+      emojiKit().then(k => { if (el.isConnected) k.picker(el, toolInsert, emojiFor()); }, () => { if (el.isConnected) toolClose(); toast('Emoji couldn\'t load. Check your connection and try again.'); });
     }
     if (kind === 'link') {
       const inp = $('msLinkIn'); inp.focus({ preventScroll: true });
