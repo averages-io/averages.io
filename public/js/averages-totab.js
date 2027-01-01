@@ -63,9 +63,14 @@ html[data-theme="dark"] .avt{--f:#22212a;--i:#f5f3f1;--m:#b6b4bd;--p:#34333e;--l
       }, 400);
     });
     d.querySelector('button').addEventListener('click', () => d.close());
-    d.addEventListener('close', () => { if (!moved) keep('localStorage', STAYED, String((Number(read('localStorage', STAYED)) || 0) + 1)); d.remove(); });
+    // the page moved on by itself before an answer: the next one asks
+    const left = () => { if (!moved) try { sessionStorage.removeItem(ASKED); } catch (e) { /* storage off */ } };
+    addEventListener('pagehide', left);
+    d.addEventListener('close', () => { removeEventListener('pagehide', left); if (!moved) keep('localStorage', STAYED, String((Number(read('localStorage', STAYED)) || 0) + 1)); d.remove(); });
     document.body.append(d); d.showModal(); go.focus({ preventScroll: true });   // on Move to a tab, so Enter moves
   }
-  const soon = () => setTimeout(ask, 500);
+  // setup sends a student who did it before on to Home; it sets this once it's staying
+  const staying = () => !/^\/onboard\/?$/.test(location.pathname) || (window.__AVERAGES_MODE__ && !(window.__averagesSplash && window.__averagesSplash.on));
+  const soon = () => setTimeout(() => (staying() ? ask() : soon()), 500);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon, { once: true }); else soon();
 })();
