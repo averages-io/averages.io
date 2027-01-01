@@ -422,7 +422,7 @@
     var rl = document.getElementById('sideRecList'); if (rl && recOpen()) rl.innerHTML = recentsHTML();
   }
   // background refresh: every 30 seconds while the page is showing (the API shares Schoology reads for 30 s, so no sooner)
-  var NOTIS_EVERY = 30 * 1000, FILES_EVERY = 15 * 60 * 1000, notisAt = Date.now(), filesAt = Date.now(), notisBusy = false;
+  var NOTIS_EVERY = 30 * 1000, FILES_EVERY = 15 * 60 * 1000, notisAt = Date.now(), filesAt = 0, notisBusy = false;
   // Every minute instead of every 30 seconds when the device would rather save: Data Saver on, a slow (2G) connection,
   // or a battery under 20% that isn't charging (browsers don't say whether battery saver is on; that's the closest).
   var LOW = { battery: false };
@@ -457,11 +457,15 @@
     notisBusy = true; notisAt = Date.now();
     if (window.FSX && window.FSX.prev) window.FSX.prev.hold(4000);   // a background check: the file pictures wait a moment
     seenRefresh();
-    var tz = zone(), withFiles = Date.now() - filesAt >= FILES_EVERY || !(window.FSD.raw && window.FSD.raw.files);
+    filesAt = filesAt || keptAt('averages_extras_fs_files') || Date.now();
+    var tz = zone(), withFiles = Date.now() - filesAt >= (page === 'files' ? FIVE_MIN : FILES_EVERY) || !(HELD.files || (window.FSD.raw && window.FSD.raw.files));
     // Messages and Home show the conversations themselves: those pages ask for the inbox too, so new messages come in
     var withMsgs = (page === 'messages' || page === 'home') && window.FSD.raw && ('messages' in window.FSD.raw);
-    Promise.all([getFresh('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : '')), getFresh('updates', '/data/updates').catch(function () { return null; }),
+    Promise.all([getFresh('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : '')), getFresh('updates', '/data/updates').catch(function () {}),
       withFiles ? getJSON('/data/files').catch(function () { return null; }) : null, withMsgs ? getJSON('/messages').catch(function () { return null; }) : null]).then(function (got) {
+      if (got[0] === null) stillNew('averages_bundle_cache');
+      if (got[1] === null) stillNew('averages_extras_updates');
+      if (got[3] && Array.isArray(got[3].CONVERSATIONS)) stillNew('averages_extras_messages');
       var b = got[0], u = got[1], fl = got[2], ms = got[3] && Array.isArray(got[3].CONVERSATIONS) && convSig(got[3]) !== convSig(window.FSD.raw.messages) ? got[3] : null;
       if (ms) sset('averages_extras_messages', JSON.stringify({ at: Date.now(), z: zone(), who: me.uid, data: ms }));
       if (!b && !u && ms && !(fl && Array.isArray(fl.files))) { window.FSD.generatedAt = new Date().toISOString(); syncShow(); freshApply(window.FSA.adapt(Object.assign({}, window.FSD.raw, { messages: ms })), Object.assign({}, window.FSD.raw, { messages: ms })); return; }
@@ -474,7 +478,7 @@
       var raw = Object.assign({}, window.FSD.raw, { bundle: b }); if (u) raw.updates = u; if (fl && Array.isArray(fl.files)) raw.files = fl; if (ms) raw.messages = ms;
       // the bundle changed: what's been turned in is asked again too (statuses come from it), on pages that use it
       var sq = got[0] && ('submissions' in window.FSD.raw) && page !== 'files' ? subsQuery(b) : '';
-      return (sq ? getJSON('/data/submissions?' + sq).then(function (d) { raw.submissions = d; }, function () {}) : Promise.resolve()).then(function () {
+      return (sq ? getJSON('/data/submissions?' + sq).then(function (d) { raw.submissions = d; sset('averages_extras_' + subsKey(sq), JSON.stringify({ at: Date.now(), z: zone(), who: me.uid, data: d })); }, function () {}) : Promise.resolve()).then(function () {
       var fresh = window.FSA.adapt(raw);
       // grades, work or posts changed: the page updates in place (freshApply, below) so statuses and scores aren't stale
       if (got[0] || u || sq || ms) freshApply(fresh, raw);
@@ -1017,16 +1021,26 @@
   }
 
   // ---------- caches ----------
-  var FIVE_MIN = 5 * 60 * 1000;
+  var FIVE_MIN = 5 * 60 * 1000, HOUR = 60 * 60 * 1000;
+  // What the check right after the page opens (notisCheck) brings up to date, so an older copy can show until then
+  function keepFor(key) {
+    if (/^averages_(bundle_cache$|extras_(people$|updates$|fs_classmates$|fs_files$|fs_subs_))/.test(key)) return HOUR;
+    return key === 'averages_extras_messages' && (page === 'home' || page === 'messages') ? HOUR : FIVE_MIN;
+  }
   function cacheRead(key, field, who) {
     var raw = sget(key); if (!raw) return undefined;
     try {
       var p = JSON.parse(raw);
       // kept for a different time zone (Settings changed it): ask again, so dates and times follow it
-      if (Date.now() - p.at < FIVE_MIN && p.at <= Date.now() && (who === undefined || p.who === who) && (p.z === undefined || p.z === zone())) return p[field];
+      if (Date.now() - p.at < keepFor(key) && p.at <= Date.now() && (who === undefined || p.who === who) && (p.z === undefined || p.z === zone())) return p[field];
     } catch (e) { /* unreadable */ }
     sdel(key); return undefined;
   }
+  /** Checked just now and nothing had changed. */
+  function stillNew(key) {
+    try { var p = JSON.parse(sget(key)); p.at = Date.now(); if (p.bundle) p.bundle.generatedAt = new Date().toISOString(); sset(key, JSON.stringify(p)); } catch (e) { /* nothing kept */ }
+  }
+  function keptAt(key) { try { return JSON.parse(sget(key)).at || 0; } catch (e) { return 0; } }
   // The background refresh's asks: each sends back the fingerprint of the last answer (?since=), and the API answers
   // { unchanged: true } when nothing changed (X-Averages-Fp, the API's src/fingerprint.ts). null then.
   var FP = {};
@@ -1063,7 +1077,11 @@
   function bundle() {
     var hit = cacheRead('averages_bundle_cache', 'bundle');
     if (hit) return Promise.resolve(hit);
+    return newBundle();
+  }
+  function newBundle() {
     var tz = zone();
+    sset('averages_asked_at', String(Date.now()));
     return getJSON('/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : '')).then(function (b) {
       sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b }));
       return b;
@@ -1085,10 +1103,9 @@
       // kept from a moment ago: no cost, so it comes with the page; otherwise asked for once the page is up
       if (x[k][0] !== '@for' && x[k][2] === '@later' && held && cacheRead('averages_extras_' + x[k][1], 'data', who) === undefined) { held[k] = x[k]; return; }
       if (x[k][0] === '@for') {
-        var keyOf = function (q) { return 'fs_subs_' + q.length + '_' + q.slice(-24); };
-        var ask = function () { return bundleP.then(function (b) { var q = subsQuery(b); return q ? extra(k, '/data/submissions?' + q, keyOf(q), who) : { files: [] }; }); };
+        var ask = function () { return bundleP.then(function (b) { var q = subsQuery(b); return q ? extra(k, '/data/submissions?' + q, subsKey(q), who) : { files: [] }; }); };
         var b0 = x[k][2] === '@later' && held && cacheRead('averages_bundle_cache', 'bundle'), q0 = b0 && subsQuery(b0);
-        if (x[k][2] === '@later' && held && !(b0 && (!q0 || cacheRead('averages_extras_' + keyOf(q0), 'data', who) !== undefined))) held[k] = ask; else out[k] = ask();
+        if (x[k][2] === '@later' && held && !(b0 && (!q0 || cacheRead('averages_extras_' + subsKey(q0), 'data', who) !== undefined))) held[k] = ask; else out[k] = ask();
       }
       else if (x[k][2] === '@people' && out.people) out[k] = settle(out.people, 8000).then(function () { return extra(k, x[k][0], x[k][1], who); });
       else if (x[k][2] === '@after') out[k] = bundleP.then(function () { return extra(k, x[k][0], x[k][1], who); });
@@ -1127,6 +1144,7 @@
     });
     return out.slice(0, 10).join(',');
   }
+  function subsKey(q) { return 'fs_subs_' + q.length + '_' + q.slice(-24); }
   /** GET /data/submissions for this page: turned-in files (for=) and posted-in discussions (posted=). '' when there's nothing to ask. */
   function subsQuery(b) {
     var f = turnedInFor(b), p = postedFor(b);
@@ -1243,11 +1261,21 @@
   // everything in (it used to redraw the page under them: the placeholders went all at once and the rows came in twice).
   // It comes in at FIRST_AT at the earliest, and never while rows are still rising (WAVE_END).
   var LATE_IN, LATE = new Promise(function (r) { LATE_IN = r; }), FIRST_AT = 0, WAVE_END = 0;
+  // Schoology's 50 calls are back about 3 s after the first one. What can wait for that does, unless it all fits anyway.
+  var REFILL_MS = 3300, CAN_WAIT = { people: 1, updates: 1, files: 1 };
+  function refillIn() {
+    var b = window.FSD.raw.bundle, n = ((b && b.COURSES) || []).length, work = subsQuery(b).split(/[,&]/).length;
+    if (12 + n * 6 + work <= 50) return 0;
+    return Math.max(0, Math.min(REFILL_MS, (Number(sget('averages_asked_at')) || 0) + REFILL_MS - Date.now()));
+  }
   function loadLater() {
     var keys = Object.keys(HELD), D = window.FSD;
     if (!keys.length || !D || !D.me) { LATE_IN(); return; }
-    var who = D.me.uid;
-    Promise.all(keys.map(function (k) { return settle(typeof HELD[k] === 'function' ? HELD[k]() : extra(k, HELD[k][0], HELD[k][1], who), 25000); })).then(function (got) {
+    var who = D.me.uid, wait = refillIn();
+    var ask = function (k) { return typeof HELD[k] === 'function' ? HELD[k]() : extra(k, HELD[k][0], HELD[k][1], who); };
+    Promise.all(keys.map(function (k) {
+      return settle(wait && CAN_WAIT[k] ? new Promise(function (r) { setTimeout(r, wait); }).then(function () { return ask(k); }) : ask(k), 25000);
+    })).then(function (got) {
       return new Promise(function (r) { (function still() { var ms = Math.max(FIRST_AT, WAVE_END) - performance.now(); if (ms > 0) setTimeout(still, ms + 5); else r(got); })(); });
     }).then(function (got) {
       var D2 = window.FSD; if (!D2 || !window.FSA) return;
@@ -1412,7 +1440,10 @@
     // signed in for sure: "/" can show Home again right away (worker/index.js marks it bounced for 15 s, so a page
     // that finds the session gone gets the sign-in page instead of a loop)
     try { document.cookie = 'averages_bounced=; Path=/; Max-Age=0; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookies off */ }
-    var who = me.uid, bP = earlyBundle, xs = extrasFor(who, bP, HELD), names = Object.keys(xs), sP = seenPull(me);
+    var who = me.uid, owner = sget('averages_bundle_who');
+    if (owner && owner !== who) { dropCopies(); earlyBundle = newBundle(); }
+    sset('averages_bundle_who', who);
+    var bP = earlyBundle, xs = extrasFor(who, bP, HELD), names = Object.keys(xs), sP = seenPull(me);
     // (turned-in work gets a little longer: without it, finished work would show as missing)
     var main = function (n) { return (page === 'files' && n === 'files') || (page === 'course-hub' && (n === 'files' || n === 'folders')); };
     return Promise.all([bP, sP].concat(names.map(function (n) { return settle(xs[n], main(n) ? 25000 : n === 'submissions' ? 12000 : 8000); }))).then(function (all) {
@@ -2323,7 +2354,7 @@
       ask('bundle', '/data/bundle' + (tz ? '?tz=' + encodeURIComponent(tz) : ''), function (b) { sset('averages_bundle_cache', JSON.stringify({ at: Date.now(), z: zone(), bundle: b })); if (window.FSD) window.FSD.generatedAt = (b && b.generatedAt) || new Date().toISOString(); notisAt = Date.now(); });
       Object.keys(plan).forEach(function (k) {
         var path = plan[k][0], key = plan[k][1];
-        if (path === '@for') { var q = subsQuery(old.bundle); if (!q) return; path = '/data/submissions?' + q; key = 'fs_subs_' + q.length + '_' + q.slice(-24); }
+        if (path === '@for') { var q = subsQuery(old.bundle); if (!q) return; path = '/data/submissions?' + q; key = subsKey(q); }
         ask(k, path, function (d) { sset('averages_extras_' + key, JSON.stringify({ at: Date.now(), who: me && me.uid, data: d })); });
       });
       S.wait = function (keys) {
