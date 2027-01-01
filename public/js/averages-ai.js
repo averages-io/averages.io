@@ -54,7 +54,7 @@
       : navigator.gpu.requestAdapter().then(function (a) { return !!a && !!a.features && a.features.has('shader-f16'); }).catch(function () { return false; });
     return gpuP;
   }
-  function askFlag() { return window.FSX.api('/config/features').then(function (r) { return !!(r && r.features && r.features['ai-search']); }); }
+  function askFlag() { return (window.avFeatures ? window.avFeatures() : window.FSX.api('/config/features')).then(function (r) { if (!r) throw new Error('no_answer'); return !!(r && r.features && r.features['ai-search']); }); }
   function flagOk() {
     if (!flagP) flagP = !window.FSX || !window.FSX.api ? Promise.resolve(false)
       : askFlag().catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(askFlag); }).catch(function () { return false; });   // one missed answer doesn't hide it

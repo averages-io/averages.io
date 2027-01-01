@@ -43,6 +43,8 @@ const WEBMCP_FILE = path.resolve(HERE, "../public/js/averages-webmcp.js");
 // Other languages: the word lists in public/i18n and the script that uses them, first in <head> so the page draws in the student's language
 const I18N_FILE = path.resolve(HERE, "../public/js/averages-i18n.js");
 // The time zone picked in Settings > General (setup loads it in app/layout.tsx): dates and times follow it here too
+// The switches, asked once per page and shared by every script on it; a missed answer isn't kept.
+const FEATURES_TAG = `<script>window.avFeatures=function(){return window.__avF||(window.__avF=fetch((location.hostname.endsWith("averages.io")?"https://api.averages.io":"http://localhost:8787")+"/config/features",{credentials:"include",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){if(!j)window.__avF=null;return j}))};</script>`;
 const TZ_FILE = path.resolve(HERE, "../public/js/averages-tz.js");
 // Installing as an app on a computer, and the offline page's service worker (setup loads it in app/layout.tsx too)
 const INSTALL_FILE = path.resolve(HERE, "../public/js/averages-install.js");
@@ -415,7 +417,7 @@ requestAnimationFrame(function(){requestAnimationFrame(function(){r.classList.re
     // 1. the link to the app, first thing in <head>
     if (!/<head>/.test(s)) throw new Error(`${file}: no <head>`);
     s = s.replace(/const VER = "[^"]*", SHA = "[^"]*", WHEN = "[^"]*", STAGE = "[^"]*";/, `const VER = ${JSON.stringify(VERSION.base)}, SHA = ${JSON.stringify(VERSION.sha)}, WHEN = ${JSON.stringify(VERSION.when)}, STAGE = ${JSON.stringify(VERSION.stage ? VERSION.stage + " " : "")};`);
-    s = s.replace(/<head>/, `<head>\n${blueprintsTag(file, `/js/averages-blueprints.js?v=${ver(BLUEPRINTS_FILE)}`)}${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
+    s = s.replace(/<head>/, `<head>\n${FEATURES_TAG}\n${blueprintsTag(file, `/js/averages-blueprints.js?v=${ver(BLUEPRINTS_FILE)}`)}${tag}${TURNIN_PAGES.has(file) ? `\n<script src="/js/averages-fs-turnin.js?v=${ver(TURNIN_FILE)}"></script>` : ""}${file === "settings.html" ? `\n<script src="/js/averages-email.js?v=${ver(EMAIL_FILE)}" defer></script>` : ""}`);
     // 2. "In the app, this opens ..." moves for real
     const before = s;
     s = s.replace(/function toast\((\w+)(?:, \w+)?\) \{/, (m, a) => `${m} if (window.__fsNav && window.__fsNav(${a})) return;`);

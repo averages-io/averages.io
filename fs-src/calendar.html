@@ -72,6 +72,10 @@
   .ibtn.menu-btn { display: none; }
   .crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 700; padding-left: 16px; margin-left: 8px; white-space: nowrap; border-left: 2px solid var(--inner); height: 24px; }
   .crumb strong { color: var(--ink); font-weight: 800; }
+  .crumb { min-width: 0; }
+  .crumb > :not(.crumb-sep) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 380px) { .brand { gap: 8px; } .brand b { font-size: 16px; } }
+  @media (max-width: 340px) { .brand b { display: none; } }
   .top .grow { flex: 1; }
   .ibtn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--ink-2); position: relative; }
   .ibtn:hover, .ibtn[aria-expanded="true"] { background: var(--inner); color: var(--ink); }
@@ -1160,7 +1164,7 @@
     body:not(.potato-mode) .newtag { animation: lifeSticker .5s var(--spring) backwards; }
     .newtag[data-tilted]:not([data-shown]) { visibility: hidden; animation: none !important; }
   }
-  @keyframes lifeSticker { from { transform: rotate(-14deg) scale(.6); opacity: 0; } }
+  @keyframes lifeSticker { from { transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(-14deg) scale(.6); opacity: 0; } }
   @keyframes lifeToast { 0% { transform: translate(-50%, 16px) scale(.9); } 100% { transform: translate(-50%, 0) scale(1); } }
   /* ===== end Life layer ===== */
   /* ===== What-if grades: one popup for the whole app (Home, Grades, course hubs) ===== */
@@ -3179,6 +3183,7 @@
   .potato-mode .cim-spin { animation-duration: 2s; }
   @media (max-width: 560px) { .cim-foot .note { display: none; } .cim-foot .btn { flex: 1; } .hub-acts #cimOpen { flex: 1 1 100%; } }
   @media (max-width: 1280px) { .cy { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1020px) { .cm-d .ce small { display: none; } }
   /* phones: the month shows a dot for each class, and tapping a day lists it */
   @media (max-width: 760px) {
     .cal-top .mp-types { margin-left: 0; order: 3; }
@@ -3218,6 +3223,11 @@
     body:not(.potato-mode) .hub-tab:active { transform: scale(.95); }
   }
   @media (max-width: 680px) { .hub-t h1 { font-size: 34px; } }
+  /* the header has its final shape before its facts arrive, so the page under it stays put */
+  @media (min-width: 681px) and (max-width: 1180px) { .hub-t { flex: 1 1 0; min-width: 0; } .hub-t h1 { white-space: normal; } .hub-acts { flex: 1 0 100%; justify-content: flex-start; } .hub-acts > :first-child { margin-left: 0; } }
+  @media (min-width: 681px) and (max-width: 1380px) { .app.pinned .hub-t { flex: 1 1 0; min-width: 0; } .app.pinned .hub-t h1 { white-space: normal; } .app.pinned .hub-acts { flex: 1 0 100%; justify-content: flex-start; } .hub-acts > :first-child { margin-left: 0; } }
+  @media (max-width: 680px) { .hub-t { flex: 1 0 100%; } }
+  .hub-meta { min-height: 28px; align-items: center; }
   /* ===== end Life layer for the course page ===== */
   .g-na { color: var(--muted) !important; }
   .hub-logo { backface-visibility: hidden; -webkit-backface-visibility: hidden; outline: 1px solid transparent; }
@@ -4934,7 +4944,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // its stickers come back where they were, without dropping in again, instead of landing somewhere else each time.
   const MEM = new Map();
   const hash = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 13; return h >>> 1; };
-  const seedOf = el => { const host = el.closest('[data-mid], [data-mpid], [data-agopen], [data-gw], [data-rgw], [data-gdopen], [data-flgo], [role="row"], .upd, button, a, li, tr') || el.parentNode; return hash((host ? host.textContent : '') + el.textContent); };
+  const ITEM = ['mid', 'mpid', 'agopen', 'gw', 'rgw', 'gdopen', 'flgo', 'open', 'matgo', 'asgo', 'upgo'];
+  const seedOf = el => { const host = el.closest('[data-mid], [data-mpid], [data-agopen], [data-gw], [data-rgw], [data-gdopen], [data-flgo], [role="row"], .upd, button, a, li, tr') || el.parentNode;
+    // its item's id: the text changes ("3 min ago") and would land it somewhere else
+    const id = host && host.dataset && ITEM.find(k => host.dataset[k]), list = id && host.closest('[id]');
+    return hash(id ? (list ? list.id : '') + id + host.dataset[id] : (host ? host.textContent : '') + el.textContent); };
   const textRight = el => { try { const r = document.createRange(); r.selectNodeContents(el); return Math.min(r.getBoundingClientRect().right, el.getBoundingClientRect().right); } catch (_) { return el.getBoundingClientRect().right; } };
   // The sticker's own box, ignoring its tilt and entrance animation: measured from a neighbor that isn't transformed.
   const boxOf = (el, ref) => {
@@ -5058,6 +5072,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (spot === 'end') { el.style.position = el.style.left = el.style.top = el.style.margin = ''; el.style.setProperty('--tx', el.dataset.tx || '0px'); el.style.setProperty('--ty', el.dataset.ty || '0px'); fitEnd(el); }
     el.dataset.spot = spot; el.dataset.fitted = '1'; el.dataset.shown = '1';
     const mm = MEM.get(h) || { tilt: parseFloat(el.style.getPropertyValue('--tilt')) || 0 }; mm.spot = spot; mm.shown = true; MEM.set(h, mm);
+    mm.css = el.style.cssText; mm.wide = hostOf(el).offsetWidth;
   }
   let rz = 0; // the layout changed: land every sticker again
   const refitAll = ms => { clearTimeout(rz); rz = setTimeout(() => document.querySelectorAll('.newtag[data-fitted]').forEach(el => { delete el.dataset.fitted; fit(el); }), ms); };
@@ -5081,6 +5096,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     el.style.setProperty('--tx', ((h >> 7) % 3) - 1 + 'px');
     el.dataset.ty = el.style.getPropertyValue('--ty'); el.dataset.tx = el.style.getPropertyValue('--tx');
     el.dataset.tilted = '1';
+    const host = hostOf(el);
+    if (m && m.css && host && m.wide === host.offsetWidth) { // drawn again: right back where it was, then checked once the row is still
+      el.style.cssText = m.css; el.style.animation = 'none';
+      if (m.spot !== 'end' && getComputedStyle(host).position === 'static') { host.style.position = 'relative'; host.dataset.stkHost = '1'; }
+      el.dataset.spot = m.spot; el.dataset.fitted = el.dataset.shown = '1';
+      setTimeout(() => { delete el.dataset.fitted; fit(el); }, 900);
+      return;
+    }
     setTimeout(() => { el.dataset.shown = '1'; }, 3000); // never left hidden if it can't be measured
     if (ro) ro.observe(el); else requestAnimationFrame(() => fit(el)); // fit once it's on screen and has a size
   };

@@ -197,8 +197,7 @@
 
   // ---------- the switches ----------
   var fchk = 0; try { fchk = +sessionStorage.getItem('averages_fs_featchk') || 0; } catch (e) {}
-  if (!(Date.now() - fchk < 300000 && Date.now() >= fchk)) fetch(API + '/config/features', { credentials: 'include', cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
+  if (!(Date.now() - fchk < 300000 && Date.now() >= fchk)) (window.avFeatures ? window.avFeatures() : fetch(API + '/config/features', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }))
     .then(function (j) {
       if (j && j.features) {
         try { sessionStorage.setItem('averages_fs_featchk', String(Date.now())); } catch (e) {}

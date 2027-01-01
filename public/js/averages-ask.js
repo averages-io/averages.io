@@ -46,7 +46,7 @@
   function check() {
     try { var k = JSON.parse(sessionStorage.getItem('averages_ask_ok') || 'null'); if (k && Date.now() - k.at < 600000 && k.who === who() && typeof k.feat === 'boolean') { FEAT = k.feat; return Promise.resolve(k.ok); } } catch (e) { /* none */ }
     var j = function (p) { return fetch(API + p, { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
-    return Promise.all([j('/config/features'), j('/billing/status')]).then(function (r) {
+    return Promise.all([window.avFeatures ? window.avFeatures() : j('/config/features'), j('/billing/status')]).then(function (r) {
       var f = r[0] && r[0].features, b = r[1];
       FEAT = !!(f && f['ai-ask']);
       var ok = !!(FEAT && b && (b.plus === true || b.enabled === false));

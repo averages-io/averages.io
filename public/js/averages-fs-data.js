@@ -1046,7 +1046,7 @@
   var FP = {};
   function getFresh(key, path) {
     var q = FP[key] ? (path.indexOf('?') < 0 ? '?' : '&') + 'since=' + FP[key] : '';
-    return fetch(API + newest(path + q), { credentials: 'include', cache: 'no-store' }).then(function (r) {
+    return fetch(API + newest(path + q), { credentials: 'include', cache: 'no-store', signal: within45() }).then(function (r) {
       if (r.status === 401) { sdel('averages_session_state'); throw { signedOut: true }; }
       if (!r.ok) throw { status: r.status };
       var fp = r.headers.get('X-Averages-Fp');
@@ -1058,8 +1058,10 @@
   }
   // Opened from a notification: past the API's own copies too (it shares its reads for 30 seconds), until what's new is in
   function newest(path) { return (window.FSX && window.FSX.alert !== undefined ? window.FSX.alert : ALERT) ? path + (path.indexOf('?') < 0 ? '?' : '&') + 'fresh=1' : path; }
+  // a server that never answers counts as no answer: the page says so, and the background check can run again
+  function within45() { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined; }
   function getJSON(path) {
-    return fetch(API + newest(path), { credentials: 'include', cache: 'no-store' }).then(function (r) {
+    return fetch(API + newest(path), { credentials: 'include', cache: 'no-store', signal: within45() }).then(function (r) {
       if (r.status === 401) { sdel('averages_session_state'); throw { signedOut: true }; }
       if (!r.ok) throw { status: r.status };
       return r.json();
@@ -1234,6 +1236,7 @@
   function fail(text) {
     domReady.then(function () {
       root.classList.remove('fs-wait');
+      if (window.__averagesSplash) window.__averagesSplash.hide();
       var d = document.createElement('div'); d.className = 'fs-fail'; d.setAttribute('role', 'alert');
       d.innerHTML = '<div><b>We couldn’t load your classes</b>' + text + '<br><button type="button">Try again</button></div>';
       d.querySelector('button').addEventListener('click', function () { sdel('averages_bundle_cache'); window.location.reload(); });

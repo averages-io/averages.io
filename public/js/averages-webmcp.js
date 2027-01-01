@@ -700,7 +700,7 @@
   }
   function featureOn() {
     try { var c = JSON.parse(sessionStorage.getItem('averages_features') || 'null'); if (c && c.features && typeof c.features.webmcp === 'boolean') return Promise.resolve(c.features.webmcp); } catch (e) { /* ask */ }
-    return fetch(API + '/config/features', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.features && j.features.webmcp); }, function () { return false; });
+    return (window.avFeatures ? window.avFeatures() : fetch(API + '/config/features', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })).then(function (j) { return !!(j && j.features && j.features.webmcp); }, function () { return false; });
   }
   function off() { if (ctl) { try { ctl.abort(); } catch (e) { /* gone */ } ctl = null; } }
   function on() {

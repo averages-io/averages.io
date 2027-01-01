@@ -92,6 +92,10 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
   .ibtn.menu-btn { display: none; }
   .crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 700; padding-left: 16px; margin-left: 8px; white-space: nowrap; border-left: 2px solid var(--inner); height: 24px; }
   .crumb strong { color: var(--ink); font-weight: 800; }
+  .crumb { min-width: 0; }
+  .crumb > :not(.crumb-sep) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 380px) { .brand { gap: 8px; } .brand b { font-size: 16px; } }
+  @media (max-width: 340px) { .brand b { display: none; } }
   .top .grow { flex: 1; }
   .ibtn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--ink-2); position: relative; }
   .ibtn:hover, .ibtn[aria-expanded="true"] { background: var(--inner); color: var(--ink); }
@@ -1183,7 +1187,7 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
     body:not(.potato-mode) .newtag { animation: lifeSticker .5s var(--spring) backwards; }
   }
   @keyframes lifeFloat { from { transform: translate(0, 0) scale(1); } to { transform: translate(-24px, 16px) scale(1.08); } }
-  @keyframes lifeSticker { from { transform: rotate(-14deg) scale(.6); opacity: 0; } }
+  @keyframes lifeSticker { from { transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(-14deg) scale(.6); opacity: 0; } }
   @keyframes lifeToast { 0% { transform: translate(-50%, 16px) scale(.9); } 100% { transform: translate(-50%, 0) scale(1); } }
   .potato-mode .wrap::before, .potato-mode .wrap::after { display: none; }
   /* ===== end Life layer ===== */
@@ -4465,7 +4469,11 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 (() => {
   const TILTS = [-12, -9, -6, -3, 4, 7, 10, 13];
   const hash = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 13; return h >>> 1; };
-  const seedOf = el => { const host = el.closest('[data-mid], [data-mpid], [data-agopen], [data-gw], [data-rgw], [data-gdopen], [data-flgo], [role="row"], .upd, button, a, li, tr') || el.parentNode; return hash((host ? host.textContent : '') + el.textContent); };
+  const ITEM = ['mid', 'mpid', 'agopen', 'gw', 'rgw', 'gdopen', 'flgo', 'open', 'matgo', 'asgo', 'upgo'];
+  const seedOf = el => { const host = el.closest('[data-mid], [data-mpid], [data-agopen], [data-gw], [data-rgw], [data-gdopen], [data-flgo], [role="row"], .upd, button, a, li, tr') || el.parentNode;
+    // its item's id: the text changes ("3 min ago") and would land it somewhere else
+    const id = host && host.dataset && ITEM.find(k => host.dataset[k]), list = id && host.closest('[id]');
+    return hash(id ? (list ? list.id : '') + id + host.dataset[id] : (host ? host.textContent : '') + el.textContent); };
   const textRight = el => { try { const r = document.createRange(); r.selectNodeContents(el); return Math.min(r.getBoundingClientRect().right, el.getBoundingClientRect().right); } catch (_) { return el.getBoundingClientRect().right; } };
   // The sticker's own box, ignoring its tilt and entrance animation: measured from a neighbor that isn't transformed.
   const boxOf = (el, ref) => {

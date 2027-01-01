@@ -100,8 +100,8 @@
       return r.ok ? d : { error: d.error || 'failed', status: r.status };
     } catch (e) { return { error: 'offline' }; }
   }
-  let access = null;   // { on, since }, asked once the switch is on. null: not known yet
-  const known = () => (access ? Promise.resolve(access) : call('GET', 'access').then((a) => { if (!a.error) access = a; return a; }));
+  let asking = null, access = null;   // { on, since }, asked once the switch is on. null: not known yet
+  const known = () => (access ? Promise.resolve(access) : asking = asking || call('GET', 'access').then((a) => { asking = null; if (!a.error && !access) access = a; return access || a; }));
   const allow = () => call('PUT', 'access', {}).then((a) => { if (!a.error) access = a; return a; });
   const forget = () => call('DELETE', 'access').then((a) => { if (!a.error) access = a; return a; });
   const pass = () => { let points; try { points = window.AveragesGPA.points(); } catch (e) { /* the usual points */ } return call('POST', 'pass', points ? { points } : {}); };
@@ -115,7 +115,7 @@
     if (on) known();
     window.dispatchEvent(new CustomEvent('averages:blueprints', { detail: { on } }));
   }
-  const feature = fetch(`${API}/config/features`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).then((f) => !!(f && f.features && f.features.blueprints), () => false);
+  const feature = (window.avFeatures ? window.avFeatures() : fetch(`${API}/config/features`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null))).then((f) => !!(f && f.features && f.features.blueprints), () => false);
   // what the last page was told, so the button doesn't come in late
   try { const c = JSON.parse(get('averages_features') || 'null'); if (c && c.features && c.features.blueprints === true && !incognito()) { on = true; root.setAttribute('data-blueprints', ''); } } catch (e) { /* asked below */ }
   feature.then(apply);
