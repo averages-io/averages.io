@@ -1,97 +1,101 @@
-# Averages.io
+# averages.api
 
-**Do school your way.**
+The API behind [Averages.io](https://averages.io), a student-built companion app for
+your school's learning platform. It's a Cloudflare Worker written in TypeScript with
+[Hono](https://hono.dev), and it answers on `api.averages.io` for the app at
+`app.averages.io`.
 
-Averages.io is a student-built companion web app for your school's learning
-management system (LMS). It shows the courses, grades and assignments your school
-already gives you access to, in a layout that is faster, friendlier and yours to
-customize.
+The app never talks to Schoology directly. Every Schoology request has to be signed,
+and the secrets that sign them can never be handed to browser code. So the browser
+talks to this Worker, and only this Worker talks to Schoology.
 
-> **Averages.io is in review.** The app is being reviewed by Schoology, with more
-> updates on the way. Star or watch this repo to follow along, and see
-> [averages.io](https://averages.io) for what's new.
+## What it does
 
-## What you get
+- **Sign-in:** Sign in with Schoology (the school's own sign-in page), plus a
+  key for the App Center reviewers that opens a pretend school.
+- **Your school data:** classes, grades, assignments, the gradebook, updates,
+  calendar events, files, messages and contacts, shaped for the app's pages, with
+  grade predictions worked out on the way through.
+- **Turning in:** files from your computer, Canva, Google Drive or OneDrive, streamed
+  straight to Schoology.
+- **Connections:** Canva, Google Drive and OneDrive stay connected, with their tokens
+  encrypted and kept in the US.
+- **Sync Across Devices, profile pictures and backgrounds.**
+- **Averages Plus** (through Stripe): browser notifications and calendar sync.
+- **Status:** a check every 15 minutes, a banner in the app when something's down,
+  and everything public at [api.averages.io/status](https://api.averages.io/status).
 
-- **A friendlier interface.** Your grades, assignments and today's calendar on one
-  home screen, instead of spread across separate pages.
-- **Projected grades.** Every course shows where it is heading, not just where it
-  is, worked out from the trend in your recent graded work.
-- **No waiting between pages.** Your data is held for as long as the app is open,
-  so moving between Grades, Assignments and your calendar is instant.
-- **Make it yours.** Pick light or dark and an accent color, rename your courses and
-  put them in the order you want.
-- **Turn in work from the app.** Upload files, add a note, and turn them in
-  without leaving the assignment.
-- **Canva, Google Drive and OneDrive.** Open assignment files in Canva or Google
-  Drive, edit them and turn them in, or add files straight from Google Drive and
-  OneDrive.
-- **And much more.** Gradebook breakdowns, a grade calculator, calendar, course
-  materials, messages and dark mode.
-- **The IOS app is coming later.**
+There's no general Schoology passthrough. Each feature has its own route with its own
+fixed Schoology calls, so you can see exactly what is asked for.
 
-## Averages Plus
+## What gets stored
 
-Everything above is free. Averages Plus is optional, $2.99 a month plus tax, and adds:
+- **Grades and schoolwork are never stored.** They pass through the Worker to your
+  browser on each request.
+- **Only if you join a class leaderboard:** a made-up name, your background and two point
+  totals for that class (this month and this term). Points come partly from grades, but no
+  grade or assignment is kept. Leaving deletes them, and so does deleting your account,
+  switching to Incognito, or 6 months without an update.
+- **Only if you turn them on:** your synced settings, profile picture and background;
+  your Canva, Google Drive and OneDrive connections; your notification subscriptions;
+  your calendar link. Each is deleted when you turn it off or disconnect, and
+  **Delete account** removes all of them at once.
+- **Classic mode only:** your on-time streak, as one number (not what you turned in or
+  when). Switching to Incognito or deleting your account deletes it.
+- **Only if you allow Blueprints:** that you did, and when. It gets your classes and scores
+  straight from Schoology each time, with a key that can only read grades.
+- **Averages Plus:** your Stripe customer and subscription IDs and status. Card
+  details stay with Stripe.
+- **Where:** everything is kept in Cloudflare's US jurisdiction, one store per student
+  (a leaderboard has one per class, and what a district's admin turned off has one per district).
+- **Nothing else.** No analytics, no tracking, no ads.
 
-- browser notifications for new grades, assignments, due dates, messages and
-  announcements;
-- calendar sync, with your due dates in Google Calendar or Apple Calendar;
-- Ask A.I., about 100 questions a day about your classes and studying.
+Everything kept about you can be downloaded from Settings (`GET /account/export`). The
+full list is on the [Your data](https://averages.io/your-data) page.
 
-You can cancel anytime in Settings › Plan.
+## Security
 
-## Your privacy
+- **Sessions** are sealed (AES-GCM) in an httpOnly, Secure cookie that lasts 15 days, or 30 when the student ticks "Stay signed in for 30 days".
+  The Worker keeps no copy.
+- **CORS** allows only `app.averages.io` and `averages.io`. Requests that change
+  something must be JSON from one of them. Blueprints (`blueprints.averages.app`) can call
+  two routes, with its own read-only key and never with the session cookie.
+- **Downloads** are looked up again on your own assignment or submission. The browser
+  only ever sends ids, and signed requests only ever go to `api.schoology.com`.
+- **OAuth** for Canva, Google and Microsoft uses PKCE with a one-time state, and tokens
+  are encrypted at rest. Errors carry our own short codes, never a token or a
+  provider's message.
+- **Rate limits** apply per student and per network.
+- **No secrets in the repo.** All of them are Cloudflare secrets.
 
-- **Your grades are never stored on our servers.** They pass through on the way to
-  your device and stop there.
-- **Nothing is sold.** Not your grades, not your name, not anything else.
-- **You choose how much is kept.** In Incognito mode nothing about you is stored on
-  our servers. In Classic mode your settings follow you to every device you sign in
-  on.
-- **Signing out cleans up.** Your data is cleared from that device, and Canva,
-  Google Drive and OneDrive are disconnected.
-- **Photos are checked on your device.** Profile photos and backgrounds are
-  screened for inappropriate content without ever being uploaded for the check.
+**Found a security problem?** Please email help@averages.io instead of opening a
+public issue.
 
-The details are in the [Privacy Policy](https://averages.io/privacy-policy), and
-everything kept about you is listed on the [Your data](https://averages.io/your-data)
-page.
+## Development
 
-## Help and feedback
+```bash
+npm install
+npm test        # the whole suite, under Node's TypeScript support (no framework)
+npm run dev     # local Worker on http://localhost:8787
+```
 
-- **Found a bug?** [Open an issue](https://github.com/averages-io/averages.io/issues).
-- **Have an idea?** [Share it in Discussions](https://github.com/averages-io/averages.io/discussions/categories/ideas).
-- **What's new:** see [Releases](https://github.com/averages-io/averages.io/releases).
-- **Anything else:** email [help@averages.io](mailto:help@averages.io).
+`main` is deployed by Cloudflare Workers Builds (`npm run build`, a TypeScript check,
+then `npx wrangler deploy`). Secrets, variables, feature switches and the one-time
+setup for each connection are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## API
+## License
 
-The app never talks to your school's platform directly. It goes through its own
-API, which is open source too:
-**[averages-io/averages.api](https://github.com/averages-io/averages.api)**.
+**GNU General Public License v3.0.** See [LICENSE](LICENSE). You're free to use, study,
+change and share this code. If you give out a changed version, you have to share its
+source under the same license.
 
-That's where sign-in, the data each page shows and Sync Across Devices live, so
-you can check exactly what is sent to your school and what is kept. It's under
-the same GPL v3 license as this repo.
-
-## Open source
-
-Averages.io's code is public so you can see exactly what it does with your data
-before you trust it with your grades. It is licensed under the
-[GNU General Public License v3.0](LICENSE): you are free to use, study, change
-and share it, and if you give out a changed version, you must share its source
-under the same license.
-
-The license covers the code only. The Averages.io name, logo and look are not
-included, so if you make your own version, please give it its own name.
-
-Want to work on the code? See [DEVELOPMENT.md](DEVELOPMENT.md).
+The license covers the code, not the Averages.io name, logo or look. Forks are welcome
+under their own name.
 
 ---
 
-Averages.io is an independent app made by a student. It is not made by, endorsed
-by or affiliated with your school or any school platform it connects to.
-Schoology and PowerSchool are trademarks of PowerSchool Holdings, Inc. Google Drive,
-Google Calendar and Google Classroom are trademarks of Google LLC. OneDrive is a
-trademark of the Microsoft group of companies. Canva is a trademark of Canva Pty Ltd.
+Averages.io is an independent app made by a student. It isn't made by, endorsed by or
+affiliated with any school platform it connects to. Schoology and PowerSchool are
+trademarks of PowerSchool Holdings, Inc. Google Drive and Google Calendar are
+trademarks of Google LLC. OneDrive is a trademark of the Microsoft group of companies.
+Canva is a trademark of Canva Pty Ltd. Stripe is a trademark of Stripe, Inc.
