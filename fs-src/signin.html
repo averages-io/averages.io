@@ -3065,6 +3065,10 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
   .si-why:hover, .si-why[aria-expanded="true"] { background: var(--inner); }
   .si-note { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--field); font-size: 13px; font-weight: 700; color: var(--ink-2); line-height: 1.5; }
   .si-note[hidden] { display: none; }
+  .si-swap { display: grid; }
+  .si-swap > * { grid-area: 1 / 1; }
+  .si-stay { display: flex; align-items: center; gap: 12px; padding: 10px 16px; text-align: left; transition: background-color .15s ease; }
+  .si-stay:hover { background: var(--inner); }
   .si-ask { display: grid; gap: 16px; }
   /* how to open it from Schoology: numbered steps, with the Apps icon drawn in the line */
   .si-how { padding: 16px; border-radius: 16px; background: var(--field); }
@@ -3232,7 +3236,10 @@ if (/[?&]signedout(=|&|$)/.test(location.search)) window.__avWipe();
             <div class="si-picked" id="siLaunchS"></div>
             <div class="si-age">
               <div class="si-chk"><button role="checkbox" aria-checked="false" id="siAge3"><span class="si-box" aria-hidden="true"><svg class="i"><use href="#i-ok"/></svg></span>I'm 13 or older</button></div>
-              <p class="si-note" id="siUnder3">Not 13 yet? That's fine. You'll use Incognito mode.</p>
+              <div class="si-swap">
+                <p class="si-note" id="siUnder3">Not 13 yet? That's fine. You'll use Incognito mode.</p>
+                <button class="si-note si-stay" role="checkbox" aria-checked="false" id="siStay"><span class="si-box" aria-hidden="true"><svg class="i"><use href="#i-ok"/></svg></span>Stay signed in for 30 days</button>
+              </div>
             </div>
             <p class="si-note" id="siOther" hidden>Someone else is signed in to Averages.io on this browser. Continue signs them out.</p>
             <button class="pp-btn primary" id="siContinue"><span>Continue</span></button>
@@ -4198,14 +4205,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     else if (e.key === 'Escape' && siIn.value) { e.preventDefault(); e.stopPropagation(); siIn.value = ''; resDraw(); }
   });
   $('siPicked').addEventListener('click', e => { if (e.target.closest('#siChange')) { SI.school = null; siSave(); schoolDraw(); siIn.focus(); } });
+  let STAY = false;
   // I'm 13 or older: asked on the school step and on Dev sign in; it's one answer, so both show it
   function ageDraw() {
     $('siAge3').setAttribute('aria-checked', SI.age13); $('siUnder3').style.visibility = SI.age13 ? 'hidden' : ''; $('siUnder3').setAttribute('aria-hidden', SI.age13);
+    $('siStay').style.visibility = SI.age13 ? '' : 'hidden'; $('siStay').setAttribute('aria-checked', STAY);
     $('siAge').setAttribute('aria-checked', SI.age13); $('siAge2').setAttribute('aria-checked', SI.age13); // Dev sign in has just the box
   }
   $('siAge').addEventListener('click', () => { SI.age13 = !SI.age13; siSave(); schoolDraw(); });
   $('siAge2').addEventListener('click', () => { SI.age13 = !SI.age13; siSave(); ageDraw(); });
   $('siAge3').addEventListener('click', () => { SI.age13 = !SI.age13; siSave(); ageDraw(); });
+  $('siStay').addEventListener('click', () => { STAY = !STAY; ageDraw(); });
   // Opened from inside Schoology (the API checked it was): who and which school, and whether someone else is signed in here
   let LAUNCH = null, OTHER = false;
   // this window came from Schoology: "Move to a real tab?" (averages-totab.js) asks only then
@@ -4227,8 +4237,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     }
     SI.school = { domain: LAUNCH.domain, name: (SCHOOLS.find(s => s.domain === LAUNCH.domain) || {}).name || LAUNCH.domain };
     siSave(); saveAge(); rememberSchool(); setHint(false); fromSchoology();
-    try { localStorage.setItem('averages_launch_last', LAUNCH.uid); } catch (e) {}
-    location.href = `${API}/auth/schoology/continue?under13=${SI.age13 ? '0' : '1'}`;
+    const stay = SI.age13 && STAY;
+    try { localStorage.setItem('averages_launch_last', LAUNCH.uid); localStorage.setItem('averages_launch_stay', stay ? '30' : '15'); } catch (e) {}
+    location.href = `${API}/auth/schoology/continue?under13=${SI.age13 ? '0' : '1'}${stay ? '&stay=30' : ''}`;
     setTimeout(() => { if (document.visibilityState === 'visible') unstick(); }, 20000);
   }
   $('siContinue').addEventListener('click', launchGo);
@@ -4377,11 +4388,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         fromSchoology();
         const me = r.ok ? await r.clone().json().catch(() => null) : null;
         if (!me || String(me.uid) !== who.uid) {   // the same student already signed in goes straight on, below
-          let last = ''; try { last = localStorage.getItem('averages_launch_last') || ''; } catch (e) {}
+          let last = '', stay = ''; try { last = localStorage.getItem('averages_launch_last') || ''; stay = localStorage.getItem('averages_launch_stay') || ''; } catch (e) {}
           LAUNCH = who; OTHER = !!me;
-          if (last !== who.uid) SI.age13 = false;   // the last answer was someone else's
+          if (last !== who.uid) { SI.age13 = false; stay = ''; }   // the last answers were someone else's
+          STAY = stay === '30';
           // been here before, 13 or older and nobody else signed in: nothing to ask
-          if (!OTHER && last === who.uid && SI.age13) { launchGo(); return; }
+          if (!OTHER && last === who.uid && SI.age13 && stay) { launchGo(); return; }
           await Promise.race([schoolsP, new Promise(ok => setTimeout(ok, 1500))]); show('launch', false); reveal(); return;
         }
       }
