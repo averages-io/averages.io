@@ -4677,7 +4677,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       }
       if (k === 'socancel') { meMenu.querySelector('.me-so').innerHTML = meItem('signout', 'out', 'Sign out', '', '', ' danger'); meMenu.querySelector('[data-me="signout"]').focus({ preventScroll: true }); return; }
       meClose(true);
-      ({ profile: () => FSX.go('settings', { section: 'account' }), customize: () => FSX.go('home', { customize: 1 }), settings: () => FSX.go('settings'), soyes: () => FSX.signOut() }[k] || (() => {}))();
+      ({ profile: () => FSX.go('settings', { section: 'account', edit: 'profile' }), customize: () => FSX.go('home', { customize: 1 }), settings: () => FSX.go('settings'), soyes: () => FSX.signOut() }[k] || (() => {}))();
     });
   }
   // ---------- Customize this page: each column's cards, dragged into order and switched on or off ----------
@@ -6269,6 +6269,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     render();
     FSX.cascade(sel ? $(id).querySelectorAll(sel) : $(id).children);
   }
+  const tabParts = t => t === 'assignments' ? [['agBody', () => { agRender(false); countUpAll($('asgPage').querySelectorAll('.ag-tab em, .ag-sum b')); }, '.ag-gh, .ag-row, .ag-none']]
+      : t === 'members' ? [['mbList', () => { mbSumLine(); countUpAll($('mbSum').querySelectorAll('b')); mbList(); }, '.mb-sec'], ['mbDet', mbDet, '.mb-det > *']]
+      : t === 'updates' ? [['upFeed', () => upFeed(false), '.up-gh, .up-post, .up-none']]
+      : t === 'grades' ? [['grdTop', () => { gdSumLine(); gdTop(true); }, '.gd-card, .gd-ch'], ['grdCats', gdCats, '.gd-cat, .gd-total'], ['grdWork', gdWork, '.gd-row, .gd-none']]
+      : t === 'materials' ? [['mpStats', () => { mpStats(); countUpAll($('mpStats').querySelectorAll('.mp-stat b')); }, '.mp-stat'], ['mpBox', () => mpRender(false), '.mp-head, .mp-row, .mp-none, .mp-empty, .mp-vh, .mp-paper, .mp-pager, .mp-dots, .mp-dl, .mp-work > *, .mp-linkcard']] : [];
+  // each tab is revealed once per page load: after that it's simply there
+  const REVEALED = new Set();
+  function revealTab(t) {
+    if (REVEALED.has(t)) {
+      document.querySelectorAll('.hub-main, .rail, #matPage, #asgPage, #grdPage, #updPage, #mbrPage').forEach(pg => { if (!pg.hidden && pg.getAnimations) pg.getAnimations({ subtree: true }).forEach(a => { if (a.animationName && a.effect.getTiming().iterations !== Infinity) a.finish(); }); });
+      return;
+    }
+    if (t === 'overview' && SYNC_PENDING.size) return;   // still loading: it's revealed as it lands
+    REVEALED.add(t);
+    if (!calm() && !(t === 'materials' && MP.file)) (t === 'overview' ? PARTS : tabParts(t)).forEach(([id, render, sel]) => { if (!SYNC_PENDING.has(id)) land(id, render, sel); });
+  }
   let loading = false, spin = null;
   $('syncLabel').textContent = FSX.synced(); $('refresh').setAttribute('aria-label', `Refresh ${ME.name}. ${FSX.synced()}.`); $('refresh').title = `Refresh ${ME.name}`;
   // While a sync is loading, each section's options are grayed out and can't be used until that section lands,
@@ -6283,7 +6299,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     grdTop: ['bundle', 'gradebook'], grdCats: 'gradebook', grdWork: 'gradebook', mpStats: ['folders', 'files', 'gradebook'], mpBox: ['folders', 'files', 'gradebook'] };
   function syncRun(first) {
     if (loading) return;
-    loading = true; const S = FSX.sync(first);
+    loading = true; const S = FSX.sync(first), from = HUB_TAB;
     if (!first) { closeMenu(); document.body.classList.add('syncing'); }
     // a sync closes any open details and lets go of the selected file, so nothing shows stale info
     if (!first && (DET || SEL)) { SEL = null; DET = false; store.set('fshub_det', false); $('mList').querySelectorAll('.is-sel').forEach(x => { x.classList.remove('is-sel'); x.setAttribute('aria-pressed', 'false'); }); renderDet(); }
@@ -6293,11 +6309,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (!first && !calm() && icon.animate) spin = icon.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
     if (!first && GVIEW !== 'now') setGView('now');   // a refresh always comes back to Your grade
     // the tab you're on syncs too: Assignments and Materials get skeletons, then every row lands
-    const parts = PARTS.concat(HUB_TAB === 'assignments' ? [['agBody', () => { agRender(false); countUpAll($('asgPage').querySelectorAll('.ag-tab em, .ag-sum b')); }, '.ag-gh, .ag-row, .ag-none']]
-      : HUB_TAB === 'members' ? [['mbList', () => { mbSumLine(); countUpAll($('mbSum').querySelectorAll('b')); mbList(); }, '.mb-sec'], ['mbDet', mbDet, '.mb-det > *']]
-      : HUB_TAB === 'updates' ? [['upFeed', () => upFeed(false), '.up-gh, .up-post, .up-none']]
-      : HUB_TAB === 'grades' ? [['grdTop', () => { gdSumLine(); gdTop(true); }, '.gd-card, .gd-ch'], ['grdCats', gdCats, '.gd-cat, .gd-total'], ['grdWork', gdWork, '.gd-row, .gd-none']]
-      : HUB_TAB === 'materials' ? [['mpStats', () => { mpStats(); countUpAll($('mpStats').querySelectorAll('.mp-stat b')); }, '.mp-stat'], ['mpBox', () => mpRender(false), '.mp-head, .mp-row, .mp-none, .mp-empty, .mp-vh, .mp-paper, .mp-pager, .mp-dots, .mp-dl, .mp-work > *, .mp-linkcard']] : []);
+    const parts = PARTS.concat(tabParts(HUB_TAB));
     parts.forEach(([id]) => { $(id).innerHTML = SKEL[id](); syncLock(id, true); SYNC_PENDING.add(id); if (id === 'grdTop') chartSkel($('gdSkel'), 'line'); });
     if (HUB_TAB === 'grades') $('gdSum').innerHTML = bar('200px', 12);
     if (HUB_TAB === 'updates') upSkelTop();
@@ -6312,6 +6324,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     parts.forEach(([id, render, sel]) => S.wait(SYNC_NEEDS[id] || 'bundle').then(() => {
       SYNC_PENDING.delete(id); syncLock(id, false); land(id, render, sel);
       if (--left) return;
+      if (HUB_TAB === from) REVEALED.add(from);
       loading = false; document.body.classList.remove('syncing'); b.classList.remove('loading'); b.removeAttribute('aria-busy');
       if (spin) { const a = ((spin.currentTime || 0) % 800) / 800 * 360; spin.cancel(); spin = null; if (!calm()) icon.animate([{ transform: `rotate(${a}deg)` }, { transform: 'rotate(360deg)' }], { duration: Math.max(160, (360 - a) / 360 * 800), easing: 'cubic-bezier(.25, .7, .35, 1)' }); }
       if (!first) { $('syncLabel').textContent = 'Synced just now'; b.setAttribute('aria-label', `Refresh ${ME.name}. Synced just now.`); toast(S.say(`${ME.name} is up to date.`)); }
@@ -6319,7 +6332,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   $('refresh').addEventListener('click', () => syncRun(false));
   // the first reveal: placeholders, then every section again. Potato mode keeps what's already drawn
-  window.addEventListener('fs:ready', () => { if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
+  window.addEventListener('fs:ready', () => { REVEALED.delete(HUB_TAB); if (!document.body.classList.contains('potato-mode')) syncRun(true); }, { once: true });
 
   // ---------- Materials tab ----------
   const MP_EXTRA = [];
@@ -7879,12 +7892,13 @@ window.AveragesHelp = {
     document.querySelectorAll('[data-hubtab].hub-tab').forEach(b => { const on = b.dataset.hubtab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     const crumb = document.querySelector('.top .crumb');
     crumb.innerHTML = `<a href="#" data-toast="the Courses page">Courses</a><span class="crumb-sep" aria-hidden="true">/</span>` + (t !== 'overview' ? `<a href="#" data-hubtab="overview">${esc(ME.name)}</a><span class="crumb-sep" aria-hidden="true">/</span><strong>${mat ? 'Materials' : asg ? 'Assignments' : upd ? 'Updates' : mbr ? 'Members' : lbd ? 'Leaderboard' : 'Grades'}</strong>` : `<strong>${esc(ME.name)}</strong>`);
-    if (mat) { mpStats(); mpRender(true); mpScroll('tabs'); ['mpStats', 'mpBox'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); }
-    if (asg) { agRender(true); agInkMove(false); mpScroll('tabs'); if (SYNC_PENDING.has('agBody')) $('agBody').innerHTML = SKEL.agBody(); }
-    if (grd) { gdRender(true); mpScroll('tabs'); ['grdTop', 'grdCats', 'grdWork'].forEach(id => { if (SYNC_PENDING.has(id)) { $(id).innerHTML = SKEL[id](); if (id === 'grdTop') chartSkel($('gdSkel'), 'line'); } }); gdSeenSoon(); }
-    if (upd) { upRender(true); mpScroll('tabs'); ['upFeed'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); if (SYNC_PENDING.has('upFeed')) upSkelTop(); }
+    if (mat) { mpStats(); mpRender(!!MP.file); mpScroll('tabs'); ['mpStats', 'mpBox'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); }
+    if (asg) { agRender(false); agInkMove(false); mpScroll('tabs'); if (SYNC_PENDING.has('agBody')) $('agBody').innerHTML = SKEL.agBody(); }
+    if (grd) { gdRender(false); mpScroll('tabs'); ['grdTop', 'grdCats', 'grdWork'].forEach(id => { if (SYNC_PENDING.has(id)) { $(id).innerHTML = SKEL[id](); if (id === 'grdTop') chartSkel($('gdSkel'), 'line'); } }); gdSeenSoon(); }
+    if (upd) { upRender(false); mpScroll('tabs'); ['upFeed'].forEach(id => { if (SYNC_PENDING.has(id)) $(id).innerHTML = SKEL[id](); }); if (SYNC_PENDING.has('upFeed')) upSkelTop(); }
     if (mbr) { $('mbGrid').classList.remove('det'); mbRender(); mpScroll('tabs'); if (SYNC_PENDING.has('mbList')) { $('mbList').innerHTML = SKEL.mbList(); $('mbSum').innerHTML = bar('240px', 12); } if (SYNC_PENDING.has('mbDet')) $('mbDet').innerHTML = SKEL.mbDet(); }
     if (lbd) { mpScroll('tabs'); lbOpen(); } else if (window.AvLeaderboard) window.AvLeaderboard.close();
+    revealTab(t);
     if (!fromHash) mpPush(mat ? mpHash() : asg ? agHash() : grd ? '#grades' : upd ? '#updates' : mbr ? mbHashOf() : lbd ? '#leaderboard' : '');
     if (typeof marquee === 'function') marquee(true);
   }

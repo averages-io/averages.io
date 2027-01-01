@@ -4692,7 +4692,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       if (k === 'socancel') { meMenu.querySelector('.me-so').innerHTML = meItem('signout', 'out', 'Sign out', '', '', ' danger'); meMenu.querySelector('[data-me="signout"]').focus({ preventScroll: true }); return; }
       meClose(true);
       if (window.SG_ME && window.SG_ME(k)) return;
-      ({ profile: () => FSX.go('settings', { section: 'account' }), customize: () => FSX.go('home', { customize: 1 }), settings: () => FSX.go('settings'), soyes: () => FSX.signOut() }[k] || (() => {}))();
+      ({ profile: () => FSX.go('settings', { section: 'account', edit: 'profile' }), customize: () => FSX.go('home', { customize: 1 }), settings: () => FSX.go('settings'), soyes: () => FSX.signOut() }[k] || (() => {}))();
     });
   }
   function meClose(refocus) {
@@ -4827,6 +4827,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   { const q = FSX.q.get('section') || SG_SECS.find(k => FSX.q.has(k)); if (q && SG_SECS.includes(q)) SG.sec = q; }
   // back from Stripe: ?section=plan&billing=success, cancelled (checkout) or portal (Manage plan)
   const BACK = FSX.q.get('billing') || '';
+  // ?edit=profile, from an Edit profile button on another page: the popup opens, once
+  const EDIT_ME = FSX.q.get('edit') === 'profile';
+  if (EDIT_ME) { SG.sec = 'account'; try { const u = new URL(location.href); u.searchParams.delete('edit'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) {} }
   if (BACK) SG.sec = 'plan';
   // the API sent them back here from something that's off (connecting Canva, Google Drive or OneDrive)
   const OFF_BACK = FSX.q.get('feature_off') || '';
@@ -4841,7 +4844,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const bySchool = k => (LIVE.school || FSD.me.schoolOff || []).includes(k);
   const BYS = 'Turned off by your school.';
   const SWB = {};   // switches waiting for an answer (turnTo): { on, slow }
-  const SGV = { q: '', open: innerWidth > 860 || !!BACK };
+  const SGV = { q: '', open: innerWidth > 860 || !!BACK || EDIT_ME };
   // authorized = the choice kept on this device by averages-ask.js (it adds the top-bar button, the page and the sidebar link)
   Object.defineProperty(SGV, 'askAuth', { enumerable: true, get: () => !!(window.AvAsk && window.AvAsk.userOn()), set: v => { if (window.AvAsk) window.AvAsk.setOn(!!v); } });
   // a model's own page (?section=ai&model=ask-ai) opens straight on it after a refresh
@@ -6740,6 +6743,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   addEventListener('resize', () => ddClose());
   // the gear in the profile menu: Edit profile and Settings work here
   window.SG_ME = k => { if (k === 'potato') { redraw(); return true; } if (k === 'profile') { if (!PROF_LOCKED) editProfile(); return true; } if (k === 'settings') { openSec('account', true); return true; } return false; };
+  if (EDIT_ME && !PROF_LOCKED) window.addEventListener('fs:ready', () => setTimeout(editProfile, 300), { once: true });
   addEventListener('resize', () => { if (innerWidth > 860 && !SGV.open) { SGV.open = true; sgAll(); } });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { if (SG.sec === 'appearance') sgPane(); });
 

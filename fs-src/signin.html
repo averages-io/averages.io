@@ -4175,7 +4175,16 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       : `<div class="si-none">No schools match. You can also type your school's Schoology address, like yourdistrict.schoology.com.</div>`;
     siRes.hidden = false; siIn.setAttribute('aria-expanded', 'true'); siSel(0);
   }
-  const SIGNS_IN = {};   // a school's address: whether its students sign in on this page (the API says)
+  // a school's address: whether its students sign in on this page (the API says). undefined: asked, no answer yet. null: couldn't ask
+  const SIGNS_IN = {};
+  let justPicked = false;
+  function askSchool(dom) {
+    if (dom in SIGNS_IN) return;
+    SIGNS_IN[dom] = undefined;
+    const say = v => { if (SIGNS_IN[dom] !== undefined) return; SIGNS_IN[dom] = v; if (SI.view === 'school') schoolDraw(); };
+    setTimeout(() => say(null), 4000);
+    fetch(API + '/auth/schoology/status?domain=' + encodeURIComponent(dom), { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => say(j && typeof j.here === 'boolean' ? j.here : null), () => say(null));
+  }
   function schoolDraw() {
     const s = SI.school;
     $('siFw').hidden = !!s; $('siPicked').hidden = !s;
@@ -4184,23 +4193,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     // ticking the box keeps the card the same size: the "Not 13 yet?" line keeps its room, just unseen
     $('siUnder').hidden = !s;
     $('siUnder').style.visibility = SI.age13 ? 'hidden' : ''; $('siUnder').setAttribute('aria-hidden', SI.age13);
-    $('siGo').disabled = !s; $('siGoHint').textContent = s ? `You'll log in on ${s.domain}, then come back here.` : 'Pick your school first.';
+    if (s) askSchool(s.domain);
+    const asking = !!s && SIGNS_IN[s.domain] === undefined;
+    $('siGo').disabled = !s || asking; $('siGoHint').textContent = asking ? 'Checking your school…' : s ? `You'll log in on ${s.domain}, then come back here.` : 'Pick your school first.';
     // a school that doesn't sign in here: Log in opens its Schoology, where Averages.io is opened from
     const away = !!s && SIGNS_IN[s.domain] === false;
-    $('siAgeF').hidden = away; $('siAsk').hidden = $('siHow').hidden = !away;
+    $('siAgeF').hidden = !s || asking || away; $('siAsk').hidden = $('siHow').hidden = !away;
     $('siLead').textContent = away ? 'Students at your school open Averages.io from inside Schoology.' : 'Find your school, then log in on its own sign-in page. Averages.io never sees your password.';
     if (away) $('siGoHint').textContent = `Opens ${s.domain}.`;
-    if (s && !(s.domain in SIGNS_IN)) {
-      SIGNS_IN[s.domain] = undefined;
-      fetch(API + '/auth/schoology/status?domain=' + encodeURIComponent(s.domain), { credentials: 'omit' }).then(r => (r.ok ? r.json() : null))
-        .then(j => { if (j && typeof j.here === 'boolean') { SIGNS_IN[s.domain] = j.here; if (SI.view === 'school') schoolDraw(); } else delete SIGNS_IN[s.domain]; }, () => { delete SIGNS_IN[s.domain]; });
-    }
+    if (justPicked && !asking) { justPicked = false; $(away ? 'siGo' : 'siAge').focus({ preventScroll: true }); }
   }
-  function pick(dom, name) { SI.school = { domain: dom, name }; siSave(); siIn.value = ''; resDraw(); schoolDraw(); $('siAge').focus({ preventScroll: true }); }
+  function pick(dom, name) { SI.school = { domain: dom, name }; siSave(); siIn.value = ''; resDraw(); justPicked = true; if (SIGNS_IN[dom] === null) delete SIGNS_IN[dom]; schoolDraw(); }
   siIn.addEventListener('input', resDraw);
   siIn.addEventListener('focus', resDraw);
   siIn.addEventListener('blur', () => { siRes.hidden = true; siIn.setAttribute('aria-expanded', 'false'); });
   siRes.addEventListener('mousedown', e => e.preventDefault());
+  siRes.addEventListener('pointerover', e => { const o = e.target.closest('.si-opt'); if (o) askSchool(o.dataset.dom); });   // so the answer is usually in by the click
   siRes.addEventListener('click', e => { const o = e.target.closest('.si-opt'); if (o) pick(o.dataset.dom, o.dataset.name); });
   siIn.addEventListener('keydown', e => {
     const os = siOpts(), i = os.findIndex(o => o.classList.contains('sel'));

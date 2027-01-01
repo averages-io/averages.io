@@ -2593,7 +2593,7 @@
       if ((c = FSX.classNamed(t))) { FSX.hub(c.id); return true; }
       if ((m = t.match(/^the calendar, showing (.+) only$/i)) && (c = FSX.classNamed(m[1]))) { FSX.go('calendar', { course: c.id }); return true; }
       if (/^turn in, on the assignments page$/i.test(t)) { FSX.go('assignments', { turnin: 1 }); return true; }
-      if (/your profile settings|edit profile/i.test(t)) { FSX.go('settings', { section: 'account' }); return true; }
+      if (/your profile settings|edit profile/i.test(t)) { FSX.go('settings', { section: 'account', edit: 'profile' }); return true; }
       if (/in schoology|schoology, in a new tab|schoology account/i.test(t)) {
         var path = /grades|report card/i.test(t) ? '/grades/grades' : /calendar/i.test(t) ? '/calendar' : /messages/i.test(t) ? '/messages' : /courses|members/i.test(t) ? '/courses' : /account settings/i.test(t) ? '/settings' : '/home';
         if (FSX.course && /this course|this update/i.test(t)) path = '/course/' + FSX.course + (/update/i.test(t) ? '/updates' : '/materials');
