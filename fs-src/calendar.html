@@ -4274,8 +4274,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
         const keep = show.map((e, i) => [e, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).slice(0, cap - 1).map(x => x[0]);
         vis = show.filter(e => keep.includes(e)); hid = show.filter(e => !keep.includes(e)); }
       const dots = [...new Set(evs.map(e => cls(e).color))].slice(0, 4).map(c => `<i style="--c:${c}"></i>`).join('');
-      cells += `<div class="cm-d${out ? ' out' : ''}${we ? ' we' : ''}${off ? ' off' : ''}${k === TODAY_K ? ' today' : ''}" data-day="${k}" role="gridcell" aria-label="${WDL[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}${evs.length ? `, ${evs.length} ${evs.length === 1 ? 'thing' : 'things'}` : ''}">
-        <div class="cm-n"><b>${d.getDate() === 1 && out ? MON3[d.getMonth()] + ' 1' : d.getDate()}</b></div>${off && ofCls(off) && ofType(off, CAL.type) ? chip(off) : ''}
+      cells += `<div class="cm-d${out ? ' out' : ''}${we ? ' we' : ''}${off ? ' off' : ''}${k === TODAY_K ? ' today' : ''}" data-day="${k}" role="gridcell" aria-label="${WDL[d.getDay()]}, ${AvI18n.monthDay(d, true)}${evs.length ? `, ${evs.length} ${evs.length === 1 ? 'thing' : 'things'}` : ''}">
+        <div class="cm-n"><b>${d.getDate() === 1 && out ? AvI18n.monthDay(d) : d.getDate()}</b></div>${off && ofCls(off) && ofType(off, CAL.type) ? chip(off) : ''}
         ${vis.map(e => chip(e)).join('')}${hid.length ? `<button class="ce-more" data-more="${k}" aria-haspopup="dialog" aria-expanded="false" aria-label="${hid.length} more: ${esc(hid.map(e => e.t).join(', '))}"><span class="mk" aria-hidden="true">${[...new Set(hid.map(e => cls(e).color))].slice(0, 3).map(c => `<i style="--c:${c}"></i>`).join('')}</span>${hid.length} more${hid.some(e => e.st === 'missing') ? ' <em>· missing</em>' : ''}</button>` : ''}
         <span class="cm-dots" aria-hidden="true">${dots}</span></div>`;
     }
@@ -4299,7 +4299,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), n = list.filter(e => dOf(e.date).getFullYear() === y && dOf(e.date).getMonth() === m && e.kind !== 'off').length;
       let g = WDS.map(w => `<span class="wd" aria-hidden="true">${w[0]}</span>`).join('') + '<span></span>'.repeat(col(first));
       for (let d = 1; d <= days; d++) { const k = key(new Date(y, m, d)), evs = onDay(k, list), dots = [...new Set(evs.filter(e => e.kind !== 'off').map(e => cls(e).color))].slice(0, 3);
-        const off = offOn(k), lab = `${MON[m]} ${d}${evs.length ? `, ${evs.length} ${evs.length === 1 ? 'thing' : 'things'}` : ''}${off ? ', no school' : ''}`;
+        const off = offOn(k), lab = `${AvI18n.monthDay(new Date(y, m, d), true)}${evs.length ? `, ${AvI18n.t(`${evs.length} ${evs.length === 1 ? 'thing' : 'things'}`)}` : ''}${off ? `, ${AvI18n.t('no school')}` : ''}`;
         g += evs.length || k === TODAY_K ? `<button class="cy-d${k === TODAY_K ? ' today' : ''}${off ? ' off' : ''}" data-yday="${k}" aria-label="${lab}">${d}<span class="dots">${dots.map(c => `<i style="--c:${c}"></i>`).join('')}</span></button>` : `<span class="cy-d${off ? ' off' : ''}">${d}<span class="dots"></span></span>`; }
       const now = y === TODAY_D.getFullYear() && m === TODAY_D.getMonth();
       return `<div class="cy-m${now ? ' now' : ''}"><button class="cy-t" data-ymonth="${y}-${m}"><b>${mn}</b><small>${n ? `${n} ${n === 1 ? 'thing' : 'things'}` : ''}</small></button><div class="cy-g">${g}</div></div>`; }).join('')}</div>`;
@@ -4317,14 +4317,14 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const q = CAL.q, list = EV.filter(e => ofCls(e) && ofType(e, CAL.type) && (e.t + ' ' + cls(e).name + ' ' + (e.place || '') + ' ' + (e.c !== 'school' ? C[e.c].teacher : '')).toLowerCase().includes(q)).sort(sortE);
     if (!list.length) return `<div class="cal-none"><b>Nothing matches "${esc(q)}"</b>Try another word, or show everything.</div>`;
     const days = [...new Set(list.map(e => e.date))];
-    return days.map(k => { const d = dOf(k); return `<div class="cs-day"><h3>${k === TODAY_K ? 'Today' : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}<small>${d.getFullYear() !== TODAY_D.getFullYear() ? d.getFullYear() : ''}</small></h3><div class="cs-box">${list.filter(e => e.date === k).map(e => rowHTML(e)).join('')}</div></div>`; }).join('');
+    return days.map(k => { const d = dOf(k); return `<div class="cs-day"><h3>${k === TODAY_K ? 'Today' : `${WD[d.getDay()]}, ${AvI18n.monthDay(d)}`}<small>${d.getFullYear() !== TODAY_D.getFullYear() ? d.getFullYear() : ''}</small></h3><div class="cs-box">${list.filter(e => e.date === k).map(e => rowHTML(e)).join('')}</div></div>`; }).join('');
   }
 
   function calLabel() {
     const y = CAL.at.getFullYear(), m = CAL.at.getMonth();
     if (CAL.q) return `Search <small>${EV.filter(e => ofCls(e) && ofType(e, CAL.type) && (e.t + ' ' + cls(e).name + ' ' + (e.place || '') + ' ' + (e.c !== 'school' ? C[e.c].teacher : '')).toLowerCase().includes(CAL.q)).length} found</small>`;
     if (CAL.view === 'year') { const sy = schoolYear(CAL.at); return `${sy}-${String(sy + 1).slice(2)} <small>School year</small>`; }
-    if (CAL.view === 'week') { const s = weekStart(CAL.at), e = addD(s, 6); return `${MON3[s.getMonth()]} ${s.getDate()} to ${s.getMonth() === e.getMonth() ? '' : MON3[e.getMonth()] + ' '}${e.getDate()} <small>${e.getFullYear()}</small>`; }
+    if (CAL.view === 'week') { const s = weekStart(CAL.at), e = addD(s, 6); return `${AvI18n.span(s, e)} <small>${e.getFullYear()}</small>`; }
     return `${MON[m]} <small>${y}</small>`;
   }
   // is today already in view (then Today has nothing to do)
@@ -4412,7 +4412,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const placeAt = (el, p) => { el.style.left = Math.max(16, Math.min(p.left, innerWidth - el.offsetWidth - 16)) + 'px'; el.style.top = Math.max(16, Math.min(p.top, innerHeight - el.offsetHeight - 16)) + 'px'; };
   function popOpen(k, from, at) {
     popClose(); const d = dOf(k), evs = onDay(k, shownE()), off = EV.find(e => e.kind === 'off' && e.date === k);
-    document.body.insertAdjacentHTML('beforeend', `<div class="cal-pop${calm() || at ? '' : ' in'}${at ? ' swap' : ''}" role="dialog" aria-label="${WDL[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}"><div class="cal-pop-h"><div><b>${k === TODAY_K ? 'Today' : WDL[d.getDay()]}</b><small>${MON[d.getMonth()]} ${d.getDate()}${off ? ' · ' + esc(off.t) : ''}</small></div><span class="cal-pop-acts">${CAL.view !== 'week' ? `<button class="cal-pop-wk" data-popweek="${k}">${ico('cal')}Week</button>` : ''}<button class="ibtn" data-popx aria-label="Close" style="width:32px;height:32px">${ico('x')}</button></span></div>
+    document.body.insertAdjacentHTML('beforeend', `<div class="cal-pop${calm() || at ? '' : ' in'}${at ? ' swap' : ''}" role="dialog" aria-label="${WDL[d.getDay()]}, ${AvI18n.monthDay(d, true)}"><div class="cal-pop-h"><div><b>${k === TODAY_K ? 'Today' : WDL[d.getDay()]}</b><small>${AvI18n.monthDay(d, true)}${off ? ' · ' + esc(off.t) : ''}</small></div><span class="cal-pop-acts">${CAL.view !== 'week' ? `<button class="cal-pop-wk" data-popweek="${k}">${ico('cal')}Week</button>` : ''}<button class="ibtn" data-popx aria-label="Close" style="width:32px;height:32px">${ico('x')}</button></span></div>
       ${evs.map(e => chip(e, '', true)).join('') || '<p class="cu-none">Nothing on this day.</p>'}</div>`);
     const el = document.body.lastElementChild; if (at) placeAt(el, at); else popPlace(el, from.getBoundingClientRect(), false);
     pop = { el, from, kind: 'day', day: k, t0: performance.now() }; if (from.matches('[aria-expanded]')) from.setAttribute('aria-expanded', 'true');
@@ -4425,7 +4425,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     popClose(); CAL.sel = id;
     document.querySelectorAll('[data-ev]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ev === id));
     const bd = back && dOf(back.day);
-    document.body.insertAdjacentHTML('beforeend', `<div class="cal-pop cal-det${calm() || back ? '' : ' in'}${back ? ' swap' : ''}" role="dialog" aria-labelledby="cdT">${back ? `<button class="cal-back" data-popback="${back.day}">${ico('chev-l')}${back.day === TODAY_K ? 'Today' : WDL[bd.getDay()]}, ${MON3[bd.getMonth()]} ${bd.getDate()}</button>` : ''}${detHTML(e)}</div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="cal-pop cal-det${calm() || back ? '' : ' in'}${back ? ' swap' : ''}" role="dialog" aria-labelledby="cdT">${back ? `<button class="cal-back" data-popback="${back.day}">${ico('chev-l')}${back.day === TODAY_K ? 'Today' : WDL[bd.getDay()]}, ${AvI18n.monthDay(bd)}</button>` : ''}${detHTML(e)}</div>`);
     const el = document.body.lastElementChild; if (back) placeAt(el, back.at); else popPlace(el, at, true);
     pop = { el, from, kind: 'det', id, t0: performance.now(), back };
     (el.querySelector('.cd-acts .btn') || el.querySelector('[data-popx]')).focus({ preventScroll: true });
@@ -4438,7 +4438,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
 
   // ---------- the rail ----------
   const fact = (k, v, cl = '') => `<span class="cd-fact${cl}"><small>${k}</small>${v}</span>`;
-  const longDate = e => { const d = dOf(e.date); return `${e.date === TODAY_K ? 'Today' : WDL[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`; };
+  const longDate = e => { const d = dOf(e.date); return `${e.date === TODAY_K ? 'Today' : WDL[d.getDay()]}, ${AvI18n.monthDay(d)}`; };
   function detHTML(e) {
     const c = cls(e), miss = e.st === 'missing';
     // the status, the same as everywhere (FSX.st), a size down to fit the card
@@ -4465,15 +4465,17 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const list = EV.filter(e => ofCls(e) && e.kind !== 'off' && !isDone(e)).sort(sortE);
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => key(addD(TODAY_D, i)));
     $('calUp').innerHTML = days.map((k, i) => { const l = list.filter(e => e.date === k && e.st !== 'missing'), off = EV.find(e => e.kind === 'off' && e.date === k), d = dOf(k); if (!l.length && !off) return '';
-        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : FSX.countdown() ? `In ${i} days` : `${WD[d.getDay()]}, ${MON3[d.getMonth()]} ${d.getDate()}`}</small>${off ? `<p class="cu-none">${esc(off.t)} · <span>Break</span></p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
+        return `<div class="cu-day"><small${i === 0 ? ' class="today"' : ''}>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : FSX.countdown() ? `In ${i} days` : `${WD[d.getDay()]}, ${AvI18n.monthDay(d)}`}</small>${off ? `<p class="cu-none">${esc(off.t)} · <span>Break</span></p>` : ''}${l.map(e => rowHTML(e, 'cu-row')).join('')}</div>`; }).join('')
       || '<p class="cu-none">Nothing in the next week.</p>';
     if (typeof marquee === 'function') marquee(false);
   }
   function calOff() {
     const seen = new Set(), list = EV.filter(e => e.kind === 'off' && e.date >= TODAY_K).sort(sortE).filter(e => { if (seen.has(e.t)) return false; seen.add(e.t); return true; }).slice(0, 4);
     $('calOff').innerHTML = list.map(e => { const all = EV.filter(x => x.kind === 'off' && x.t === e.t), d0 = dOf(all[0].date), d1 = dOf(all[all.length - 1].date), n = Math.round((dOf(e.date) - TODAY_D) / 864e5);
-      const span = all.length > 1 ? `${MON3[d0.getMonth()]} ${d0.getDate()} to ${d0.getMonth() === d1.getMonth() ? '' : MON3[d1.getMonth()] + ' '}${d1.getDate()}` : `${WD[d0.getDay()]}, ${MON3[d0.getMonth()]} ${d0.getDate()}`;
-      return `<button class="cu-row" data-ev="${e.id}" aria-pressed="${CAL.sel === e.id}" style="--c:${SCHOOL.color}"><span class="ev-mk school" aria-hidden="true">${SUN}</span><span class="tx"><b>${esc(e.t)}</b><small>${span}${all.length > 1 ? ` · ${all.length} days` : ''}</small></span><span class="when">${n === 1 ? 'Tomorrow' : `In ${n} days`}</span></button>`; }).join('')
+      const span = all.length > 1 ? `${AvI18n.span(d0, d1)}` : `${WD[d0.getDay()]}, ${AvI18n.monthDay(d0)}`;
+      // already on: how many of its days are left, today included
+      const left = all.filter(x => x.date >= TODAY_K).length, when = all[0].date <= TODAY_K ? (all.length === 1 ? 'Today' : left === 1 ? '1 day left' : `${left} days left`) : n === 1 ? 'Tomorrow' : `In ${n} days`;
+      return `<button class="cu-row" data-ev="${e.id}" aria-pressed="${CAL.sel === e.id}" style="--c:${SCHOOL.color}"><span class="ev-mk school" aria-hidden="true">${SUN}</span><span class="tx"><b>${esc(e.t)}</b><small>${span}${all.length > 1 ? ` · ${all.length} days` : ''}</small></span><span class="when">${when}</span></button>`; }).join('')
       || '<p class="cu-none">No days off coming up.</p>';
   }
   function calMeta() {
@@ -4750,7 +4752,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const had = f => f.days.every(k => EV.some(e => e.date === k && e.kind === f.kind && (e.t === f.t || e.kind === 'off')));
   let cim = null;
   const fmtKB = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-  const spanOf = f => { const a = dOf(f.days[0]), b = dOf(f.days[f.days.length - 1]); return f.days.length === 1 ? `${WDL[a.getDay()]}, ${MON3[a.getMonth()]} ${a.getDate()}` : `${MON3[a.getMonth()]} ${a.getDate()} to ${a.getMonth() === b.getMonth() ? '' : MON3[b.getMonth()] + ' '}${b.getDate()} · ${f.days.length} school days`; };
+  const spanOf = f => { const a = dOf(f.days[0]), b = dOf(f.days[f.days.length - 1]); return f.days.length === 1 ? `${WDL[a.getDay()]}, ${AvI18n.monthDay(a)}` : `${AvI18n.span(a, b)} · ${f.days.length} school days`; };
   function cimTop() { return `<div class="cim-top"><div class="tx"><h2 id="cimT">Import a calendar</h2><small>Add your school's calendar (a PDF or a calendar file) and its days off and big dates go on your calendar. It's read in this browser and isn't kept.</small></div><button class="nt-x" data-cimx aria-label="Close">${ico('x')}</button></div>`; }
   function cimDraw(keepPill) {
     const p = cim.el.querySelector('.cim-pop');

@@ -4359,7 +4359,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       $('asList').innerHTML = `<div class="as-none"><b>${what}</b>${AS.c ? `in ${esc(C[AS.c].name)}.` : AS.type === 'todo' || AS.type === 'missing' ? 'New assignments from your classes show up here.' : 'Try another filter.'}</div>`;
     } else {
       $('asList').innerHTML = GROUPS.map(([k, label]) => { const l = list.filter(a => bucket(a) === k).sort(k === 'graded' || k === 'turned' ? (x, y) => y.date - x.date : dueSort); if (!l.length) return '';
-        const sub = k === 'missing' ? 'Turn these in as soon as you can' : k === 'today' ? longDay(0) : k === 'week' ? 'Through ' + longDay(WEEK_END) : k === 'next' ? `${monthDay(NEXT_END - 6)} to ${monthDay(NEXT_END)}` : '';
+        const sub = k === 'missing' ? 'Turn these in as soon as you can' : k === 'today' ? longDay(0) : k === 'week' ? 'Through ' + longDay(WEEK_END) : k === 'next' ? AvI18n.span(monthDay(NEXT_END - 6), monthDay(NEXT_END)) : '';
         return `<div class="as-grp"><div class="as-gh"><h3${k === 'missing' ? ' class="bad"' : ''}>${label}</h3><span>${l.length}${sub ? ' · ' + sub : ''}</span></div><div class="as-box">${l.map(rowHTML).join('')}</div></div>`; }).join('');
     }
     if (anim) FSX.cascade($('asList').querySelectorAll('.as-gh, .as-row, .as-none'), { y: 8, rise: 320, step: 25, span: 320, start: 0 });

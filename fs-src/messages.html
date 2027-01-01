@@ -3273,6 +3273,10 @@
   .ms-chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 4px; border-radius: 10px; background: var(--field); font-size: 14px; font-weight: 800; color: var(--ink); }
   .ms-chip .ms-av { width: 24px; height: 24px; border-radius: 7px; font-size: 10px; }
   .ms-chip .ms-av .badge { display: none; }
+  #msChips { display: contents; } #msWho { display: contents; }
+  .ms-chip .badge { width: 24px; height: 24px; border-radius: 7px; } .ms-chip .badge svg { width: 16px; height: 16px; }
+  .ms-chip > small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .ms-opt > .badge { width: 32px; height: 32px; border-radius: 10px; } .ms-opt > .badge svg { width: 22px; height: 22px; }
   .ms-chip button { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
   .ms-chip button:hover { background: var(--inner); color: var(--ink); }
   .ms-chip button svg.i { width: 14px; height: 14px; }
@@ -4718,7 +4722,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     if (searching()) { searchRows(); if (typeof marquee === 'function') marquee(false); return; }
     const list = TH.filter(t => (MS.view !== 'unread' || t.unread) && (!MS.q || textOf(t).includes(MS.q))).sort(sortT);
     let html = '';
-    if (MS.compose) html += `<div class="ms-th" role="listitem button" tabindex="0" data-msopen="new" aria-current="${MS.open === 'new'}"><span class="ms-av" style="--h:210" aria-hidden="true">${ico('plus')}</span><span class="tx"><span class="row1"><b>New message</b><time>Draft</time></span><span class="pre">${MS.compose.to.length ? 'To ' + esc(MS.compose.to.map(id => P(id).name).join(', ')) : 'Pick who it\'s to'}</span></span></div>`;
+    if (MS.compose) html += `<div class="ms-th" role="listitem button" tabindex="0" data-msopen="new" aria-current="${MS.open === 'new'}"><span class="ms-av" style="--h:210" aria-hidden="true">${ico('plus')}</span><span class="tx"><span class="row1"><b>New message</b><time>Draft</time></span><span class="pre">${MS.compose.cls.length + MS.compose.one.length ? 'To ' + esc(MS.compose.cls.map(x => C[x.id].name).concat(MS.compose.one.map(id => P(id).name)).join(', ')) : 'Pick who it\'s to'}</span></span></div>`;
     if (MS.view === 'people' && !MS.q) {
       const ps = people(), pp = ps.filter(g => g.pinned);
       if (pp.length) html += `<div class="ms-pins" role="list" aria-label="Pinned">${pp.map(g => pinHTML(g.ts[0], g)).join('')}</div>`;
@@ -4782,19 +4786,22 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // (nothing you got disappears, as on Schoology), read only. Schoology says per person (GET /messages/can, its
   // send_message), kept in fsct_can like Contacts: a yes a day, a no 15 minutes. Teachers are never read only here.
   const roAsked = new Set();
+  const canAll = () => { const v = store.get('fsct_can'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+  const canOf = (id, all = canAll()) => { const v = all[id]; return v && Date.now() - (v.at || 0) < (v.s === true ? 864e5 : 9e5) ? v.s : undefined; };
+  const canAsk = ids => FSX.api('/messages/can?ids=' + ids.join(',')).then(j => {
+    const at = Date.now(), all = canAll();
+    ids.forEach(id => { all[id] = { s: null, at }; });
+    Object.entries((j && j.can) || {}).forEach(([id, v]) => { all[id] = Object.assign({}, all[id], { s: v === true ? true : v === false ? false : null, at }); });
+    store.set('fsct_can', all);
+  });
   function readOnly(t) {
     const ids = (t.with || []).map(String).filter(id => /^\d{1,20}$/.test(id));
     if (!ids.length || !ids.every(id => P(id).role === 'Student')) return false;
-    const can = (() => { const v = store.get('fsct_can'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
-    const of = id => { const v = can[id]; return v && Date.now() - (v.at || 0) < (v.s === true ? 864e5 : 9e5) ? v.s : undefined; };
+    const can = canAll(), of = id => canOf(id, can);
     const need = ids.filter(id => of(id) === undefined && !roAsked.has(id)).slice(0, 25);
     if (need.length) {
       need.forEach(id => roAsked.add(id));
-      FSX.api('/messages/can?ids=' + need.join(',')).then(j => {
-        const at = Date.now(), all = (() => { const v = store.get('fsct_can'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
-        need.forEach(id => { all[id] = { s: null, at }; });
-        Object.entries((j && j.can) || {}).forEach(([id, v]) => { all[id] = Object.assign({}, all[id], { s: v === true ? true : v === false ? false : null, at }); });
-        store.set('fsct_can', all);
+      canAsk(need).then(() => {
         if (MS.open && need.some(id => (TH.find(x => x.id === MS.open || keyOf(x) === MS.open.slice(2)) || { with: [] }).with.map(String).includes(id))) msThread(true);
       }).catch(() => {});
     }
@@ -5173,13 +5180,42 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   let sent = 0;
 
   // ---------- a new message ----------
+  // who it's to: people picked one by one (one) and whole classes (cls: [{ id, ids, wait }]). to: everyone, once
+  const TO_MAX = 100;
+  const toSet = c => { c.to = [...new Set(c.one.concat(...c.cls.map(x => x.ids)))]; };
+  const toMates = cid => Object.values(PEOPLE).filter(p => p.role !== 'Teacher' && p.cls.includes(cid)).map(p => p.id);
+  const toStaff = cid => Object.values(PEOPLE).filter(p => p.role === 'Teacher' && tCls(p).some(x => x.id === cid)).map(p => p.id);
+  const toNames = ids => ids.map(id => P(id).name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  // messaging other students, as far as Schoology has said: true, false, or undefined (not asked yet)
+  const matesOn = ids => { const all = canAll(), said = ids.map(id => canOf(id, all)); return said.includes(true) ? true : said.includes(false) ? false : undefined; };
+  const toChip = (attr, lead, name, more = '') => `<span class="ms-chip">${lead}${esc(name)}${more}<button ${attr} aria-label="Remove ${esc(name)}">${ico('x')}</button></span>`;
+  const toChipsHTML = c => c.cls.map(x => toChip(`data-msuncls="${x.id}"`, badge(C[x.id]), C[x.id].name, `<small>${x.wait ? 'Checking…' : x.solo ? toNames(x.ids) : x.ids.length === 1 ? '1 person' : x.ids.length + ' people'}</small>`)).join('')
+    + c.one.map(id => toChip(`data-msunto="${id}"`, av(P(id)), P(id).name)).join('');
+  const toWhoHTML = c => { const solo = c.cls.find(x => x.solo), few = c.one.length + c.cls.length;
+    return `<b>${few ? `Write to ${esc(c.cls.map(x => C[x.id].name).concat(c.one.map(id => P(id).name)).join(', '))}` : 'Who is it to?'}</b><span>${c.bad === 'subj' ? 'Add a subject. Schoology needs one for a new message.' : c.bad === 'to' ? 'Pick at least one person first.' : sgyBlocked() ? 'Your school only lets students start new conversations on Schoology.'
+      : solo ? `Your school doesn't let students message each other, so ${esc(C[solo.id].name)} goes to ${esc(toNames(solo.ids))} only.` : c.cls.length ? 'Everyone will see who else got it, and every reply.' : 'Schoology needs a subject for a new message.'}</span>`; };
+  function toDraw() { const c = MS.compose; if (!c || MS.open !== 'new' || !$('msChips')) return; $('msChips').innerHTML = toChipsHTML(c); $('msWho').innerHTML = toWhoHTML(c); $('msToIn').placeholder = c.cls.length + c.one.length ? 'Add someone' : 'Type a name or a class'; msRows(); }
+  function addClass(cid) {
+    const c = MS.compose, x = { id: cid, ids: [], wait: true }; if (c.cls.some(y => y.id === cid)) return;
+    c.cls.push(x); c.q = ''; $('msToIn').value = ''; if (c.bad === 'to') c.bad = null; findHide(); toDraw(); $('msToIn').focus();
+    const all = canAll(), T = toStaff(cid), S = toMates(cid), need = T.concat(S).filter(id => canOf(id, all) === undefined), asks = [];
+    for (let i = 0; i < need.length; i += TO_MAX) asks.push(canAsk(need.slice(i, i + TO_MAX)));
+    const off = why => { c.cls = c.cls.filter(y => y !== x); toSet(c); if (MS.compose === c) { toDraw(); toast(why); } };
+    Promise.all(asks).then(() => {
+      if (!c.cls.includes(x)) return;
+      const now = canAll(), ok = S.filter(id => canOf(id, now) === true);
+      x.ids = T.filter(id => canOf(id, now) !== false).concat(ok); x.solo = S.length > 0 && !ok.length; x.wait = false;
+      if (!x.ids.length) { off(`Your school doesn't let you message anyone in ${C[cid].name}.`); return; }
+      toSet(c); if (c.to.length > TO_MAX) { off(`A message can go to ${TO_MAX} people at most.`); return; }
+      toDraw();
+    }, () => off("Couldn't check who you can message. Try again."));
+  }
   function composeHTML() {
     const c = MS.compose, box = $('msThread');
-    const chips = c.to.map(id => `<span class="ms-chip">${av(P(id))}${esc(P(id).name)}<button data-msunto="${id}" aria-label="Remove ${esc(P(id).name)}">${ico('x')}</button></span>`).join('');
     box.innerHTML = `<div class="ms-top"><button class="ibtn ms-back" data-msback aria-label="Back to your messages">${ico('chev-l')}</button><span class="ms-av" style="--h:210" aria-hidden="true">${ico('plus')}</span><span class="tx"><b>New message</b><small>To your teachers and classmates</small></span><button class="btn sm ms-sgy" data-mssgy title="Start this conversation on Schoology's own site">${ico('up')}Start in Schoology</button><button class="ibtn" data-msdiscard aria-label="Throw away this message">${ico('x')}</button></div>
-      <div class="ms-to${c.bad === 'to' ? ' bad' : ''}" id="msTo"><small>To</small>${chips}<input id="msToIn" placeholder="${c.to.length ? 'Add someone' : 'Type a name'}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="msFindList" aria-label="Who it's to" value="${esc(c.q || '')}"></div>
+      <div class="ms-to${c.bad === 'to' ? ' bad' : ''}" id="msTo"><small>To</small><span id="msChips">${toChipsHTML(c)}</span><input id="msToIn" placeholder="${c.cls.length + c.one.length ? 'Add someone' : 'Type a name or a class'}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="msFindList" aria-label="Who it's to" value="${esc(c.q || '')}"></div>
       <label class="ms-subin${c.bad === 'subj' ? ' bad' : ''}"><small>Subject</small><input id="msSubIn" placeholder="What it's about" autocomplete="off" value="${esc(c.subject)}"></label>
-      <div class="ms-feed"><div class="ms-empty"><span class="emo">${EMOJI_SVG['💬'] || ''}</span><b>${c.to.length ? `Write to ${esc(c.to.map(id => P(id).name.split(' ')[0] === P(id).name ? P(id).name : P(id).name).join(', '))}` : 'Who is it to?'}</b><span>${c.bad === 'subj' ? 'Add a subject. Schoology needs one for a new message.' : c.bad === 'to' ? 'Pick at least one person first.' : sgyBlocked() ? 'Your school only lets students start new conversations on Schoology.' : 'Schoology needs a subject for a new message.'}</span>${sgyBlocked() ? `<button class="btn sm primary ms-sgy2" data-mssgy>${ico('up')}Start it in Schoology</button>` : ''}</div></div>`
+      <div class="ms-feed"><div class="ms-empty"><span class="emo">${EMOJI_SVG['💬'] || ''}</span><div id="msWho">${toWhoHTML(c)}</div>${sgyBlocked() ? `<button class="btn sm primary ms-sgy2" data-mssgy>${ico('up')}Start it in Schoology</button>` : ''}</div></div>`
       + composerHTML('Write your message', '');
     wireComposer(); const ta = $('msText'); if (ta && c.text) { ta.value = c.text; ta.dispatchEvent(new Event('input')); }
     const ti = $('msToIn');
@@ -5188,8 +5224,8 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     ti.addEventListener('keydown', e => {
       const os = [...box.querySelectorAll('.ms-opt')], i = os.findIndex(o => o.classList.contains('on'));
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!os.length) return; const n = (i + (e.key === 'ArrowDown' ? 1 : -1) + os.length) % os.length; os.forEach((o, k) => o.classList.toggle('on', k === n)); os[n].scrollIntoView({ block: 'nearest' }); }
-      else if (e.key === 'Enter') { e.preventDefault(); const o = os[i >= 0 ? i : 0]; if (o) addTo(o.dataset.msto); }
-      else if (e.key === 'Backspace' && !ti.value && c.to.length) { c.to.pop(); composeHTML(); $('msToIn').focus(); msRows(); }
+      else if (e.key === 'Enter') { e.preventDefault(); const o = os[i >= 0 ? i : 0]; if (o) o.click(); }
+      else if (e.key === 'Backspace' && !ti.value && c.one.length + c.cls.length) { (c.one.length ? c.one : c.cls).pop(); toSet(c); toDraw(); }
       else if (e.key === 'Escape' && box.querySelector('.ms-find')) { e.preventDefault(); e.stopPropagation(); findHide(); }
     });
     $('msSubIn').addEventListener('input', e => { c.subject = e.target.value; if (c.bad === 'subj' && c.subject.trim()) { c.bad = null; e.target.closest('.ms-subin').classList.remove('bad'); } });
@@ -5197,17 +5233,20 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   function findShow() {
     const c = MS.compose, q = (c.q || '').trim().toLowerCase(), box = $('msTo'); findHide();
     if (!q) return; // nobody's suggested until you type a letter
+    const classes = (FSD.CLASSES || []).filter(k => C[k.id] && k.name.toLowerCase().includes(q) && !c.cls.some(x => x.id === k.id) && toStaff(k.id).length + toMates(k.id).length);
     const pool = Object.values(PEOPLE).filter(p => !c.to.includes(p.id) && (!q || (p.name + ' ' + (p.role === 'Teacher' ? tCls(p).map(c => c.name).join(' ') : p.cls.map(id => C[id].name).join(' '))).toLowerCase().includes(q)));
     const t = pool.filter(p => p.role === 'Teacher'), s = pool.filter(p => p.role !== 'Teacher');
     const opt = (p, i) => `<button class="ms-opt${i === 0 ? ' on' : ''}" role="option" data-msto="${p.id}">${av(p)}<span class="tx"><b>${esc(p.name)}</b><small>${p.role === 'Teacher' ? esc(tSub(p)) : 'In ' + esc(p.cls.map(id => C[id].name).join(' and '))}</small></span></button>`;
-    let k = 0; const html = (t.length ? `<div class="ms-lbl lbl">Teachers</div>` + t.map(p => opt(p, k++)).join('') : '') + (s.length ? `<div class="ms-lbl lbl">Classmates</div>` + s.map(p => opt(p, k++)).join('') : '');
+    const cOpt = (k, i) => { const S = toMates(k.id), T = toStaff(k.id);
+      return `<button class="ms-opt${i === 0 ? ' on' : ''}" role="option" data-mscls="${k.id}">${badge(C[k.id])}<span class="tx"><b>${esc(k.name)}</b><small>${!S.length || matesOn(S) === false ? `Just ${esc(toNames(T) || 'the teacher')}${S.length ? '. Your school turned off messaging students' : ''}` : 'Everyone you can message in this class'}</small></span></button>`; };
+    let k = 0; const html = (classes.length ? `<div class="ms-lbl lbl">Classes</div>` + classes.map(x => cOpt(x, k++)).join('') : '') + (t.length ? `<div class="ms-lbl lbl">Teachers</div>` + t.map(p => opt(p, k++)).join('') : '') + (s.length ? `<div class="ms-lbl lbl">Classmates</div>` + s.map(p => opt(p, k++)).join('') : '');
     box.insertAdjacentHTML('beforeend', `<div class="ms-find" id="msFindList" role="listbox" aria-label="People">${html || `<p class="ms-none" style="padding:12px">Nobody named "${esc(c.q)}" in your classes.</p>`}</div>`);
     $('msToIn').setAttribute('aria-expanded', 'true');
   }
   function findHide() { const f = document.querySelector('.ms-find'); if (f) f.remove(); const i = $('msToIn'); if (i) i.setAttribute('aria-expanded', 'false'); }
-  function addTo(id) { const c = MS.compose; if (!c.to.includes(id)) c.to.push(id); c.q = ''; if (c.bad === 'to') c.bad = null; const ta = $('msText'); if (ta) c.text = ta.value; composeHTML(); msRows(); $('msToIn').focus(); findShow(); }
+  function addTo(id) { const c = MS.compose; if (!c.one.includes(id)) c.one.push(id); toSet(c); c.q = ''; if (c.bad === 'to') c.bad = null; const ta = $('msText'); if (ta) c.text = ta.value; composeHTML(); msRows(); $('msToIn').focus(); findShow(); }
   function composeOpen(to) {
-    if (!MS.compose) MS.compose = { to: to ? [to] : [], subject: '', q: '', text: '' };
+    if (!MS.compose) MS.compose = { to: to ? [to] : [], one: to ? [to] : [], cls: [], subject: '', q: '', text: '' };
     openThread('new', false); const f = MS.compose.to.length ? $('msSubIn') : $('msToIn'); if (f) f.focus({ preventScroll: true });
   }
   // The new message is sent or thrown away: its words, files and links go with it. openThread keeps what's in the
@@ -5218,6 +5257,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   }
   function composeSend() {
     const c = MS.compose, text = [$('msText').value.trim(), ...linksOf()].filter(Boolean).join('\n'); c.text = $('msText').value;
+    if (c.cls.some(x => x.wait)) { toast('Still checking who you can message. Try again in a moment.'); return; }
     if (!c.to.length) { c.bad = 'to'; composeHTML(); $('msToIn').focus(); return; }
     if (!c.subject.trim()) { c.bad = 'subj'; composeHTML(); $('msSubIn').focus(); return; }
     // the same person and subject: it goes in that conversation instead of a new one
@@ -5468,8 +5508,10 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     const mo = e.target.closest('[data-msmore]'); if (mo) { if (menu && menu.from === mo) { menuClose(true); return; } const r = mo.getBoundingClientRect(); menuOpen(MS.open, r.right - 190, r.bottom + 4, mo); return; }
     if (e.target.closest('[data-mssgy]')) { sgyOpen(false); return; }
     if (e.target.closest('[data-msdiscard]')) { composeOver(); MS.open = null; msRows(); msThread(); toast('Threw away the new message.'); return; }
+    const cl = e.target.closest('[data-mscls]'); if (cl) { addClass(cl.dataset.mscls); return; }
+    const uc = e.target.closest('[data-msuncls]'); if (uc) { const c = MS.compose; c.cls = c.cls.filter(x => x.id !== uc.dataset.msuncls); toSet(c); toDraw(); $('msToIn').focus(); return; }
     const to = e.target.closest('[data-msto]'); if (to) { addTo(to.dataset.msto); return; }
-    const un = e.target.closest('[data-msunto]'); if (un) { const c = MS.compose; c.to = c.to.filter(x => x !== un.dataset.msunto); const ta = $('msText'); if (ta) c.text = ta.value; composeHTML(); msRows(); $('msToIn').focus(); return; }
+    const un = e.target.closest('[data-msunto]'); if (un) { const c = MS.compose; c.one = c.one.filter(x => x !== un.dataset.msunto); toSet(c); const ta = $('msText'); if (ta) c.text = ta.value; composeHTML(); msRows(); $('msToIn').focus(); return; }
     const fc = e.target.closest('[data-msfile]'); if (fc && fc.dataset.msfile) { const [, fm] = msgById(fc.dataset.msfile); if (fm && fm.att && fm.att.url) { fileLbOpen(fc.dataset.msfile); return; } lbOpen(fc.dataset.msfile); return; } // a real file: the preview popup
     if (e.target.closest('#msClip')) { $('msFile').click(); return; }
     const tl = e.target.closest('[data-mstool]'); if (tl) { toolOpen(tl.dataset.mstool); return; }
@@ -5576,6 +5618,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   // the glow behind the header matches the blue speech balloon in the logo
   if (!EMOJI_SVG['💬']) EMOJI_SVG['💬'] = "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 36 36\"><path fill=\"#BDDDF4\" d=\"M18 1C8.059 1 0 7.268 0 15c0 4.368 2.574 8.268 6.604 10.835C6.08 28.144 4.859 31.569 2 35c5.758-.96 9.439-3.761 11.716-6.416 1.376.262 2.805.416 4.284.416 9.941 0 18-6.268 18-14S27.941 1 18 1z\"/><circle cx=\"18\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"26\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/><circle cx=\"10\" cy=\"15\" r=\"2\" fill=\"#2A6797\"/></svg>";
   $('msLogo').style.setProperty('--c', '#5b9bd5'); document.querySelector('.hub-h').style.setProperty('--class-c', '#5b9bd5'); $('msLogo').innerHTML = EMOJI_SVG['💬'] || '';
+  // just sent from Home
+  { let n = null; try { n = JSON.parse(sessionStorage.getItem('averages_msg_sent') || 'null'); sessionStorage.removeItem('averages_msg_sent'); } catch (e) { /* storage off */ }
+    if (n && n.id === FSX.q.get('thread') && Date.now() - n.at < 60000 && !TH.some(t => t.id === n.id)) TH.unshift({ id: n.id, with: n.to, subject: n.subject, loaded: !n.real, msgs: [Object.assign(M('me', n.text, new Date(n.at), { state: 'sent' }), { id: n.id + '.0' })] }); }
   { const qt = FSX.q.get('thread'), qc = FSX.q.get('compose'); if (qt && TH.some(t => t.id === qt)) MS.open = qt;
     const qto = FSX.q.get('to'); if (qto && /^[0-9]{1,20}$/.test(qto)) { if (!PEOPLE[qto]) PEOPLE[qto] = { id: qto, name: (FSX.q.get('name') || '').slice(0, 80) || (MSG_NAMES[qto] || {}).name || 'Unknown', role: 'Staff', cls: [] };
       setTimeout(() => { MS.compose = null; composeOpen(qto); }, 50); }

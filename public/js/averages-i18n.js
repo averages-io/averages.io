@@ -9,7 +9,7 @@
  *    as "#" ("3 due today" uses "# due today"). Anything not on the list stays in English.
  *    A place that shows the student's own words or a file name can opt out with data-no-t.
  * 2. Advanced translation (Averages Plus). This translates class names, assignment and test
- *    titles, teacher posts and messages: the school's words, not the app's. File names never.
+ *    titles, teacher posts, messages and file names (as shown: the file keeps its own): the school's words, not the app's.
  *    It uses the browser's own translator, on the device (Chrome and Edge on a computer).
  *    Where there isn't one, it can use our server instead, but only if the student turns
  *    that on (Settings > Language). Hovering a translated name shows the original.
@@ -43,7 +43,8 @@
   document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
 
   // ---------- 1. the app's own words ----------
-  var DICT = null, done = new WeakMap();   // text node -> the text we put there (so our own change isn't redone)
+  var DICT = null, SCHOOL = null, done = new WeakMap();   // text node -> the text we put there (so our own change isn't redone)
+  var PART = new WeakSet(), COMING = false;   // lines shown with a part still being translated
   var was = new WeakMap();   // text node -> its English, for a switch in place (live, below)
   var ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-tip'];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, svg: 1 };
@@ -53,28 +54,55 @@
     if (!DICT) return null;
     var k = s.trim();
     if (!k || k.length > 400 || !/[A-Za-z]/.test(k)) return null;
-    if (ITEM_ORIG.has(k)) return null;   // the school's words (a title like "Homework") are never treated as the app's
-    var hit = DICT[k];
-    if (hit != null) return s.replace(k, hit);
-    var nums = k.match(/\d+(?:[.,:]\d+)*/g);
-    if (nums) {
-      var p = DICT[k.replace(/\d+(?:[.,:]\d+)*/g, '#')];
-      if (p != null) { var i = 0; return s.replace(k, p.replace(/#/g, function () { return nums[i++] || ''; })); }
-    }
+    var mine = own(k);
+    if (mine != null) return s.replace(k, function () { return mine; });
+    if (ITEM_ORIG.has(k)) return null;   // the school's words: never matched against "{x}"
     // "{x}" stands for a name or title that stays as it is: "Turn in {x}" -> "Entregar {x}"
     var P = pats();
     for (var j = 0; j < P.length; j++) {
-      var mm = P[j].re.exec(k);
+      var mm = k.startsWith(P[j].head) && k.endsWith(P[j].tail) ? P[j].re.exec(k) : null;
       if (mm) {
         // each "#" and each "{x}" keeps its own order, so a language can put the name first ("{x} 有 # 项到期")
         var by = { '#': [], '{x}': [] };
         P[j].order.forEach(function (t, i) { by[t].push(mm[i + 1]); });
-        var out = P[j].v.replace(/\{x\}|#/g, function (t) { return by[t].shift() || ''; });
-        return s.replace(k, out);
+        var out = P[j].v.replace(/\{x\}|#/g, function (t) { var x = by[t].shift() || ''; return t === '#' ? x : inside(x); });
+        return s.replace(k, function () { return out; });
       }
     }
     if (missing) missing.set(k, (missing.get(k) || 0) + 1);
     return null;
+  }
+  /** One of the app's own words or phrases, with any numbers in it, or a date. Never needs a translator. */
+  function own(k) {
+    if (!DICT) return null;
+    var hit = DICT[k];
+    if (hit != null) return hit;
+    var nums = k.match(/\d+(?:[.,:]\d+)*/g);
+    if (!nums) return null;
+    var p = DICT[k.replace(/\d+(?:[.,:]\d+)*/g, '#')];
+    if (p != null) { var i = 0; return p.replace(/#/g, function () { return nums[i++] || ''; }); }
+    return dateWords(k);
+  }
+  /** "Nov 3", "Mon, Jan 18", "Nov 3, 2026" in the app's language. */
+  var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], WDAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  function dateWords(k) {
+    var m = /^(?:(Sun|Mon|Tue|Wed|Thu|Fri|Sat)[a-z]*,? )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2})(?:, (\d{4}))?$/.exec(k);
+    if (!m) return null;
+    var y = +m[4] || new Date().getFullYear(), at = function (yr) { return new Date(yr, MON.indexOf(m[2].toLowerCase()), +m[3]); }, d = at(y);
+    if (m[1] && !m[4]) [y, y + 1, y - 1].some(function (yr) { if (at(yr).getDay() !== WDAY.indexOf(m[1].toLowerCase())) return false; d = at(yr); return true; });
+    var o = { month: 'short', day: 'numeric' }; if (m[1]) o.weekday = 'short'; if (m[4]) o.year = 'numeric';
+    try { return new Intl.DateTimeFormat(LOCALE[lang], o).format(d); } catch (e) { return null; }
+  }
+  /** What a "{x}" held: the school's words and the app's in it still get translated, each part on its own. */
+  function inside(x) {
+    return x.split(' · ').map(function (p) {
+      var k = p.trim(), r = TR_ON ? item(p, null) : null;
+      if (r == null && DICT) r = own(k);
+      if (r == null && /^(today|tomorrow|yesterday),? /i.test(k)) r = look(p);
+      var c = p.lastIndexOf(', ');   // "Unit 2 Quiz, Sat"
+      if (r == null && c > 0 && TR_ON) { var t = item(p.slice(0, c), null); if (t != null) r = t + ', ' + (own(p.slice(c + 2)) || p.slice(c + 2)); }
+      return r == null ? p : r;
+    }).join(' · ');
   }
   var PATS = null, PATS_OF = null;
   function pats() {
@@ -82,7 +110,7 @@
     PATS_OF = DICT; PATS = [];
     Object.keys(DICT || {}).filter(function (k) { return k.indexOf('{x}') >= 0; }).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) {
       var order = [], src = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{x\}|#/g, function (t) { order.push(t); return t === '#' ? '(\\d+(?:[.,:]\\d+)*)' : '(.+?)'; });
-      PATS.push({ re: new RegExp('^' + src + '$'), v: DICT[k], order: order });
+      PATS.push({ re: new RegExp('^' + src + '$'), v: DICT[k], order: order, head: k.split(/\{x\}|#/)[0], tail: k.split(/\{x\}|#/).pop() });
     });
     return PATS;
   }
@@ -94,25 +122,30 @@
   }
   function doText(n) {
     var v = n.nodeValue;
-    if (!v || done.get(n) === v) return;
+    if (v && done.get(n) === v && PART.has(n)) v = was.get(n);   // part of it was still on its way: the whole line again
+    else if (!v || done.get(n) === v) return;
     if (optedOut(n.parentElement)) return;
+    PART.delete(n); COMING = false;
     var t = TR_ON ? item(v, n.parentElement) : null;
     if (t == null) t = look(v);
+    var dot = t == null && /^\s*· /.exec(v);
+    if (dot) { t = look(v.slice(dot[0].length)); if (t != null) t = dot[0] + t; }
     // "U.S. History · Discussion · 20 points": each part on its own
     if (t == null && v.indexOf(' · ') > 0) {
       var parts = v.split(' · '), hit = false;
       parts = parts.map(function (p) { var r = (TR_ON ? item(p, null) : null); if (r == null) r = look(p); if (r != null) { hit = true; return r; } return p; });
       if (hit) t = parts.join(' · ');
     }
-    if (t != null && t !== v) { was.set(n, v); done.set(n, t); n.nodeValue = t; }
+    if (t != null && t !== v) { was.set(n, v); done.set(n, t); if (COMING) PART.add(n); if (n.nodeValue !== t) n.nodeValue = t; }
   }
   function doAttrs(el) {
     if (!el.getAttribute || optedOut(el)) return;
     for (var i = 0; i < ATTRS.length; i++) {
       var a = ATTRS[i], v = el.getAttribute(a);
       if (!v || el['__t_' + a] === v) continue;
+      COMING = false;
       var t = look(v);
-      if (t != null && t !== v) { el['__o_' + a] = v; el['__t_' + a] = t; el.setAttribute(a, t); }
+      if (t != null && t !== v && !COMING) { el['__o_' + a] = v; el['__t_' + a] = t; el.setAttribute(a, t); }
     }
   }
   function walk(root) {
@@ -160,13 +193,13 @@
   var READY = Promise.resolve();   // once this page's words are here (or can't be)
   if (lang !== 'en') {
     var key = 'averages_i18n_' + lang, ver = (window.AVG_I18NV && window.AVG_I18NV[lang]) || '';
-    try { var kept = JSON.parse(ls.get(key) || 'null'); if (kept && kept.t) DICT = kept.t; } catch (e) { /* none kept */ }
+    try { var kept = JSON.parse(ls.get(key) || 'null'); if (kept && kept.t) { DICT = kept.t; SCHOOL = kept.s || null; } } catch (e) { /* none kept */ }
     if (!DICT || !kept || kept.v !== ver || !ver) {
       var asked = fetch('/i18n/' + lang + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j || !j.t) return;
-          DICT = j.t; ls.set(key, JSON.stringify({ v: ver, t: j.t }));
+          DICT = j.t; SCHOOL = j.s || null; ls.set(key, JSON.stringify({ v: ver, t: j.t, s: j.s }));
           whenBody(function () { walk(document.body); });
         })
         .catch(function () { /* stays English */ });
@@ -188,10 +221,11 @@
   }
   var TR_ON = syncedFlag('trItems', 'averages_tr_items');
   var SERVER_OK = syncedFlag('trServer', 'averages_tr_server');
-  var ITEM_ORIG = new Set(), TRC = {}, trKey = 'averages_trc2_' + lang, queue = [], queued = new Set(), busy = false;
+  var ITEM_ORIG = new Set(), TRC = {}, trKey = 'averages_trc3_' + lang, queue = [], queued = new Set(), busy = false;
   var devices = {};           // the browser's translators, by source language
   var detector = null, detectorTried = false;   // the browser's language detector, once made
   var plusOk = null;          // null = not known yet
+  try { localStorage.removeItem('averages_trc2_' + lang); } catch (e) { /* storage off */ }   // the old model's
   try { TRC = JSON.parse(ls.get(trKey) || '{}') || {}; } catch (e) { TRC = {}; }
 
   // the browser's translator can take its time (or never answer, in some builds): don't wait on it forever
@@ -206,17 +240,51 @@
     if (on) { if (WAIT.has(el)) return; try { el.style.setProperty('--av-tr-c', getComputedStyle(el).color); } catch (e) { /* keeps the fallback */ } el.classList.add('av-tr-wait'); WAIT.add(el); }
     else if (WAIT.has(el)) { el.classList.remove('av-tr-wait'); el.style.removeProperty('--av-tr-c'); WAIT.delete(el); }
   }
-  function settleWaits() { WAIT.forEach(function (el) { if (!el.isConnected) { WAIT.delete(el); return; } var t = el.textContent.trim(); if (!ITEM_ORIG.has(t) || TRC[t] != null || failed.has(t)) waiting(el, false); }); }
+  function settleWaits() { WAIT.forEach(function (el) { if (!el.isConnected) { WAIT.delete(el); return; } var t = el.textContent.trim(); if (FILE_ORIG.has(t)) t = bare(t); else if (!ITEM_ORIG.has(t)) { waiting(el, false); return; } if (known(t) != null || TRC[t] != null || failed.has(t)) waiting(el, false); }); }
   function item(v, el) {
-    var k = v.trim();
-    if (!k || !ITEM_ORIG.has(k)) return null;
-    var hit = TRC[k];
-    if (hit == null) { if (!failed.has(k)) { want(k); waiting(el, true); } return null; }
+    var k = v.trim(), file = null;
+    if (!k) return null;
+    if (!ITEM_ORIG.has(k) && !FILE_MADE.has(k) && FILE_RE.test(k)) fileName(k);
+    if (FILE_ORIG.has(k)) { file = k; k = bare(k); }
+    else if (!ITEM_ORIG.has(k)) {
+      // a list of classes: "U.S. History, Spanish III"
+      var all = k.indexOf(', ') > 0 && k.length < 400 ? k.split(', ') : null;
+      if (!all || !all.every(function (x) { return ITEM_ORIG.has(x); })) return null;
+      return v.replace(k, function () { return all.map(function (x) { var t = item(x, null); return t == null ? x : t; }).join(lang === 'zh' ? '、' : ', '); });
+    }
+    var hit = known(k);
+    if (hit == null) hit = TRC[k];
+    if (hit == null) { if (!failed.has(k)) { COMING = true; want(k); waiting(el, true); } return null; }
     waiting(el, false);
     if (hit === '' || hit === k) return null;   // already in the app's language
-    if (el && !el.hasAttribute('title')) el.setAttribute('title', (DICT && DICT['Original: #'] ? DICT['Original: #'].replace('#', '') : 'Original: ') + k);
-    return v.replace(k, hit);
+    if (el && !el.hasAttribute('title')) el.setAttribute('title', (DICT && DICT['Original: #'] ? DICT['Original: #'].replace('#', '') : 'Original: ') + (file || k));
+    if (file) { hit += file.slice(file.lastIndexOf('.')); FILE_MADE.add(hit); }
+    return v.replace(file || k, function () { return hit; });
   }
+  /** What needs no translator: the app's own words ("Assignment"), and common class and assignment names ("AP Human Geog A", "Unit 3 Test"). */
+  function known(k) { var m = own(k); return m != null ? m : school(k); }
+  var LEVEL = /^(?:[IVX]{1,4}|\d{1,3}[A-Za-z]?|[A-Z]|HL|SL)$/, HONORS = /^(?:\(?(?:honors|hon\.?)\)?|\(h\))$/i;
+  function school(k) {
+    if (!SCHOOL || plusOk === false || k.length > 80) return null;
+    var low = k.toLowerCase().replace(/#(?=\d)/g, ''), nums = k.match(/\d+(?:[.,:]\d+)*/g) || [], i = 0;
+    var hit = SCHOOL[low] || SCHOOL[low.replace(/\d+(?:[.,:]\d+)*/g, '#')];
+    if (hit) return hit.replace(/#/g, function () { return nums[i++] || ''; });
+    var parts = k.split(/ [-–] /);
+    if (parts.length > 1) { parts = parts.map(function (p) { return known(p.trim()); }); return parts.some(function (p) { return p == null; }) ? null : parts.join(' - '); }
+    var w = k.split(/\s+/), pre = /^(?:AP|IB|DE)$/.test(w[0]) ? w.shift() + ' ' : '', all = w.length;
+    w = w.filter(function (x) { return !HONORS.test(x); });
+    var hon = w.length < all;
+    for (i = w.length; i > 0; i--) {
+      hit = SCHOOL[w.slice(0, i).join(' ').toLowerCase()];
+      if (hit && hit.indexOf('#') < 0) return pre + (hon && lang === 'zh' ? '荣誉' : '') + [hit].concat(w.slice(i)).join(' ') + (hon && lang !== 'zh' ? (lang === 'es' ? ' (Honores)' : ' (Honors)') : '');
+      if (!LEVEL.test(w[i - 1])) return null;
+    }
+    return null;
+  }
+  // a file's name without its ending, and with spaces: "Unit_1-Notes.pdf" is "Unit 1 Notes". The file itself keeps its name
+  var FILE_ORIG = new Set(), FILE_MADE = new Set(), FILE_RE = /^[^/\\:·]{1,180}\.(pdf|docx?|pptx?|xlsx?|png|jpe?g|gif|heic|txt|rtf|csv|mp[34]|mov|zip|pages|key|numbers)$/i;
+  function bare(f) { return f.slice(0, f.lastIndexOf('.')).replace(/[_]+|(?<=[A-Za-z])-(?=[A-Za-z0-9])/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function fileName(f) { f = String(f || '').trim(); if (f.length < 200 && /^.+\.[A-Za-z0-9]{2,5}$/.test(f) && /[A-Za-zÀ-ÿ]{3}|[\u3400-\u9fff]/.test(bare(f)) && !/^(img|dsc|screen ?shot|scan)\b/i.test(bare(f))) FILE_ORIG.add(f); }
   function want(k) { if (queued.has(k)) return; queued.add(k); queue.push(k); pump(); }
   function saveTRC() {
     var keys = Object.keys(TRC);
@@ -305,12 +373,17 @@
     busy = true;
     checkPlus().then(function (ok) {
       if (!ok) { giveUp(queue.splice(0)); return; }
-      return makeDetector(false).then(work);
+      return READY.then(function () { return makeDetector(false); }).then(work);   // the app's own words first
     }).catch(function () { /* leave the originals */ }).then(function () { busy = false; if (queue.length) setTimeout(pump, 50); });
   }
   // a batch: find each text's language, translate on the device where it can, the rest on our server if that's on
+  /** A translator gone wrong on a short name: it repeats itself, runs on, or loses the numbers. */
+  function junk(k, out) {
+    if (out.length > k.length * 3 + 40 || /(.{2,}?)[\s,，、.;；。]*(?:\1[\s,，、.;；。]*){2,}$/.test(out) || (/(.{4,})[,，]\s*\1/.test(out) && !/(.{4,}),\s*\1/.test(k))) return true;
+    return k.length <= 60 && (k.match(/\d+/g) || []).some(function (n) { return out.indexOf(n) < 0; });
+  }
   function work() {
-    var batch = queue.splice(0, 30), server = [];
+    var batch = queue.splice(0, 30).filter(function (k) { return known(k) == null; }), server = [];
     return batch.reduce(function (p, k) {
       return p.then(function () {
         return sourceOf(k).then(function (src) {
@@ -318,8 +391,8 @@
           if (!from) { failed.add(k); return; }   // can't tell what it's in: left as it is, and tried again next visit (not remembered)
           if (from === lang) { TRC[k] = ''; return; }   // already in the app's language
           return makeDevice(from, false).then(function (t) {
-            if (t) return within(t.translate(k), 10000, null).then(function (out) { if (out) TRC[k] = out; }).catch(function () { /* left as it is */ });
-            if (SERVER_OK) server.push([k, from]); else failed.add(k);   // nothing here can translate it
+            var next = function () { if (SERVER_OK) server.push([k, from]); else failed.add(k); };   // nothing here can translate it
+            return t ? within(t.translate(k), 10000, null).catch(function () { return null; }).then(function (out) { if (out && !junk(k, out)) TRC[k] = out; else next(); }) : next();
           });
         });
       });
@@ -334,7 +407,13 @@
       .then(function (f) { return !!(f && f.features && f.features['server-translate']); }).catch(function () { return false; }));
   }
   function byServer(list) {
-    return serverAllowed().then(function (ok) { if (!ok) { giveUp(list.map(function (x) { return x[0]; })); return; } return byServerNow(list); });
+    return serverAllowed().then(function (ok) {
+      if (!ok) { giveUp(list.map(function (x) { return x[0]; })); return; }
+      // the API takes 12,000 characters a request
+      var sets = [[]], n = 0;
+      list.forEach(function (x) { if (n + x[0].length > 11000) { sets.push([]); n = 0; } sets[sets.length - 1].push(x); n += x[0].length; });
+      return sets.reduce(function (p, set) { return p.then(function () { return byServerNow(set); }); }, Promise.resolve());
+    });
   }
   function byServerNow(list) {
     return fetch(API + '/translate', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: lang, texts: list.map(function (x) { return x[0]; }), from: list.map(function (x) { return x[1]; }) }) })
@@ -357,6 +436,7 @@
       parts.forEach(function (p) {
         p = p.trim();
         if (p.length < 2 || p.length > 2000 || !/[A-Za-zÀ-ÿ\u3400-\u9fff]/.test(p) || ITEM_ORIG.has(p)) return;
+        if (FILE_RE.test(p)) { fileName(p); return; }
         if (/\.[A-Za-z0-9]{2,5}$/.test(p) && !/\s/.test(p)) return;   // looks like a file name
         if (/^(https?:|www\.)\S+$/.test(p)) return;
         ITEM_ORIG.add(p); added++;
@@ -377,7 +457,7 @@
       if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) go(v[i], depth + 1); return; }
       if (typeof v !== 'object') return;
       seen++;
-      if ('ext' in v || 'filesize' in v || 'size' in v || 'mime' in v || 'download_path' in v || 'filename' in v) return;   // a file
+      if ('ext' in v || 'filesize' in v || 'size' in v || 'mime' in v || 'download_path' in v || 'filename' in v) { fileName(v.name); fileName(v.title); fileName(v.filename); if (typeof v.description === 'string') out.push(v.description); return; }   // a file: only its name
       var course = ('grade' in v || 'pct' in v || 'section' in v || 'teacher' in v) && typeof v.name === 'string';
       for (var k in v) {
         if (!Object.prototype.hasOwnProperty.call(v, k) || PEOPLE_KEYS[k]) continue;
@@ -399,7 +479,7 @@
   }
 
   /* Month and weekday names in the student's language, or null in English. */
-  var NAMES = null;
+  var NAMES = null, EN_MON = { mon: 'January February March April May June July August September October November December'.split(' '), mon3: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ') };
   function names() {
     if (lang === 'en') return null;
     if (NAMES) return NAMES;
@@ -432,12 +512,12 @@
       var pick = LANGS[code] ? code : 'auto', next = pick === 'auto' ? deviceLang : pick, turn = api._turn = (api._turn || 0) + 1;
       var ver = (window.AVG_I18NV && window.AVG_I18NV[next]) || '', kept = null;
       try { kept = JSON.parse(ls.get('averages_i18n_' + next) || 'null'); } catch (e) { /* none kept */ }
-      var get = next === 'en' ? Promise.resolve(null) : kept && kept.t && ver && kept.v === ver ? Promise.resolve(kept.t)
+      var get = next === 'en' ? Promise.resolve(null) : kept && kept.t && ver && kept.v === ver ? Promise.resolve(kept)
         : fetch('/i18n/' + next + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (j) { if (!j || !j.t) return null; ls.set('averages_i18n_' + next, JSON.stringify({ v: ver, t: j.t })); return j.t; }).catch(function () { return null; });
-      return get.then(function (t) {
+          .then(function (j) { if (!j || !j.t) return null; ls.set('averages_i18n_' + next, JSON.stringify({ v: ver, t: j.t, s: j.s })); return j; }).catch(function () { return null; });
+      return get.then(function (j) {
         if (turn !== api._turn) return;   // another language was picked meanwhile
-        undo(); DICT = t; lang = next; choice = pick; NAMES = null;
+        undo(); DICT = j ? j.t : null; SCHOOL = (j && j.s) || null; lang = next; choice = pick; NAMES = null;
         api.lang = lang; api.choice = choice; api.locale = LOCALE[lang];
         document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
         if (document.body.__avObs) walk(document.body); else start();
@@ -451,11 +531,19 @@
       var ver = (window.AVG_I18NV && window.AVG_I18NV[next]) || '';
       var get = next === 'en' ? Promise.resolve() : fetch('/i18n/' + next + '.json' + (ver ? '?v=' + ver : ''), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (j && j.t) ls.set('averages_i18n_' + next, JSON.stringify({ v: ver, t: j.t })); })
+        .then(function (j) { if (j && j.t) ls.set('averages_i18n_' + next, JSON.stringify({ v: ver, t: j.t, s: j.s })); })
         .catch(function () { /* the next page fetches it */ });
       return within(get, 4000).then(function () { setTimeout(function () { location.reload(); }, 300); });
     },
     items: items, harvest: harvest, shortDate: shortDate, names: names,
+    /** "Jan 3" (or "January 3" when long) in the app's language. */
+    monthDay: function (d, long) { var n = names() || EN_MON; return lang === 'en' || n === EN_MON ? EN_MON[long ? 'mon' : 'mon3'][d.getMonth()] + ' ' + d.getDate() : new Intl.DateTimeFormat(LOCALE[lang], { month: long ? 'long' : 'short', day: 'numeric' }).format(d); },
+    /** "Jan 3 to 9", "Jan 31 to Feb 6"; or any two dates already written out. */
+    span: function (a, b) {
+      var to = ' ' + ({ es: 'a', fr: 'au', pt: 'a', de: 'bis', zh: '至' }[lang] || 'to') + ' ';
+      if (typeof a === 'string') return a + to + b;
+      return this.monthDay(a) + to + (lang === 'en' && a.getMonth() === b.getMonth() ? b.getDate() : this.monthDay(b));
+    },
     timeOf: function (ms) { if (lang === 'en') return null; try { var z = (window.averagesManualTimeZone && window.averagesManualTimeZone()) || undefined; var o = { hour: 'numeric', minute: '2-digit', timeZone: z }; if (window.FSX && window.FSX.h24 && window.FSX.h24()) o.hourCycle = 'h23'; return new Date(ms).toLocaleTimeString(LOCALE[lang], o); } catch (e) { return null; } },
     /** Plus just started or ended (Settings > Plan). */
     plusChanged: function (ok) { plusOk = !!ok; },

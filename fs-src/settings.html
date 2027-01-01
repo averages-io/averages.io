@@ -4991,9 +4991,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
   const sec = (h, inner) => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}${inner}</section>`;
   const grp = (h, inner, fine = '') => `<section class="sg-sec">${h ? `<h3>${h}</h3>` : ''}<div class="sg-grp">${inner}</div>${fine ? `<p class="sg-fine">${fine}</p>` : ''}</section>`;
   const chip = (t, cls = '') => `<span class="sg-chip${cls}">${t}</span>`;
-  // the grading period each class shows (FSX.term). With more than one: a menu (Automatic, Full course, Advanced),
+  // the grading period each class shows (FSX.term). With more than one: a menu (Automatic, Everything, Advanced),
   // and Advanced opens the popup where each class gets its own. With one, just its name.
-  const TERM_DD = () => [['auto', 'Automatic'], ...((FSD.TERMS || []).some(t => t.id === 'final') ? [['final', 'Full course']] : []), ['adv', 'Advanced…']];
+  const TERM_DD = () => [['auto', 'Automatic'], ...((FSD.TERMS || []).some(t => t.id === 'final') ? [['final', 'Everything']] : []), ['adv', 'Advanced…']];
   const termText = () => {
     if (FSX.term.on()) {
       const m = FSX.term.mode(), id = FSX.term.id(), d = FSX.term.dates();
@@ -5318,12 +5318,12 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       // only showed up after the first). Locked without Plus: it says why, right on the row.
       return `
       ${sec('Language', `<div class="sg-opts sg-langs" role="group" aria-label="Language" data-set="lang">${opts.map(([v, t]) => `<button class="sg-opt" data-seg="lang" data-v="${v}" aria-pressed="${L.choice === v}">${v === 'auto' ? `<b>${t}</b><small data-no-t>${esc(L.LANGS[L.deviceLang])}</small>` : `<b data-no-t>${t}</b>`}</button>`).join('')}</div>`)}
-      ${bySchool('lang') && SGV.trDevice === false ? grp('Advanced translation', tog('trItems', 'Translate class names, titles, posts and messages', BYS, false, true)) : !trShown ? '' : (() => { const viaServer = SGV.trDevice === false && !!LIVE.serverTr, locked = !plusOk();
+      ${bySchool('lang') && SGV.trDevice === false ? grp('Advanced translation', tog('trItems', 'Translate class names, titles, file names, posts and messages', BYS, false, true)) : !trShown ? '' : (() => { const viaServer = SGV.trDevice === false && !!LIVE.serverTr, locked = !plusOk();
         const desc = locked ? (bySchool('plus') ? BYS : 'Comes with Averages Plus.')
           : viaServer ? 'Sent to our server to translate. We don\'t keep them.'
           : 'Point at a translated name to see the original.';
         return grp(`Advanced translation${billingOn() || locked ? plusChip() : ''}`,
-        tog('trItems', 'Translate class names, titles, posts and messages', desc, on && (!viaServer || L.serverOn()), locked),
+        tog('trItems', 'Translate class names, titles, file names, posts and messages', desc, on && (!viaServer || L.serverOn()), locked),
         viaServer ? 'Chrome or Edge on a computer translate on the device instead: nothing leaves it there.' : LIVE.serverTr ? 'Your browser translates on this device when it can (Chrome or Edge on a computer). Otherwise our server translates, and we don\'t keep anything.' : 'Your browser translates on this device (Chrome or Edge on a computer). Nothing leaves your device.'); })()}`;
     },
 

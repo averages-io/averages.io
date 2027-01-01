@@ -3848,7 +3848,7 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     },
 
     week() {
-      return { label: 'This week', wide: true, html: head('This week', `${WEEK[0][1]} to ${WEEK[6][1]}`, { page: 'Calendar', pageLabel: 'Open Calendar' }) + `<div class="week">${WEEK.map(([dn, date]) => {
+      return { label: 'This week', wide: true, html: head('This week', AvI18n.span(WEEK[0][1], WEEK[6][1]), { page: 'Calendar', pageLabel: 'Open Calendar' }) + `<div class="week">${WEEK.map(([dn, date]) => {
         const items = DUE.filter(d => d.date === date);
         const done = DONE.filter(d => d.date === date);
         return `<div class="day"><span class="dtile${date === TODAY ? ' today' : ''}"><small>${date === TODAY ? 'Today' : dn}</small><b>${dayNum(date)}</b></span><div class="items">${
@@ -4713,7 +4713,9 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
       FSX.send(ids, s, text).then(r => {
         const t = { id: String(r.id || 'new' + Date.now()), who, c: cid, subject: s, unread: false, when: 'Just now', msgs: [{ me: true, t: text, at: 'Just now' }] };
         THREADS.unshift(t); closePop(); touchRecent('Messages', t.subject, 'thread:' + t.id);
-        toast(`Sent to ${who}.`);
+        // Messages opens on it: Schoology's list may not have it yet, so what was sent goes along
+        try { sessionStorage.setItem('averages_msg_sent', JSON.stringify({ id: t.id, real: !!r.id, to: ids.map(String), subject: s, text, at: Date.now() })); sessionStorage.setItem('averages_fs_toast', `Sent to ${who}.`); } catch (e) { /* storage off */ }
+        FSX.go('messages', { thread: t.id });
       }, e2 => { if (send) send.disabled = false; err.textContent = FSX.msgError(e2); err.hidden = false; });
     },
     notif(id) {

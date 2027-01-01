@@ -1548,7 +1548,7 @@
     walk(id);
     return out;
   }
-  /** Tidy a choice: Advanced with every class on the same thing is that thing (Automatic or Full course when it's one of those). */
+  /** Tidy a choice: Advanced with every class on the same thing is that thing (Automatic or Everything when it's one of those). */
   function termTidy(plan, cids) {
     if (plan.mode !== 'adv') return { mode: plan.mode, all: '', per: {} };
     var per = {}, all = plan.all || 'auto';
@@ -1662,14 +1662,14 @@
     var D = window.FSD, cT = termOf(D.TERM);
     var out = [{ v: 'auto', t: termT('Automatic'), sub: cT ? termT('Now') + ': ' + cT.title : '', g: cid ? termGrade(cid, D.TERM) : '' }];
     D.TERMS.forEach(function (t) {
-      if (t.id === 'final') out.push({ v: 'final', t: termT('Full course'), sub: '', g: cid ? termGrade(cid, 'final') : termAvg('final') });
+      if (t.id === 'final') out.push({ v: 'final', t: termT('Everything'), sub: '', g: cid ? termGrade(cid, 'final') : termAvg('final') });
       else out.push({ v: t.id, t: t.title, sub: termDates(t), now: t.id === D.TERM, g: cid ? termGrade(cid, t.id) : termAvg(t.id) });
     });
     // the whole course last, as in the Settings menu
     var f = out.filter(function (o) { return o.v === 'final'; });
     return out.filter(function (o) { return o.v !== 'final'; }).concat(f);
   }
-  function choiceLabel(v) { if (v === 'auto') return termT('Automatic'); if (v === 'final') return termT('Full course'); var t = termOf(v); return t ? t.title : termT('Automatic'); }
+  function choiceLabel(v) { if (v === 'auto') return termT('Automatic'); if (v === 'final') return termT('Everything'); var t = termOf(v); return t ? t.title : termT('Automatic'); }
   /** What a class is set to in the popup ('auto', 'final' or a term id); cid '' is the every-class row. */
   function choiceOf(cid) {
     var p = window.FSD.termPlan || { mode: 'auto', all: '', per: {} };
@@ -1857,7 +1857,7 @@
       id: function () { return (window.FSD && window.FSD.term) || ''; },
       /** The term one class shows. */
       forClass: function (cid) { var D = window.FSD; return D && D.TERMS && D.TERMS.length ? termFor(D.TERMS, D.TERM, D.termPlan, String(cid)) : ''; },
-      title: function (id) { var D = window.FSD, x = id || (D && D.term); if (x === 'mixed') return termT('Custom'); var t = termOf(x); return t ? (t.id === 'final' ? termT('Full course') : t.title) : ''; },
+      title: function (id) { var D = window.FSD, x = id || (D && D.term); if (x === 'mixed') return termT('Custom'); var t = termOf(x); return t ? (t.id === 'final' ? termT('Everything') : t.title) : ''; },
       now: function () { var D = window.FSD; return !!(D && D.term && D.term === D.TERM); },
       dates: function (id) { return termDates(termOf(id || (window.FSD && window.FSD.term))); },
       /** 'auto', 'final' or 'adv' (Advanced: picked per class). */
@@ -2849,7 +2849,7 @@
     // weeks start on the day picked in Settings > Appearance > Week starts on (Sunday or Monday)
     var ws = 0; try { ws = (JSON.parse(localStorage.getItem('averages_settings_options') || '{}') || {}).weekStart === 'mon' ? 1 : 0; } catch (e) { /* storage off: Sunday */ }
     var d = W(now), back = (d.getDay() - ws + 7) % 7, mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back), out = [];
-    for (var i = 7; i >= 0; i--) { var w = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7); out.push([w.getTime(), MON[w.getMonth()] + ' ' + w.getDate()]); }
+    for (var i = 7; i >= 0; i--) { var w = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7); out.push([w.getTime(), window.AvI18n ? window.AvI18n.monthDay(w) : MON[w.getMonth()] + ' ' + w.getDate()]); }
     return out;
   }
   /**
@@ -2932,7 +2932,7 @@
     return out;
   }
   // ---------- grading terms (the bundle's TERMS and TERM, from the API's src/terms.ts) ----------
-  // With more than one term, each class shows one: the saved choice (FSX.term: Automatic, Full course, or Advanced,
+  // With more than one term, each class shows one: the saved choice (FSX.term: Automatic, Everything, or Advanced,
   // picked per class), kept until a new term starts. Notifications keep every term's grades.
   /** The bundle as the choice sees it: each class's grade, chart and gradebook, and the recent grades, in its own term. */
   function termView(b, plan, TERMS, TERM) {
