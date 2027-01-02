@@ -46,7 +46,7 @@
   var DICT = null, SCHOOL = null, done = new WeakMap();   // text node -> the text we put there (so our own change isn't redone)
   var PART = new WeakSet(), COMING = false;   // lines shown with a part still being translated
   var was = new WeakMap();   // text node -> its English, for a switch in place (live, below)
-  var ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-tip'];
+  var ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'data-tip', 'data-ph'];
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, svg: 1 };
   var collect = ls.get('averages_i18n_collect') === '1', missing = collect ? new Map() : null;
 
@@ -57,16 +57,20 @@
     var mine = own(k);
     if (mine != null) return s.replace(k, function () { return mine; });
     if (ITEM_ORIG.has(k)) return null;   // the school's words: never matched against "{x}"
+    var raw = k; k = k.replace(/’/g, "'");
     // "{x}" stands for a name or title that stays as it is: "Turn in {x}" -> "Entregar {x}"
     var P = pats();
     for (var j = 0; j < P.length; j++) {
+      if (P[j].one && k.indexOf(' · ') > 0) continue;   // "Due Thu · 50 points" is two things, each translated by itself
       var mm = k.startsWith(P[j].head) && k.endsWith(P[j].tail) ? P[j].re.exec(k) : null;
       if (mm) {
+        // "Add at least one file" isn't "Add {x}": half a sentence in each language is worse than an English one
+        if (P[j].loose && mm.slice(1).some(function (x) { return !ITEM_ORIG.has(x) && own(x) == null && /(^|\s)(a|an|the|your|this|that|these|is|are|it|to|at|and|one|another|by|as|so|for|first|last)(\s|$)/.test(x); })) continue;
         // each "#" and each "{x}" keeps its own order, so a language can put the name first ("{x} 有 # 项到期")
         var by = { '#': [], '{x}': [] };
         P[j].order.forEach(function (t, i) { by[t].push(mm[i + 1]); });
         var out = P[j].v.replace(/\{x\}|#/g, function (t) { var x = by[t].shift() || ''; return t === '#' ? x : inside(x); });
-        return s.replace(k, function () { return out; });
+        return s.replace(raw, function () { return out; });
       }
     }
     if (missing) missing.set(k, (missing.get(k) || 0) + 1);
@@ -75,7 +79,9 @@
   /** One of the app's own words or phrases, with any numbers in it, or a date. Never needs a translator. */
   function own(k) {
     if (!DICT) return null;
+    k = k.replace(/\s+/g, ' ');
     var hit = DICT[k];
+    if (hit == null && k.indexOf('’') >= 0) hit = DICT[k = k.replace(/’/g, "'")];
     if (hit != null) return hit;
     var nums = k.match(/\d+(?:[.,:]\d+)*/g);
     if (!nums) return null;
@@ -110,7 +116,7 @@
     PATS_OF = DICT; PATS = [];
     Object.keys(DICT || {}).filter(function (k) { return k.indexOf('{x}') >= 0; }).sort(function (a, b) { return b.length - a.length; }).forEach(function (k) {
       var order = [], src = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{x\}|#/g, function (t) { order.push(t); return t === '#' ? '(\\d+(?:[.,:]\\d+)*)' : '(.+?)'; });
-      PATS.push({ re: new RegExp('^' + src + '$'), v: DICT[k], order: order, head: k.split(/\{x\}|#/)[0], tail: k.split(/\{x\}|#/).pop() });
+      PATS.push({ re: new RegExp('^' + src + '$'), v: DICT[k], order: order, one: k.indexOf(' · ') < 0, loose: (k.match(/[A-Za-z']+/g) || []).length <= 2, head: k.split(/\{x\}|#/)[0], tail: k.split(/\{x\}|#/).pop() });
     });
     return PATS;
   }
@@ -139,7 +145,7 @@
     if (t != null && t !== v) { was.set(n, v); done.set(n, t); if (COMING) PART.add(n); if (n.nodeValue !== t) n.nodeValue = t; }
   }
   function doAttrs(el) {
-    if (!el.getAttribute || optedOut(el)) return;
+    if (!el.getAttribute || optedOut(el.nodeName === 'TEXTAREA' || el.hasAttribute('data-ph') ? el.parentElement : el)) return;   // what you type is yours, the hint in the box is ours
     for (var i = 0; i < ATTRS.length; i++) {
       var a = ATTRS[i], v = el.getAttribute(a);
       if (!v || el['__t_' + a] === v) continue;
@@ -151,10 +157,15 @@
   function walk(root) {
     if (!root || (!DICT && !TR_ON)) return;
     if (root.nodeType === 3) { doText(root); return; }
-    if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    if (root.nodeType !== 1) return;
+    if (SKIP[root.nodeName]) { if (DICT && root.nodeName === 'TEXTAREA') doAttrs(root); return; }
     if (DICT) doAttrs(root);
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-      acceptNode: function (n) { return n.nodeType === 1 && SKIP[n.nodeName] ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; },
+      acceptNode: function (n) {
+        if (n.nodeType !== 1 || !SKIP[n.nodeName]) return NodeFilter.FILTER_ACCEPT;
+        if (DICT && n.nodeName === 'TEXTAREA') doAttrs(n);
+        return NodeFilter.FILTER_REJECT;
+      },
     });
     for (var n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) doText(n); else if (DICT) doAttrs(n); }
   }
@@ -433,6 +444,8 @@
     list.forEach(function (s) {
       if (typeof s !== 'string') return;
       var parts = [s.trim()].concat(s.indexOf('\n') >= 0 ? s.split(/\n+/) : []);
+      // written with formatting (an assignment's instructions): the pieces the page shows
+      if (/<[a-z][^>]*>/i.test(s) && s.length < 40000) { var doc = new DOMParser().parseFromString(s, 'text/html'), tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT); parts = []; while (tw.nextNode()) parts.push(tw.currentNode.nodeValue); parts.push(parts.join(' ').replace(/\s+/g, ' ').trim()); }
       parts.forEach(function (p) {
         p = p.trim();
         if (p.length < 2 || p.length > 2000 || !/[A-Za-zÀ-ÿ\u3400-\u9fff]/.test(p) || ITEM_ORIG.has(p)) return;
@@ -447,7 +460,7 @@
 
   /* Finds the school's words in data from our API: titles, subjects, previews, post and message
      text, and class names. Skips files (anything with a size or file type) and people. */
-  var TEXT_KEYS = { title: 1, subject: 1, preview: 1, body: 1, message: 1, text: 1, description: 1 };
+  var TEXT_KEYS = { title: 1, subject: 1, preview: 1, body: 1, message: 1, text: 1, description: 1, desc: 1 };
   var PEOPLE_KEYS = { people: 1, classmates: 1, CLASSMATES: 1, TEACHERS: 1, members: 1, from: 1, author: 1, me: 1, profile: 1, files: 1, attachments: 1, FILES: 1 };
   function harvest(data) {
     if (!data || (lang === 'en' && !TR_ON)) return;

@@ -416,6 +416,8 @@
     addressBack();   // first, so the browser's Back button finds the page and not the question
     const q = new URLSearchParams({ pass: token, back: location.pathname === '/' ? '/home' : location.pathname + location.search + location.hash });
     if (cls) q.set('class', cls);
+    const L = window.AvI18n;   // the other site speaks the same language
+    if (L) { q.set('lang', L.lang); q.set('names', !L.trOn() ? 'off' : L.serverOn() ? 'api' : 'here'); }
     location.assign(`${SITE}/#${q}`);
   }
   /** cls: the class it opens on. covered: the packet that's already up, when the page came here by itself. */

@@ -58,7 +58,7 @@
   function get(path) {
     return fetch(API + path, { credentials: 'include', cache: 'no-store' }).then(function (r) {
       if (r.status === 401) { window.location.replace('/'); throw { code: 'signed_out' }; }
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { code: (j && j.error) || 'http_' + r.status }; return j; });
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { code: (j && j.error) || 'http_' + r.status }; if (window.AvI18n) window.AvI18n.harvest(j); return j; });
     });
   }
   // Tokens: asked for inside the click (a sign-in window may open), before anything is awaited.
