@@ -6269,13 +6269,13 @@ body.potato-mode .avfi-label, body.potato-mode .avfi-gap { opacity: 1; }
     render();
     FSX.cascade(sel ? $(id).querySelectorAll(sel) : $(id).children);
   }
-  const tabParts = t => t === 'assignments' ? [['agBody', () => { agRender(false); countUpAll($('asgPage').querySelectorAll('.ag-tab em, .ag-sum b')); }, '.ag-gh, .ag-row, .ag-none']]
+  const tabParts = t => t === 'assignments' ? [['agBody', () => { AG_SHOWN.add(AG.tab); agRender(false); countUpAll($('asgPage').querySelectorAll('.ag-tab em, .ag-sum b')); }, '.ag-gh, .ag-row, .ag-none']]
       : t === 'members' ? [['mbList', () => { mbSumLine(); countUpAll($('mbSum').querySelectorAll('b')); mbList(); }, '.mb-sec'], ['mbDet', mbDet, '.mb-det > *']]
       : t === 'updates' ? [['upFeed', () => upFeed(false), '.up-gh, .up-post, .up-none']]
       : t === 'grades' ? [['grdTop', () => { gdSumLine(); gdTop(true); }, '.gd-card, .gd-ch'], ['grdCats', gdCats, '.gd-cat, .gd-total'], ['grdWork', gdWork, '.gd-row, .gd-none']]
       : t === 'materials' ? [['mpStats', () => { mpStats(); countUpAll($('mpStats').querySelectorAll('.mp-stat b')); }, '.mp-stat'], ['mpBox', () => mpRender(false), '.mp-head, .mp-row, .mp-none, .mp-empty, .mp-vh, .mp-paper, .mp-pager, .mp-dots, .mp-dl, .mp-work > *, .mp-linkcard']] : [];
   // each tab is revealed once per page load: after that it's simply there
-  const REVEALED = new Set();
+  const REVEALED = new Set(), AG_SHOWN = new Set();   // AG_SHOWN: the small tabs inside Assignments
   function revealTab(t) {
     if (REVEALED.has(t)) {
       document.querySelectorAll('.hub-main, .rail, #matPage, #asgPage, #grdPage, #updPage, #mbrPage').forEach(pg => { if (!pg.hidden && pg.getAnimations) pg.getAnimations({ subtree: true }).forEach(a => { if (a.animationName && a.effect.getTiming().iterations !== Infinity) a.finish(); }); });
@@ -7523,11 +7523,12 @@ window.AveragesHelp = {
     FSX.turninTimes(keys).then(done, done);
   }
   new MutationObserver(() => { $('agBody').querySelectorAll('[data-agwhen]').forEach(el => { if (agwIO) agwIO.observe(el); else AGW_Q.add(el.dataset.agwhen); }); if (!agwIO) agwAsk(); }).observe($('agBody'), { childList: true });
+  const agFirst = () => !AG_SHOWN.has(AG.tab) && !!AG_SHOWN.add(AG.tab);
   function agRender(anim) {
     $('agTabs').innerHTML = agTabsHTML(); agInkMove(false);
     const had = new Set([...$('agBody').querySelectorAll('.ag-row')].map(r => r.dataset.agopen));
     $('agBody').innerHTML = agBodyHTML(); agCounts();
-    if (anim) FSX.cascade($('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none'), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
+    if (anim && agFirst()) FSX.cascade($('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none'), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
   }
   function agSetTab(t, scroll) {
     if (AG.tab === t && !AG.q) return;
@@ -7536,7 +7537,7 @@ window.AveragesHelp = {
     agInkMove(true);
     const had = new Set([...$('agBody').querySelectorAll('.ag-row')].map(r => r.dataset.agopen));
     $('agBody').innerHTML = agBodyHTML();
-    FSX.cascade([...$('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none')].filter(el => !(el.dataset.agopen && had.has(el.dataset.agopen) && !el.closest('.ag-grp'))), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
+    if (agFirst()) FSX.cascade([...$('agBody').querySelectorAll('.ag-gh, .ag-row, .ag-none')].filter(el => !(el.dataset.agopen && had.has(el.dataset.agopen) && !el.closest('.ag-grp'))), { y: 6, rise: 300, step: 24, span: 320, start: 0 });
     mpPush(agHash()); if (scroll) mpScroll('tabs');
   }
   // opening a row opens that assignment's own page (in Materials). Only the Turn in buttons open Turn in.
